@@ -133,6 +133,7 @@ namespace Telegram.Tau.Core
         public static bool IsPendingConsent => Current.IsPendingConsent;
         public static bool CorruptSettingsDetected => Current.CorruptSettingsDetected;
         public static Exception? LastStorageError => Volatile.Read(ref _lastStorageError);
+        public static event Action<TauSettingsSnapshot>? Changed;
         public static GhostSettings GetGhostSettings(long accountKey) => Current.GetGhostSettings(accountKey);
 
         public static void Initialize()
@@ -218,13 +219,20 @@ namespace Telegram.Tau.Core
         {
             ArgumentNullException.ThrowIfNull(transform);
             EnsureInitialized();
+            TauSettingsSnapshot snapshot;
+            bool saved;
             lock (Sync)
             {
-                var snapshot = transform(_current);
+                snapshot = transform(_current);
                 if (snapshot == null || !IsValid(snapshot)) throw new ArgumentException("Invalid settings snapshot.", nameof(transform));
                 Volatile.Write(ref _current, snapshot);
-                return Save(snapshot);
+                saved = Save(snapshot);
             }
+            // Observers run outside the settings lock and cannot prevent publishing/revoking consent.
+            if (Changed is { } changed)
+                foreach (Action<TauSettingsSnapshot> observer in changed.GetInvocationList())
+                    try { observer(snapshot); } catch (Exception) { }
+            return saved;
         }
 
         private static bool IsValid(TauSettingsSnapshot snapshot)

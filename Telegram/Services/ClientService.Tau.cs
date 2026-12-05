@@ -27,6 +27,7 @@ namespace Telegram.Services
                 _tauGhost ??= new GhostGuard((long)_session.Id);
                 StopTauGhost();
                 _tauGhostRunning = true;
+                InitializeTauDatabase();
             }
         }
 
@@ -40,6 +41,7 @@ namespace Telegram.Services
                 _tauOfflineTicket = null;
                 _tauGhost?.Reset();
                 _tauPendingSends.Clear();
+                StopTauDatabase();
                 if (clearAccount)
                     TauSettings.TryUpdate(s => s with
                     {
@@ -57,6 +59,7 @@ namespace Telegram.Services
 
         private bool TryInterceptTauOutgoing(Function function, Action<Telegram.Td.Api.Object> handler)
         {
+            if (TryDispatchTauDatabase(function, handler)) return true;
             try
             {
                 lock (_tauGhostSync)
@@ -242,6 +245,7 @@ namespace Telegram.Services
 
         private void OnTauIncomingUpdate(Telegram.Td.Api.Object update)
         {
+            OnTauDatabaseUpdate(update);
             try
             {
                 lock (_tauGhostSync)
