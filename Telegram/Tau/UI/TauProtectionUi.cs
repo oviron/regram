@@ -108,6 +108,25 @@ namespace Telegram.Tau.UI
                 && ContentProtectionGuard.EffectiveCanBeSaved(TauSettings.Current, false, chat.HasProtectedContent, chat.Type is ChatTypeSecret);
         }
 
+        /// <summary>
+        /// The gallery computes its permissions once on open, so Save, Copy, Open With and Edit
+        /// re-check here that a permission the bypass granted still holds under the current settings.
+        /// </summary>
+        public static bool IsBypassLive(GalleryMedia item)
+        {
+            if (item is not GalleryMessage message || !message.ClientService.TryGetChat(message.ChatId, out Chat chat))
+            {
+                return true;
+            }
+
+            // Secret chats and secret content are never bypassed: the Keeper policy governs them.
+            var secret = message.Content is MessagePhoto { IsSecret: true } or MessageVideo { IsSecret: true }
+                or MessageAnimation { IsSecret: true } or MessageVideoNote { IsSecret: true };
+
+            return secret || CanBypassGallery(chat, false)
+                || !(chat.HasProtectedContent || chat.Type is ChatTypeSecret);
+        }
+
         #endregion
 
         #region View-once
@@ -315,6 +334,7 @@ namespace Telegram.Tau.UI
         public static bool CanSave(GalleryMedia item)
         {
             return item.CanBeSaved
+                && IsBypassLive(item)
                 && (item is not GalleryMessage message
                     || !IsSelfDestructing(message.Content, message.SelfDestructType)
                     || CanRetain(message.ClientService, message.ChatId));

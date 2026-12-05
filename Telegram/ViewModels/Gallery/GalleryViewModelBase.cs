@@ -250,7 +250,7 @@ namespace Telegram.ViewModels.Gallery
         {
             get
             {
-                if (SelectedItem is GalleryMessage message && message.HasProtectedContent)
+                if (SelectedItem is GalleryMessage message && (message.HasProtectedContent || !Tau.UI.TauProtectionUi.IsBypassLive(message))) // Regram
                 {
                     return false;
                 }
@@ -312,7 +312,7 @@ namespace Telegram.ViewModels.Gallery
         public void Edit()
         {
             var message = _selectedItem as GalleryMessage;
-            if (message == null || !message.CanBeEdited)
+            if (message == null || !message.CanBeEdited || !Tau.UI.TauProtectionUi.IsBypassLive(message)) // Regram
             {
                 return;
             }
@@ -352,7 +352,7 @@ namespace Telegram.ViewModels.Gallery
         public async void Copy()
         {
             var item = _selectedItem;
-            if (item == null || !item.CanBeCopied)
+            if (item == null || !item.CanBeCopied || !Tau.UI.TauProtectionUi.IsBypassLive(item)) // Regram
             {
                 return;
             }
