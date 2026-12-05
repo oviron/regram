@@ -566,6 +566,7 @@ namespace Telegram.Services
 
         private void Initialize(bool online = true)
         {
+            Tau.Core.TauSettings.EnsureInitialized(); // Regram
             _client = new Client(this);
 
             Task.Factory.StartNew(() =>
@@ -1132,12 +1133,14 @@ namespace Telegram.Services
 
         public void Send(Function function, Action<Object> handler = null)
         {
+            if (TryInterceptTauOutgoing(function, handler)) return; // Regram
             _client.Send(function, handler);
         }
 
         public Task<Object> SendAsync(Function function)
         {
             var tsc = new TaskCompletionSource<Object>(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (TryInterceptTauOutgoing(function, tsc.SetResult)) return tsc.Task; // Regram
             _client.Send(function, tsc.SetResult);
 
             return tsc.Task;
@@ -3663,6 +3666,7 @@ namespace Telegram.Services
 
         public void OnResult(Object update)
         {
+            OnTauIncomingUpdate(update); // Regram
             switch (update)
             {
                 case UpdateChatPosition updateChatPosition:
