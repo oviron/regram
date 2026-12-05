@@ -236,6 +236,9 @@ namespace Telegram.Tau.UI
             await TauConsentPopup.ShowReconsiderAsync(NavigationService);
             Refresh();
 
+            // Consent decides whether Ghost Mode hides online, so resync the active session.
+            ClientService.Options.Online = true;
+
             // The chat list header offers the Ghost Mode toggle only with consent.
             Aggregator.Publish(new TauSettingsChanged());
         }
@@ -271,6 +274,9 @@ namespace Telegram.Tau.UI
             {
                 PerAccountGhostSettings = settings.PerAccountGhostSettings.SetItem(key, transform(GetRawGhost(settings, key)))
             }, propertyName);
+
+            // The page is open in an active window, so resync online like the quick toggle does.
+            ClientService.Options.Online = true;
         }
 
         private void RaiseGhostChanged()
