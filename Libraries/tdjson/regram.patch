@@ -1,0 +1,4 @@
+# Regram TDLib patch series: currently empty.
+# Prefer C# interception in ClientService.Tau.cs for Phases 0-5.
+# Add C++ changes only when C# cannot intercept cleanly, on top of tdjson.patch.
+# This header-only placeholder is a no-op; skip it or use git apply --allow-empty.
