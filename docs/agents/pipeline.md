@@ -17,14 +17,14 @@ flowchart LR
 
 ---
 
-## 1. Четыре роли и границы
+## 1. Роли, границы и целевой баланс (10 / 45 / 45)
 
 | Роль | Модель / инструмент | Где работает | Что делает | Жёсткий запрет |
 |---|---|---|---|---|
-| **Комендант** | Antigravity / Gemini (крон раз в 30 мин через `/schedule`) | Отдельная сессия / чат | Триаж GitHub Issues (`agent-ready`, `in-progress`, `waiting:owner`, `risk:*`), снятие блокировок после ответа Заказчика, чистка зависших слотов/worktree, короткий дашборд `1..N` | Не пишет продуктовый код и не принимает Tier-2 решения за человека |
-| **Прораб** | `claude` (Opus + medium) | Корень `D:\dev\regram-workspace\regram` (Windows Terminal) | Разбирает `.pipeline/inbox/pending/`, держит пул `2–3` воркеров, арбитрирует замечания Советника, сливает готовое в `main` через `merge`-слот | Не пишет крупные фичи руками и не ждёт сборки/CI в sleep-цикле |
-| **Рабочие (`W1..W3`)** | `claude` (Sonnet medium для `low/medium`, Opus high для `high`) | `.worktrees/w1..w3` | Берут 1 задачу → активируют `_tools\env.ps1` → собирают/тестируют через `bin\slot.ps1` → проходят Советника → пушат ветку/PR и **сразу выходят** | Не трогают основной checkout |
-| **Советник (ОТК)** | `codex` CLI (другое семейство моделей) | Вызов на spec + `git diff` | Pre-code check (`risk:high`) и diff-ревью строго по ТЗ и инвариантам | Не придирается к вкусу/стилю, не читает пересказ Прораба |
+| **Комендант (~10%)** | Antigravity / Gemini | Отдельная сессия / оркестратор | Нарезает этапы на атомарные задачи с непересекающимися файлами (`1 задача = 1 PR`), держит пул `2–3` воркеров (`claude` + `codex`), назначает кросс-семейное ревью (`claude` ↔ `codex`), сливает готовое через `bin\slot.ps1 merge`, даёт короткий дашборд `1..N` | **Не пишет продуктовый код**, не держит в контексте длинные логи и не принимает Tier-2 решения за человека |
+| **Рабочие + ОТК UI (~45%)** | `claude` (Claude Code) | `.worktrees/w1..w3` | Реализует UI/XAML/UWP-срезы (Consent Modal, `Settings → Regram`, темы/OLED, отображение удалённых, история правок, контекстные меню, пересылка копией) + ревьюит PR от Codex | Не трогает основной checkout и не запускает избыточные полные сборки |
+| **Рабочие + ОТК Ядра (~45%)** | `codex` (Codex CLI) | `.worktrees/w1..w3` | Реализует ядро, данные, перехватчики и юнит-тесты (ребрендинг и отключение апдейтеров, синхронный `TauSettings`, `Regram.Tests`, `ClientService.Tau.cs` Ghost Mode, sidecar SQLite `RegramDatabase`, обход защиты/view-once) + ревьюит PR от Claude | Не придирается к вкусу/стилю, не правит UI-разметку без задачи |
+| **Прораб (опционально)** | `claude` (Opus + medium) | Корень `D:\dev\regram-workspace\regram` | При работе через tmux/терминал — разбирает `.pipeline/inbox/pending/` и ведёт `merge-lock` вместо прямого запуска воркеров Комендантом | Не пишет крупные фичи руками и не ждёт сборки в sleep-цикле |
 
 ---
 
@@ -32,8 +32,8 @@ flowchart LR
 
 ### 2.1. Изолированная среда (`_tools\env.ps1`)
 Все CLI-инструменты локализованы в `D:\dev\regram-workspace\_tools\`, чтобы не засорять систему:
-- `cmake` (>= 4.4), `php`, `pwsh` 7, `rustup`/`cargo`, опционально `vs` (BuildTools 2026).
-- В начале сессии Прораба или Рабочего: `. D:\dev\regram-workspace\_tools\env.ps1 -Quiet`.
+- `cmake` (>= 4.4), `php`, `pwsh` 7, `rustup`/`cargo`, `vs` (VS 2026 Community).
+- В начале сессии любого воркера: `. D:\dev\regram-workspace\_tools\env.ps1 -Quiet`.
 
 ### 2.2. Windows-семафор `bin\slot.ps1` (вместо `lockf`)
 Использует именованные `System.Threading.Mutex` ядра Windows (если процесс упал/убит, ОС автоматически освобождает мьютекс):
@@ -45,12 +45,12 @@ flowchart LR
 ### 2.3. Worktree и NTFS Junctions (`bin\worktree-init.ps1`)
 Сборка `vcpkg_installed` и `Libraries\tdjson\x64-uwp` весит гигабайты и собирается >1 часа. Скрипт `.\bin\worktree-init.ps1`:
 - Создаёт `.worktrees/w1..w3` в режиме `--detach`.
-- Вешает **NTFS Junctions (`mklink /J`)** на корневые `vcpkg_installed`, `Libraries\tdjson\*-uwp` и `Libraries\wallet-engine`.
+- Вешает **NTFS Junctions (`mklink /J`)** на корневые `vcpkg_installed`, `Libraries\tdjson\*-uwp`, `Libraries\wallet-engine` и `Libraries\nova-safe\target`.
 - Копирует gitignored `Telegram\Constants.Secret.cs`.
 - Если задача меняет `Libraries/tdjson/regram.patch`, пересборка TDLib идёт отдельно в корневом слоте `heavy`.
 
 ### 2.4. Атомарная почта и 60с-наблюдатель
-- **Связь между ролями:** Прораб и Комендант общаются JSON-файлами в `.pipeline/inbox/pending/` и `.pipeline/outbox/pending/`. Запись всегда идёт во временный файл с последующим `rename` (Move), разбор — перенос в `done/`.
+- **Связь между ролями:** обмен событиями идёт JSON-файлами в `.pipeline/inbox/pending/` и `.pipeline/outbox/pending/`. Запись всегда идёт во временный файл с последующим `rename` (Move), разбор — перенос в `done/`.
 - **Наблюдатель за \$0 (`.pipeline/supervisor.mjs`):**
   ```powershell
   Start-Process node -ArgumentList ".pipeline\supervisor.mjs" -WindowStyle Hidden
@@ -63,3 +63,8 @@ flowchart LR
 2. **Влито за цикл:** 1 строка на PR простыми словами.
 3. **Ресурсы машины:** свободная RAM и место на `D:`.
 4. **`ЖДЁТ ТВОЕГО РЕШЕНИЯ`:** пронумерованный список `1.`, `2.` с 1–2 строками контекста и рекомендацией (чтобы отвечать `1А, 2 ок`).
+
+### 2.6. Экономия сборок и автономность
+1. **Быстрый цикл на `Regram.Tests`:** вся чистая бизнес-логика (`TauSettings`, `ConsentState`, `GhostGuard`, `RegramDatabase`, политики удаления/защиты) тестируется через `.\bin\slot.ps1 test -- dotnet test Regram.Tests` за 2–5 секунд без запуска MSBuild.
+2. **Батчинг UWP-сборки:** `.\bin\build.ps1 -SkipNatives` (Debug|x64) запускается максимум 1 раз перед принятием UWP/XAML PR и 1 раз на `main` после закрытия фазы. `Bootstrap.ps1`, пересборка нативных C++ `.vcxproj` и NativeAOT `Build.Modern.ps1` в цикле фич **запрещены**.
+3. **Автономность без UAC:** агенты не запускают команды, требующие UAC. Если встретился реальный Tier-2 блокер или админ-требование — задача паркуется с меткой `waiting:owner`, worktree освобождается, а пул сразу берёт следующую `agent-ready` задачу.

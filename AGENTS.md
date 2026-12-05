@@ -7,14 +7,15 @@ Regram — неофициальный клиент Telegram для Windows на 
 ```powershell
 . D:\dev\regram-workspace\_tools\env.ps1
 ```
-- **Первичная подготовка зависимостей (1 раз после установки VS 2026):**
-  `.\Bootstrap.ps1 -Arch x64 -Target uwp` (собирает TDLib, `vcpkg`, `wallet-engine`).
-- **Debug-сборка (через семафор слотов!):**
-  `.\bin\build.ps1` (по умолчанию `Debug|x64`; предварительно собирает `nova-safe` без UWP `LIB`, затем нативные проекты и `Telegram_Modern` в одном слоте `build`)
-- **Release MSIX (ставится рядом с официальным Unigram):**
+- **Первичная подготовка зависимостей (уже выполнена):**
+  `.\Bootstrap.ps1 -Arch x64 -Target uwp` — **не** запускать повторно, если не менялись `.vcxproj`/TDLib/vcpkg.
+- **Быстрая Debug-сборка (через семафор слотов!):**
+  `.\bin\build.ps1 -SkipNatives` (Debug|x64, без пересборки уже собранных нативных C++ проектов; без `-SkipNatives` — только если менялись `.vcxproj`/IDL/Rust).
+- **Release MSIX (только по запросу/релизу, не в inner-loop):**
   `.\bin\slot.ps1 heavy -- pwsh -File .\Build.Modern.ps1 -Platform x64 -Identity Alternative`
-- **Юнит-тесты Regram:**
-  `.\bin\slot.ps1 test -- dotnet test ...`
+- **Быстрый цикл тестов Regram (`2–5 с`, без UWP/XAML сборки):**
+  `.\bin\slot.ps1 test -- dotnet test Regram.Tests`
+  *(Батчинг сборок: `.\bin\build.ps1 -SkipNatives` запускать не чаще 1 раза перед закрытием UWP/XAML PR и 1 раза на `main` после закрытия этапа.)*
 
 > Примечание: в репозитории включены апстримные `.claude/hooks/*.ps1` (требуют `pwsh` из `_tools\pwsh`). Для коммита новых/изменённых доков используйте `AGENTS.md` и `docs/**`.
 
