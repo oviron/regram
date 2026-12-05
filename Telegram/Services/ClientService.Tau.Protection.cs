@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Telegram.Tau.Core;
+using Telegram.Tau.Database;
 using Telegram.Td.Api;
 using TdObject = Telegram.Td.Api.Object;
 
@@ -18,6 +19,11 @@ namespace Telegram.Services
         private readonly object _tauProtectionSync = new();
         private readonly Dictionary<(long ChatId, long MessageId), (TauCopyItem Item, bool? Secret, bool ViewOnce, int FileId)> _tauViewOnce = new();
         private readonly HashSet<(long ChatId, long MessageId)> _tauOrdinaryMessages = new();
+        // Arrays are replaced, never mutated: CommitFile can capture an immutable batch in O(1).
+        private readonly Dictionary<int, TauCopyItem[]> _tauViewOnceByFile = new();
+        private readonly Dictionary<int, (string Path, long Size)> _tauProtectionFiles = new();
+        // Dedicated single writer: construction, copy, lookup and account cleanup all run here.
+        private readonly RegramDatabaseQueue _tauKeeperQueue = new();
         private ViewOnceKeeper? _tauKeeper;
         private long _tauProtectionGeneration;
         private bool _tauProtectionRunning;
@@ -34,11 +40,12 @@ namespace Telegram.Services
             }
         }
 
-        private ViewOnceKeeper GetTauKeeper()
+        // Only the keeper queue may access _tauKeeper. Never enter with the tracking lock held.
+        private ViewOnceKeeper GetTauKeeper(long owner)
         {
-            if (_tauProtectionUserId <= 0) throw new InvalidOperationException("Account identity is not known");
+            if (owner <= 0) throw new InvalidOperationException("Account identity is not known");
             return _tauKeeper ??= new ViewOnceKeeper(Path.Combine(TauLocalPath, "Regram", "Kept"),
-                (long)_session.Id, () => TauSettings.Current, _tauProtectionUserId + (_settings.UseTestDC ? ":test" : ":production"));
+                (long)_session.Id, () => TauSettings.Current, owner + (_settings.UseTestDC ? ":test" : ":production"));
         }
 
         // Never call while owning _tauGhostSync: Close may wait for a copy to complete.
@@ -49,16 +56,21 @@ namespace Telegram.Services
                 _tauProtectionRunning = false;
                 _tauProtectionGeneration++;
                 _tauViewOnce.Clear();
+                _tauViewOnceByFile.Clear();
+                _tauProtectionFiles.Clear();
                 _tauOrdinaryMessages.Clear();
-                try
+                _tauKeeperQueue.Enqueue(() =>
                 {
-                    if (clearAccount) (_tauKeeper ?? new ViewOnceKeeper(Path.Combine(TauLocalPath, "Regram", "Kept"),
-                        (long)_session.Id, () => TauSettings.Current, "logged-out")).Close(true);
-                    else _tauKeeper?.Close();
-                }
-                catch (Exception error) { RecordTauProtectionError(error); }
-                _tauKeeper = null;
+                    try
+                    {
+                        if (clearAccount) (_tauKeeper ?? new ViewOnceKeeper(Path.Combine(TauLocalPath, "Regram", "Kept"),
+                            (long)_session.Id, () => TauSettings.Current, "logged-out")).Close(true);
+                        else _tauKeeper?.Close();
+                    }
+                    finally { _tauKeeper = null; }
+                }, RecordTauProtectionError);
             }
+            _tauKeeperQueue.Read(() => true); // Logout/close finishes cleanup outside the memory lock.
         }
 
         private void RecordTauProtectionError(Exception error)
@@ -93,17 +105,34 @@ namespace Telegram.Services
                 if (message.Content is MessageExpiredPhoto or MessageExpiredVideo or MessageExpiredVoiceNote or MessageExpiredVideoNote)
                     return;
                 var viewOnce = IsTauViewOnce(message);
-                if (!viewOnce) { _tauViewOnce.Remove(key); _tauOrdinaryMessages.Add(key); return; }
+                RemoveTauViewOnce(key);
+                if (!viewOnce) { _tauOrdinaryMessages.Add(key); return; }
                 _tauOrdinaryMessages.Remove(key);
                 try
                 {
                     var item = DescribeTauCopy(message);
                     var secret = TauSecretChat(message.ChatId);
-                    _tauViewOnce[key] = (item, secret, true, TauProtectionFile(message.Content)?.Id ?? 0);
-                    if (ViewOnceKeeper.CanRetain(TauSettings.Current, secret) && item.IsDownloadingCompleted)
-                        GetTauKeeper().Preserve(item, secret);
+                    var fileId = TauProtectionFile(message.Content)?.Id ?? 0;
+                    _tauViewOnce[key] = (item, secret, true, fileId);
+                    _tauViewOnceByFile.TryGetValue(fileId, out var items);
+                    _tauViewOnceByFile[fileId] = (items ?? Array.Empty<TauCopyItem>()).Append(item).ToArray();
+                    var pending = _tauProtectionFiles.TryGetValue(fileId, out var file)
+                        ? item with { LocalPath = file.Path, IsDownloadingCompleted = true, Size = file.Size } : item;
+                    var generation = _tauProtectionGeneration;
+                    _tauKeeperQueue.Enqueue(() => ResolveTauKeptMediaCore(key.ChatId, key.Id, generation, pending), RecordTauProtectionError);
                 }
                 catch (Exception error) { RecordTauProtectionError(error); }
+            }
+        }
+
+        // Caller owns _tauProtectionSync; no Keeper access or disk operations here.
+        private void RemoveTauViewOnce((long ChatId, long MessageId) key)
+        {
+            if (_tauViewOnce.Remove(key, out var tracked) && _tauViewOnceByFile.TryGetValue(tracked.FileId, out var items))
+            {
+                var remaining = items.Where(item => (item.ChatId, item.MessageId) != key).ToArray();
+                if (remaining.Length == 0) _tauViewOnceByFile.Remove(tracked.FileId);
+                else _tauViewOnceByFile[tracked.FileId] = remaining;
             }
         }
 
@@ -114,18 +143,23 @@ namespace Telegram.Services
             lock (_tauProtectionSync)
             {
                 if (!_tauProtectionRunning) return;
-                foreach (var pair in _tauViewOnce.Where(x => x.Value.FileId == file.Id).ToArray())
+                // O(1) immutable snapshot, including downloads completed before tracking/consent.
+                var completed = (Path: file.Local.Path, Size: file.Size);
+                _tauProtectionFiles[file.Id] = completed;
+                if (!_tauViewOnceByFile.TryGetValue(file.Id, out var items)) return;
+                var generation = _tauProtectionGeneration;
+                _tauKeeperQueue.Enqueue(() =>
                 {
-                    var tracked = pair.Value;
-                    var item = tracked.Item with { LocalPath = file.Local.Path, IsDownloadingCompleted = true, Size = file.Size };
-                    var secret = TauSecretChat(pair.Key.ChatId);
-                    _tauViewOnce[pair.Key] = (item, secret, true, file.Id);
-                    try
+                    foreach (var item in items)
                     {
-                        if (ViewOnceKeeper.CanRetain(TauSettings.Current, secret)) GetTauKeeper().Preserve(item, secret);
+                        try
+                        {
+                            ResolveTauKeptMediaCore(item.ChatId, item.MessageId, generation,
+                                item with { LocalPath = completed.Path, IsDownloadingCompleted = true, Size = completed.Size });
+                        }
+                        catch (Exception error) { RecordTauProtectionError(error); }
                     }
-                    catch (Exception error) { RecordTauProtectionError(error); }
-                }
+                }, RecordTauProtectionError);
             }
         }
 
@@ -139,9 +173,14 @@ namespace Telegram.Services
                     {
                         _tauProtectionGeneration++;
                         _tauViewOnce.Clear();
+                        _tauViewOnceByFile.Clear();
+                        _tauProtectionFiles.Clear();
                         _tauOrdinaryMessages.Clear();
-                        _tauKeeper?.Close();
-                        _tauKeeper = null;
+                        _tauKeeperQueue.Enqueue(() =>
+                        {
+                            try { _tauKeeper?.Close(); }
+                            finally { _tauKeeper = null; }
+                        }, RecordTauProtectionError);
                         _tauProtectionUserId = user.Value;
                     }
                 }
@@ -176,7 +215,7 @@ namespace Telegram.Services
                 lock (_tauProtectionSync)
                     foreach (var id in deleted.MessageIds)
                     {
-                        _tauViewOnce.Remove((deleted.ChatId, id));
+                        RemoveTauViewOnce((deleted.ChatId, id));
                         _tauOrdinaryMessages.Remove((deleted.ChatId, id));
                     }
             }
@@ -238,22 +277,24 @@ namespace Telegram.Services
                 if (!ViewOnceKeeper.IsViewOnceEligible(snapshot, false)) return false;
                 if (TauSecretChat(open.ChatId) == true && !ViewOnceKeeper.IsViewOnceEligible(snapshot, true)) return false;
                 long generation;
+                bool running, ordinary, tracked;
                 lock (_tauProtectionSync)
                 {
-                    if (!_tauProtectionRunning) { CompleteTau(handler, new Ok()); return true; }
+                    running = _tauProtectionRunning;
                     generation = _tauProtectionGeneration;
-                    if (_tauOrdinaryMessages.Contains((open.ChatId, open.MessageId))) return false;
-                    if (_tauViewOnce.TryGetValue((open.ChatId, open.MessageId), out var tracked))
-                    {
-                        var secret = TauSecretChat(open.ChatId);
-                        // Unknown chat type fails closed for retention and for the outgoing receipt.
-                        if (secret == null) { CompleteTau(handler, new Ok()); return true; }
-                        if (!ViewOnceKeeper.CanRetain(snapshot, secret)) return false;
-                        try { GetTauKeeper().Preserve(tracked.Item, secret); }
-                        catch (Exception error) { RecordTauProtectionError(error); }
-                        CompleteTau(handler, new Ok());
-                        return true;
-                    }
+                    ordinary = _tauOrdinaryMessages.Contains((open.ChatId, open.MessageId));
+                    tracked = _tauViewOnce.ContainsKey((open.ChatId, open.MessageId));
+                }
+                if (!running) { CompleteTau(handler, new Ok()); return true; }
+                if (ordinary) return false;
+                if (tracked)
+                {
+                    var secret = TauSecretChat(open.ChatId);
+                    // Unknown chat type fails closed for retention and for the outgoing receipt.
+                    if (secret != null && !ViewOnceKeeper.CanRetain(snapshot, secret)) return false;
+                    _ = ReadTauKeptMedia(open.ChatId, open.MessageId, generation);
+                    CompleteTau(handler, new Ok());
+                    return true;
                 }
                 // IDs alone cannot prove this is ordinary media. Delay completion until the
                 // lookup classifies it. Errors retain suppression; ordinary media re-enters
@@ -279,16 +320,15 @@ namespace Telegram.Services
             try
             {
                 var result = await SendAsync(new GetMessage(open.ChatId, open.MessageId));
+                bool ordinary;
                 lock (_tauProtectionSync)
                 {
-                    if (_tauProtectionRunning && generation == _tauProtectionGeneration && result is Message message
+                    ordinary = _tauProtectionRunning && generation == _tauProtectionGeneration && result is Message message
                         && message.ChatId == open.ChatId && message.Id == open.MessageId
-                        && _tauOrdinaryMessages.Contains((open.ChatId, open.MessageId)))
-                    {
-                        Send(open, Complete);
-                        return;
-                    }
+                        && _tauOrdinaryMessages.Contains((open.ChatId, open.MessageId));
                 }
+                if (ordinary) { Send(open, Complete); return; }
+                _ = ReadTauKeptMedia(open.ChatId, open.MessageId, generation);
                 if (result is Error error) RecordTauProtectionError(new IOException(error.Message));
             }
             catch (Exception error) { RecordTauProtectionError(error); }
@@ -298,17 +338,55 @@ namespace Telegram.Services
         /// <summary>P5.2 gallery/save-as facade; no TDLib file ID or suggested filename is needed.</summary>
         public (KeptMediaEntry Entry, string Path)? GetTauKeptMedia(long chatId, long messageId)
         {
+            long generation;
+            lock (_tauProtectionSync) generation = _tauProtectionGeneration;
+            return ReadTauKeptMedia(chatId, messageId, generation);
+        }
+
+        private (KeptMediaEntry Entry, string Path)? ReadTauKeptMedia(long chatId, long messageId, long generation)
+        {
             try
             {
                 lock (_tauProtectionSync)
                 {
-                    if (!_tauProtectionRunning) return null;
-                    var secret = TauSecretChat(chatId);
-                    if (!ViewOnceKeeper.CanRetain(TauSettings.Current, secret)) return null;
-                    return GetTauKeeper().Resolve(chatId, messageId);
+                    if (!_tauProtectionRunning || generation != _tauProtectionGeneration) return null;
                 }
+                // FIFO barrier joins a pending copy; fallback retries late consent/earlier I/O failure.
+                var result = _tauKeeperQueue.Read(() => ResolveTauKeptMediaCore(chatId, messageId, generation));
+                lock (_tauProtectionSync)
+                    return _tauProtectionRunning && generation == _tauProtectionGeneration ? result : null;
             }
             catch (Exception error) { RecordTauProtectionError(error); return null; }
+        }
+
+        // Runs only on the single writer. Capture immutable metadata, then release the memory lock
+        // before even constructing/resolving the store (both can touch disk).
+        private (KeptMediaEntry Entry, string Path)? ResolveTauKeptMediaCore(long chatId, long messageId, long generation, TauCopyItem? pending = null)
+        {
+            TauCopyItem? item = pending;
+            bool? secret;
+            long owner;
+            lock (_tauProtectionSync)
+            {
+                if (!_tauProtectionRunning || generation != _tauProtectionGeneration) return null;
+                secret = TauSecretChat(chatId);
+                if (!ViewOnceKeeper.CanRetain(TauSettings.Current, secret)) return null;
+                owner = _tauProtectionUserId;
+                if (item == null && _tauViewOnce.TryGetValue((chatId, messageId), out var tracked))
+                {
+                    item = tracked.Item;
+                    if (_tauProtectionFiles.TryGetValue(tracked.FileId, out var file))
+                        item = item with { LocalPath = file.Path, IsDownloadingCompleted = true, Size = file.Size };
+                }
+            }
+            var keeper = GetTauKeeper(owner);
+            var kept = keeper.Resolve(chatId, messageId);
+            if (kept == null && item is { IsDownloadingCompleted: true } && !string.IsNullOrEmpty(item.LocalPath))
+            {
+                keeper.Preserve(item, secret);
+                kept = keeper.Resolve(chatId, messageId);
+            }
+            return kept;
         }
 
         public async Task<IReadOnlyList<TdObject>> SendForwardAsCopyAsync(IEnumerable<Message> source, long chatId,

@@ -414,6 +414,147 @@ namespace Regram.Tests
         }
 
         [Theory]
+        [InlineData("opened", false)] [InlineData("photo", false)] [InlineData("video", false)]
+        [InlineData("voice", false)] [InlineData("videoNote", false)] [InlineData("opened", true)]
+        public void OpenedAndExpiredUpdatesPreserveCompletedDownloadAfterLateEnable(string update, bool cachedFile)
+        {
+            Configure(false, false);
+            var client = Client(); var message = Message(TauCopyKind.Photo);
+            var file = ((Telegram.Td.Api.MessagePhoto)message.Content).Photo.Sizes[0].Photo;
+            if (cachedFile) file.Local.IsDownloadingCompleted = false;
+            client.Incoming(new Telegram.Td.Api.UpdateNewMessage { Message = message });
+            if (cachedFile) client.ParserFile(MediaFile());
+            client.DrainKeeperForTest(); // All earlier attempts ran with the flag disabled.
+            Configure(false, true);
+            if (update == "opened") client.Incoming(new Telegram.Td.Api.UpdateMessageContentOpened(10, 1));
+            else client.Incoming(new Telegram.Td.Api.UpdateMessageContent(10, 1, update switch
+            {
+                "photo" => new Telegram.Td.Api.MessageExpiredPhoto(),
+                "video" => new Telegram.Td.Api.MessageExpiredVideo(),
+                "voice" => new Telegram.Td.Api.MessageExpiredVoiceNote(),
+                _ => new Telegram.Td.Api.MessageExpiredVideoNote()
+            }));
+            // The update must finish preserving BEFORE TDLib is allowed to remove its source.
+            System.IO.File.Delete(file.Local.Path);
+            var kept = Assert.NotNull(client.GetTauKeptMedia(10, 1));
+            Assert.Equal("complete bytes", System.IO.File.ReadAllText(kept.Path));
+            Assert.Empty(client.Requests);
+        }
+
+        [Fact]
+        public void OpenedUpdateRetriesEarlierPreserveFailure()
+        {
+            var client = Client(); var message = Message(TauCopyKind.Photo);
+            var source = Path.Combine(_root, "download-1");
+            System.IO.File.Delete(source);
+            client.Incoming(new Telegram.Td.Api.UpdateNewMessage { Message = message });
+            client.DrainKeeperForTest(); Assert.NotNull(client.LastTauProtectionError);
+            System.IO.File.WriteAllText(source, "complete bytes");
+            client.Incoming(new Telegram.Td.Api.UpdateMessageContentOpened(10, 1));
+            System.IO.File.Delete(source);
+            Assert.NotNull(client.GetTauKeptMedia(10, 1));
+        }
+
+        [Theory]
+        [InlineData(false, false)] [InlineData(true, false)] [InlineData(true, true)]
+        public void LateEnableFallbackHonorsSecretChatGate(bool keeper, bool secret)
+        {
+            Configure(false, false); var client = Client();
+            client.Incoming(new Telegram.Td.Api.UpdateNewMessage { Message = Message(TauCopyKind.Photo, chat: 11) });
+            client.DrainKeeperForTest(); Configure(false, keeper, secret);
+            client.Incoming(new Telegram.Td.Api.UpdateMessageContentOpened(11, 1));
+            System.IO.File.Delete(Path.Combine(_root, "download-1"));
+            Assert.Equal(keeper && secret, client.GetTauKeptMedia(11, 1).HasValue);
+        }
+
+        [Theory]
+        [InlineData(false)] [InlineData(true)]
+        public async Task CommitFileReturnsWhileCopyIsBlockedAndOpenWaitsWithoutTrackingLock(bool openedUpdate)
+        {
+            var client = Client(); var message = Message(TauCopyKind.Photo);
+            ((Telegram.Td.Api.MessagePhoto)message.Content).Photo.Sizes[0].Photo.Local.IsDownloadingCompleted = false;
+            client.Incoming(new Telegram.Td.Api.UpdateNewMessage { Message = message });
+            client.DrainKeeperForTest();
+            using var copying = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            var copyThread = 0;
+            var store = new ViewOnceKeeper(Path.Combine(_root, "Regram", "Kept"), 0, () =>
+            {
+                copyThread = Environment.CurrentManagedThreadId;
+                copying.Set();
+                if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException("Copy not released");
+                return TauSettings.Current;
+            }, "7:production");
+            client.InstallKeeperForTest(store);
+            var parserThread = 0;
+            var completedFile = MediaFile();
+            var commit = Task.Factory.StartNew(() =>
+            {
+                parserThread = Environment.CurrentManagedThreadId; client.ParserFile(completedFile);
+            }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            Task open = Task.CompletedTask;
+            try
+            {
+                await commit.WaitAsync(TimeSpan.FromSeconds(5));
+                Assert.True(copying.Wait(TimeSpan.FromSeconds(5)));
+                Assert.NotEqual(parserThread, copyThread);
+                // Later receive updates and UI tracking access must still work during actual Keeper work.
+                await Task.Run(() =>
+                {
+                    Assert.True(client.CanEnterProtectionLockForTest());
+                    client.ParserFile(completedFile);
+                    client.Incoming(new Telegram.Td.Api.UpdateNewMessage { Message = Message(TauCopyKind.Text, false, 2) });
+                }).WaitAsync(TimeSpan.FromSeconds(5));
+                using var opening = new ManualResetEventSlim();
+                open = Task.Run(async () =>
+                {
+                    opening.Set();
+                    if (openedUpdate) client.Incoming(new Telegram.Td.Api.UpdateMessageContentOpened(10, 1));
+                    else Assert.IsType<Telegram.Td.Api.Ok>(await client.SendAsync(new Telegram.Td.Api.OpenMessageContent(10, 1)));
+                });
+                Assert.True(opening.Wait(TimeSpan.FromSeconds(5)));
+                await Task.WhenAny(open, Task.Delay(150));
+                Assert.False(open.IsCompleted);
+                Assert.True(client.CanEnterProtectionLockForTest());
+            }
+            finally { release.Set(); await Task.WhenAll(commit, open).WaitAsync(TimeSpan.FromSeconds(10)); }
+            System.IO.File.Delete(completedFile.Local.Path);
+            Assert.NotNull(client.GetTauKeptMedia(10, 1));
+            Assert.Empty(client.Requests);
+        }
+
+        [Theory]
+        [InlineData(false)] [InlineData(true)]
+        public void QueuedCopyOwnsMetadataEvenWhenMessageIsDeletedBeforeWorkerRuns(bool completedOnCapture)
+        {
+            var client = Client(); var message = Message(TauCopyKind.Photo);
+            ((Telegram.Td.Api.MessagePhoto)message.Content).Photo.Sizes[0].Photo.Local.IsDownloadingCompleted = completedOnCapture;
+            using var paused = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            client.EnqueueKeeperForTest(() =>
+            {
+                paused.Set();
+                if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException("Queue not released");
+            });
+            try
+            {
+                Assert.True(paused.Wait(TimeSpan.FromSeconds(5)));
+                client.Incoming(new Telegram.Td.Api.UpdateNewMessage { Message = message });
+                if (!completedOnCapture)
+                {
+                    var file = MediaFile(); client.ParserFile(file);
+                    file.Local.Path = "mutated TDLib object"; // A queued job must own its path too.
+                }
+                message.Id = 99;
+                client.Incoming(new Telegram.Td.Api.UpdateDeleteMessages { ChatId = 10, MessageIds = new long[] { 1 } });
+            }
+            finally { release.Set(); client.DrainKeeperForTest(); }
+            System.IO.File.Delete(Path.Combine(_root, "download-1"));
+            Assert.NotNull(client.GetTauKeptMedia(10, 1));
+            Assert.Null(client.GetTauKeptMedia(10, 99));
+        }
+
+        [Theory]
         [InlineData(TauCopyKind.Photo)] [InlineData(TauCopyKind.Video)] [InlineData(TauCopyKind.VideoNote)]
         public void ContentSecretFlagsAloneAreClassified(TauCopyKind kind)
         {
@@ -680,6 +821,14 @@ namespace Telegram.Services
         }
         public void Incoming(Telegram.Td.Api.Object update) => OnTauIncomingUpdate(update);
         public void ParserFile(Telegram.Td.Api.File file) => OnTauProtectionFile(file);
+        public void DrainKeeperForTest() => _tauKeeperQueue.Read(() => true);
+        public void EnqueueKeeperForTest(Action action) => _tauKeeperQueue.Enqueue(action, RecordTauProtectionError);
+        public void InstallKeeperForTest(ViewOnceKeeper keeper) => _tauKeeperQueue.Read(() => { _tauKeeper = keeper; return true; });
+        public bool CanEnterProtectionLockForTest()
+        {
+            if (!Monitor.TryEnter(_tauProtectionSync, TimeSpan.FromSeconds(1))) return false;
+            Monitor.Exit(_tauProtectionSync); return true;
+        }
         public void StopWithoutAuthorizationUpdate() => StopTauGhost();
         public void RestartWithoutAuthorizationUpdate() => InitializeTauGhost();
         public void Reply(Telegram.Td.Api.Object result) => _client.Callback(result);

@@ -44,6 +44,7 @@
     <Compile Include="..\Telegram\Tau\Core\ViewOnceKeeper*.cs" />
     <Compile Include="..\Telegram\Services\ClientService.Tau.cs" />
     <Compile Include="..\Telegram\Services\ClientService.Tau.Protection.cs" />
+    <Compile Include="..\Telegram\Tau\Database\RegramDatabaseQueue.cs" />
     <Compile Include="..\Telegram\Services\ClientService.Tau.Views.cs" />
     <Compile Include="..\Telegram\Td\Vector.cs" />
     <Compile Include="$(Phase5SchemaPath)" />
