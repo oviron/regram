@@ -15,7 +15,8 @@ Regram — неофициальный клиент Telegram для Windows на 
   `.\bin\slot.ps1 heavy -- pwsh -File .\Build.Modern.ps1 -Platform x64 -Identity Alternative`
 - **Быстрый цикл тестов Regram (`2–5 с`, без UWP/XAML сборки):**
   `.\bin\slot.ps1 test -- dotnet test Regram.Tests`
-  *(Батчинг сборок: `.\bin\build.ps1 -SkipNatives` запускать не чаще 1 раза перед закрытием UWP/XAML PR и 1 раза на `main` после закрытия этапа.)*
+  *(Батчинг сборок: `.\bin\build.ps1 -SkipNatives` запускать **только в корневом checkout `main`** — не чаще 1 раза на `main` после закрытия этапа/фикса; внутри `.worktrees/w1..w3` `build.ps1` не запускать, т.к. git worktrees не содержат 12 сабмодулей `Libraries/*`.)*
+- **CLI рабочих и ОТК:** для Claude Code использовать только **`tcclaude`** (не голый `claude`).
 
 > Примечание: в репозитории включены апстримные `.claude/hooks/*.ps1` (требуют `pwsh` из `_tools\pwsh`). Для коммита новых/изменённых доков используйте `AGENTS.md` и `docs/**`.
 
