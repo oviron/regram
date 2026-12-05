@@ -18,10 +18,41 @@ namespace Telegram.Tau.Core
     /// <summary>Raw per-account intent; GetGhostSettings returns a consent-gated snapshot.</summary>
     public sealed record GhostSettings
     {
+        private bool? _enabled;
+        private int _autoOfflineDelaySeconds = 5;
+
+        // P1.1 stored only these four flags. Missing Enabled preserves that intent;
+        // an explicit false always wins. New, empty settings remain entirely disabled.
+        public bool Enabled
+        {
+            get => _enabled ?? (HideOnline || HideReadReceipts || HideTyping || HideContentOpened);
+            init => _enabled = value;
+        }
         public bool HideOnline { get; init; }
         public bool HideReadReceipts { get; init; }
         public bool HideTyping { get; init; }
         public bool HideContentOpened { get; init; }
+        public bool HideStories { get; init; }
+        public bool HideChannelViews { get; init; }
+        public int AutoOfflineDelaySeconds
+        {
+            get => _autoOfflineDelaySeconds;
+            init => _autoOfflineDelaySeconds = Math.Clamp(value, 0, 300);
+        }
+        public bool ReadOnReply { get; init; }
+        public bool SendScheduledWithDelay { get; init; }
+
+        // The serialized legacy migration makes Enabled explicit; compare effective values,
+        // so old in-memory records and their persisted/reloaded equivalents stay equal.
+        public bool Equals(GhostSettings? other) => other != null
+            && Enabled == other.Enabled && HideOnline == other.HideOnline
+            && HideReadReceipts == other.HideReadReceipts && HideTyping == other.HideTyping
+            && HideContentOpened == other.HideContentOpened && HideStories == other.HideStories
+            && HideChannelViews == other.HideChannelViews && AutoOfflineDelaySeconds == other.AutoOfflineDelaySeconds
+            && ReadOnReply == other.ReadOnReply && SendScheduledWithDelay == other.SendScheduledWithDelay;
+        public override int GetHashCode() => HashCode.Combine(
+            HashCode.Combine(Enabled, HideOnline, HideReadReceipts, HideTyping, HideContentOpened),
+            HashCode.Combine(HideStories, HideChannelViews, AutoOfflineDelaySeconds, ReadOnReply, SendScheduledWithDelay));
     }
 
     public sealed record TauSettingsSnapshot
@@ -71,8 +102,11 @@ namespace Telegram.Tau.Core
         [JsonIgnore]
         public bool CorruptSettingsDetected { get; init; }
 
+        // Account keys are (long)Session.Id, including 0, never Options.MyId/UserId.
+        // P3.2/UI must use the same namespace. Remove the entry on logout/slot reuse.
         public GhostSettings GetGhostSettings(long accountKey) => DangerousFeaturesAllowed
-            && PerAccountGhostSettings.TryGetValue(accountKey, out var settings) ? settings : new GhostSettings();
+            && PerAccountGhostSettings.TryGetValue(accountKey, out var settings) && settings.Enabled
+                ? settings : new GhostSettings();
     }
 
     /// <summary>
