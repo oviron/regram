@@ -773,6 +773,7 @@ namespace Telegram.Services
         /// </summary>
         public static bool TryStartUpdater()
         {
+            return false; // Regram
             if (!IsInstalled || !_stageLock.Wait(0))
             {
                 return false;
@@ -823,6 +824,7 @@ namespace Telegram.Services
         /// </summary>
         public static void RemoveLeftovers()
         {
+            return; // Regram
             if (!IsInstalled || !_stageLock.Wait(0))
             {
                 return;

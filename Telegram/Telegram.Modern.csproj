@@ -83,8 +83,8 @@
 
     <!-- Properties\AssemblyInfo.cs stays with the legacy project (see the Compile Remove below);
          these carry its values over to the attributes the SDK generates in its place. -->
-    <AssemblyTitle>Telegram</AssemblyTitle>
-    <Product>Telegram</Product>
+    <AssemblyTitle>Regram</AssemblyTitle> <!-- // Regram -->
+    <Product>Regram</Product> <!-- // Regram -->
     <Copyright>Copyright ©  2015</Copyright>
 
     <!-- The .NET Native project's constants, minus the ones that were only ever about it.
@@ -135,8 +135,8 @@
          targets are half-configured and fail on IntermediateExtension. -->
     <AppxPackage>true</AppxPackage>
     <EnableMsixTooling>true</EnableMsixTooling>
-    <ModernPackageIdentity>38833FF26BA1D.UnigramNet10</ModernPackageIdentity>
-    <ModernPackageDisplayName>Unigram .NET 10</ModernPackageDisplayName>
+    <ModernPackageIdentity>38833FF26BA1D.Regram</ModernPackageIdentity> <!-- // Regram -->
+    <ModernPackageDisplayName>Regram</ModernPackageDisplayName> <!-- // Regram -->
     <!-- BaseIntermediateOutputPath, not IntermediateOutputPath: the latter is still empty when
          this evaluates, which collapses the destination onto Package.appxmanifest itself and
          rewrites the source manifest in place. The guard below is there because that happened. -->
