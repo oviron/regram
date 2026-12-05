@@ -300,6 +300,18 @@ _Pvt_Extensions
 *.md
 /notes/
 
+# Regram: allow project instructions/docs/scripts and ignore local pipeline state/worktrees
+!AGENTS.md
+!/bin/
+!/bin/*
+!docs/
+!docs/**/*.md
+/.worktrees/
+/.pipeline/inbox/
+/.pipeline/outbox/
+/.pipeline/defects/
+/.pipeline/locks/
+
 /Telegram.Native.Widgets/Generated Files
 
 # Tools\Screenshots: its captures and the build it stages for Windows Sandbox.

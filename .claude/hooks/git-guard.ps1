@@ -1,4 +1,4 @@
-#Requires -Version 7
+﻿#Requires -Version 7
 <#
     PreToolUse guard for git write commands.
 
@@ -105,6 +105,8 @@ try {
     # Root-relative paths, as git diff names them.
     function Get-ForbiddenMarkdown([string]$dir, [string[]]$paths) {
         $paths | Where-Object { $_ -match '\.md$' } | Where-Object {
+            # Regram: allow AGENTS.md and docs/ in addition to already-tracked docs
+            if ($_ -eq 'AGENTS.md' -or $_ -match '^docs/') { return $false }
             $_ -match '^notes/' -or -not (& git -C $dir ls-tree --name-only HEAD -- ":/$_" 2>$null)
         }
     }

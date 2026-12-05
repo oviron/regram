@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+shopt -s nullglob
+
+# Always check the shared root .pipeline/defects/ (works across worktrees as well)
+common_dir="$(git rev-parse --git-common-dir)"
+repo_root="$(cd "$common_dir/.." && pwd)"
+defects=("$repo_root/.pipeline/defects/"*.json)
+
+if [ ${#defects[@]} -gt 0 ]; then
+  echo "BLOCKED: active planted-defect marker(s):" >&2
+  for f in "${defects[@]}"; do
+    echo "  - $f" >&2
+  done
+  echo "Revert the planted defect, verify 'git diff', and remove the marker before committing." >&2
+  exit 1
+fi
