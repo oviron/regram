@@ -330,7 +330,7 @@ namespace Telegram.ViewModels.Gallery
             if (_selectedItem is GalleryMessage message)
             {
                 var response = await ClientService.SendAsync(new GetMessageProperties(message.ChatId, message.Id));
-                if (response is MessageProperties properties && properties.CanBeForwarded)
+                if (response is MessageProperties properties && Tau.UI.TauProtectionUi.EffectiveCanBeForwarded(message, properties)) // Regram
                 {
                     ShowPopup(new ChooseChatsPopup(), new ChooseChatsConfigurationShareMessages(new MessageToShare(message.Message, properties)), ElementTheme.Dark);
                 }
@@ -377,7 +377,7 @@ namespace Telegram.ViewModels.Gallery
         public virtual async void Save()
         {
             var item = _selectedItem;
-            if (item == null || !item.CanBeSaved)
+            if (item == null || !Tau.UI.TauProtectionUi.CanSave(item)) // Regram
             {
                 return;
             }

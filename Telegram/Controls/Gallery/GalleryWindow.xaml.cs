@@ -1253,7 +1253,7 @@ namespace Telegram.Controls.Gallery
             flyout.CreateFlyoutItem(() => item.CanBeViewed, viewModel.View, Strings.ShowInChat2, Icons.ChatEmpty);
             flyout.CreateFlyoutItem(() => item.CanBeShared, viewModel.Forward, Strings.Forward, Icons.Share);
             flyout.CreateFlyoutItem(() => item.CanBeCopied, viewModel.Copy, Strings.Copy, Icons.Copy, VirtualKey.C);
-            flyout.CreateFlyoutItem(() => item.CanBeSaved, viewModel.Save, Strings.SaveAs, Icons.SaveAs, VirtualKey.S);
+            flyout.CreateFlyoutItem(() => Tau.UI.TauProtectionUi.CanSave(item), viewModel.Save, Strings.SaveAs, Icons.SaveAs, VirtualKey.S); // Regram
 
             if (viewModel is UserPhotosViewModel userPhotos && userPhotos.CanDelete && userPhotos.SelectedIndex > 0)
             {

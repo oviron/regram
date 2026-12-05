@@ -57,6 +57,26 @@ namespace Telegram.Tau.UI
             return ContentProtectionGuard.EffectiveCanBeForwarded(TauSettings.Current, false, chat.HasProtectedContent, chat.Type is ChatTypeSecret);
         }
 
+        /// <summary>
+        /// TDLib's CanBeForwarded, or the copy path for a protected message that is not
+        /// self-destructing, scheduled or expired. ChooseChats then sends it as a copy.
+        /// </summary>
+        public static bool EffectiveCanBeForwarded(MessageWithOwner message, MessageProperties properties)
+        {
+            return EffectiveCanBeForwarded(message.ClientService, message.ChatId, message.Content, message.SelfDestructType, message.SchedulingState, properties);
+        }
+
+        public static bool EffectiveCanBeForwarded(GalleryMessage message, MessageProperties properties)
+        {
+            return EffectiveCanBeForwarded(message.ClientService, message.ChatId, message.Content, message.SelfDestructType, message.Message.SchedulingState, properties);
+        }
+
+        private static bool EffectiveCanBeForwarded(IClientService clientService, long chatId, MessageContent content, MessageSelfDestructType selfDestructType, MessageSchedulingState schedulingState, MessageProperties properties)
+        {
+            return properties.CanBeForwarded
+                || (selfDestructType == null && schedulingState == null && !IsExpired(content) && CanBeForwarded(clientService, chatId, false));
+        }
+
         /// <summary>Self-destructing content stays with the Keeper policy, never the protection bypass.</summary>
         public static bool CanBeSaved(MessageWithOwner message)
         {
@@ -124,14 +144,75 @@ namespace Telegram.Tau.UI
 
         public static bool IsKeptViewOnce(GalleryMedia item)
         {
-            return item is GalleryMessage message
-                && IsKeptViewOnce(message.ClientService, message.ChatId, message.Content, message.SelfDestructType);
+            return item is GalleryKeptMessage
+                || (item is GalleryMessage message && IsKeptViewOnce(message.ClientService, message.ChatId, message.Content, message.SelfDestructType));
+        }
+
+        private static bool IsExpired(MessageContent content)
+        {
+            return content is MessageExpiredPhoto or MessageExpiredVideo or MessageExpiredVideoNote or MessageExpiredVoiceNote;
         }
 
         public static bool IsKeptExpired(MessageWithOwner message)
         {
-            return message.Content is MessageExpiredPhoto or MessageExpiredVideo or MessageExpiredVideoNote or MessageExpiredVoiceNote
-                && CanRetain(message.ClientService, message.ChatId);
+            return IsExpired(message.Content) && CanRetain(message.ClientService, message.ChatId);
+        }
+
+        // Media whose TDLib file is never saved: only the Kept copy, and only while the Keeper allows it.
+        private static bool IsSelfDestructing(MessageContent content, MessageSelfDestructType selfDestructType)
+        {
+            return selfDestructType != null || IsViewOnce(content, selfDestructType) || IsExpired(content);
+        }
+
+        /// <summary>
+        /// Opens the Kept copy of an expired view-once photo or video in the gallery. True when
+        /// handled, including when there is nothing left to show.
+        /// </summary>
+        public static async Task<bool> TryOpenKeptAsync(DialogViewModel viewModel, MessageViewModel message)
+        {
+            if (message.Content is not (MessageExpiredPhoto or MessageExpiredVideo or MessageExpiredVideoNote) || !IsKeptExpired(message))
+            {
+                return false;
+            }
+
+            var kept = await ResolveKeptFileAsync(message.ClientService, message.ChatId, message.Id);
+            if (kept is not { } found
+                || found.Entry.Content.Kind is not (TauCopyKind.Photo or TauCopyKind.Video or TauCopyKind.VideoNote)
+                || !CanRetain(message.ClientService, message.ChatId))
+            {
+                ToastPopup.Show(viewModel.XamlRoot, TauStrings.Get("KeptMediaUnavailable"), ToastPopupIcon.Info);
+                return true;
+            }
+
+            viewModel.OpenMedia(new GalleryKeptMessage(message.ClientService, message, found.Entry.Content, found.Path, found.Size), null);
+            return true;
+        }
+
+        // The Kept file and its size, both read off the UI thread.
+        private static Task<(KeptMediaEntry Entry, string Path, long Size)?> ResolveKeptFileAsync(IClientService clientService, long chatId, long messageId)
+        {
+            if (clientService is not ClientService service)
+            {
+                return Task.FromResult<(KeptMediaEntry Entry, string Path, long Size)?>(null);
+            }
+
+            return Task.Run<(KeptMediaEntry Entry, string Path, long Size)?>(() =>
+            {
+                try
+                {
+                    if (service.GetTauKeptMedia(chatId, messageId) is not { } kept)
+                    {
+                        return null;
+                    }
+
+                    var info = new System.IO.FileInfo(kept.Path);
+                    return info.Exists && info.Length > 0 ? (kept.Entry, kept.Path, info.Length) : null;
+                }
+                catch
+                {
+                    return null;
+                }
+            });
         }
 
         /// <summary>
@@ -140,6 +221,11 @@ namespace Telegram.Tau.UI
         /// </summary>
         public static bool SkipOpenContent(GalleryMedia item)
         {
+            if (item is GalleryKeptMessage)
+            {
+                return true;
+            }
+
             if (item is not GalleryMessage message || message.ClientService is not ClientService || !IsKeptViewOnce(item))
             {
                 return false;
@@ -222,35 +308,56 @@ namespace Telegram.Tau.UI
 
         #region Save as
 
-        /// <summary>Save As from the gallery: retained view-once media is copied from the Kept file.</summary>
-        public static Task<bool> TrySaveKeptAsync(XamlRoot xamlRoot, GalleryMedia item)
+        /// <summary>
+        /// The gallery's Save As, checked live: self-destructing media is only offered while
+        /// the Keeper may retain it right now, whatever held when the gallery was opened.
+        /// </summary>
+        public static bool CanSave(GalleryMedia item)
         {
-            return item is GalleryMessage message && IsKeptViewOnce(item)
-                ? SaveKeptAsync(xamlRoot, message.ClientService, message.ChatId, message.Id, message.File)
-                : Task.FromResult(false);
+            return item.CanBeSaved
+                && (item is not GalleryMessage message
+                    || !IsSelfDestructing(message.Content, message.SelfDestructType)
+                    || CanRetain(message.ClientService, message.ChatId));
+        }
+
+        /// <summary>
+        /// Save As from the gallery. Self-destructing media is always handled here and only
+        /// ever copied from the Kept file: it never falls through to the TDLib file.
+        /// </summary>
+        public static async Task<bool> TrySaveKeptAsync(XamlRoot xamlRoot, GalleryMedia item)
+        {
+            if (item is not GalleryMessage message || !IsSelfDestructing(message.Content, message.SelfDestructType))
+            {
+                return false;
+            }
+
+            await SaveKeptAsync(xamlRoot, message.ClientService, message.ChatId, message.Id);
+            return true;
         }
 
         /// <summary>Save As from a message menu, including messages whose content TDLib has expired.</summary>
-        public static Task<bool> TrySaveKeptAsync(XamlRoot xamlRoot, MessageWithOwner message)
+        public static async Task<bool> TrySaveKeptAsync(XamlRoot xamlRoot, MessageWithOwner message)
         {
-            return IsKeptExpired(message) || IsKeptViewOnce(message.ClientService, message.ChatId, message.Content, message.SelfDestructType)
-                ? SaveKeptAsync(xamlRoot, message.ClientService, message.ChatId, message.Id, message.GetFile())
-                : Task.FromResult(false);
+            if (!IsSelfDestructing(message.Content, message.SelfDestructType))
+            {
+                return false;
+            }
+
+            await SaveKeptAsync(xamlRoot, message.ClientService, message.ChatId, message.Id);
+            return true;
         }
 
-        // True when handled. Without a Kept copy, a still known TDLib file goes the upstream way.
-        private static async Task<bool> SaveKeptAsync(XamlRoot xamlRoot, IClientService clientService, long chatId, long messageId, File original)
+        // The Keeper policy is checked when the command runs, not when the menu was built.
+        private static async Task SaveKeptAsync(XamlRoot xamlRoot, IClientService clientService, long chatId, long messageId)
         {
-            var kept = await ResolveKeptAsync(clientService, chatId, messageId);
+            var kept = CanRetain(clientService, chatId)
+                ? await ResolveKeptAsync(clientService, chatId, messageId)
+                : null;
+
             if (kept == null)
             {
-                if (original != null)
-                {
-                    return false;
-                }
-
                 ToastPopup.Show(xamlRoot, TauStrings.Get("KeptMediaUnavailable"), ToastPopupIcon.Info);
-                return true;
+                return;
             }
 
             var content = kept.Value.Entry.Content;
@@ -279,7 +386,7 @@ namespace Telegram.Tau.UI
                     : System.IO.Path.GetFileNameWithoutExtension(content.FileName);
 
                 var destination = await picker.PickSaveFileAsync(xamlRoot);
-                if (destination != null)
+                if (destination != null && CanRetain(clientService, chatId))
                 {
                     var source = await FileItem.GetFileFromPathAsync(kept.Value.Path);
                     await source.CopyAndReplaceAsync(destination);
@@ -289,8 +396,6 @@ namespace Telegram.Tau.UI
             {
                 ToastPopup.Show(xamlRoot, TauStrings.Get("KeptMediaUnavailable"), ToastPopupIcon.Error);
             }
-
-            return true;
         }
 
         #endregion
@@ -302,19 +407,15 @@ namespace Telegram.Tau.UI
         /// </summary>
         public static bool CanCopyForward(MessageViewModel message, MessageProperties properties)
         {
-            return !properties.CanBeForwarded
-                && message.SelfDestructType == null
-                && message.SchedulingState == null
-                && CanBeForwarded(message.ClientService, message.ChatId, false);
+            return !properties.CanBeForwarded && EffectiveCanBeForwarded(message, properties);
         }
 
         public static bool CanCopyForward(IDictionary<MessageId, MessageProperties> properties, ICollection<MessageViewModel> messages)
         {
             return properties.Count > 0
                 && properties.Values.Any(x => !x.CanBeForwarded)
-                && messages.All(x => x.SelfDestructType == null && x.SchedulingState == null
-                    && properties.TryGetValue(new MessageId(x), out var property)
-                    && CanBeForwarded(x.ClientService, x.ChatId, property.CanBeForwarded));
+                && messages.All(x => properties.TryGetValue(new MessageId(x), out var property)
+                    && EffectiveCanBeForwarded(x, property));
         }
 
         /// <summary>The swipe-to-share gesture: true when the message was handed to the copy path.</summary>
@@ -355,8 +456,7 @@ namespace Telegram.Tau.UI
             foreach (var message in messages)
             {
                 if (properties.TryGetValue(new MessageId(message), out var property)
-                    && message.SelfDestructType == null
-                    && CanBeForwarded(message.ClientService, message.ChatId, property.CanBeForwarded))
+                    && EffectiveCanBeForwarded(message, property))
                 {
                     share.Add(new MessageToShare(message, property));
                 }
