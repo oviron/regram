@@ -1,0 +1,100 @@
+//
+// Copyright Regram contributors.
+// Distributed under the GNU General Public License v3.0. (See accompanying
+// file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
+//
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Telegram.Tau.Core
+{
+    /// <summary>
+    /// Regram localization lookup backed by <c>Strings/*/TauResources.resw</c>.
+    /// Falls back to built-in English defaults when no package resource context
+    /// is available (e.g. unit tests), and to the key itself when unknown.
+    /// </summary>
+    public static class TauStrings
+    {
+        private static readonly Dictionary<string, string> _defaults = new()
+        {
+            ["RegramTitle"] = "Regram",
+            ["ConsentTitle"] = "Dangerous Features Warning",
+            ["ConsentBody"] = "The features in this section modify how Regram talks to Telegram servers (for example, hiding your online status, keeping deleted or view-once messages, or bypassing content protection). Using them violates the Telegram API Terms of Service and may lead to your account being limited, restricted, or permanently banned. These features are disabled by default. By enabling them, you acknowledge these risks and accept full responsibility for any consequences.",
+            ["ConsentEnable"] = "Enable",
+            ["ConsentDisable"] = "Disable",
+            ["SettingsRegramTitle"] = "Regram",
+            ["SettingsRegramSubtitle"] = "Privacy, appearance, and power features",
+            ["SettingsSafeSection"] = "Safe Features",
+            ["SettingsDangerousSection"] = "Dangerous Features",
+            ["SettingsReconsider"] = "Reconsider Risk Consent",
+            ["GhostModeTitle"] = "Ghost Mode",
+            ["DeletedMessagesTitle"] = "Deleted Messages",
+            ["EditHistoryTitle"] = "Edit History",
+            ["DeletedBadge"] = "deleted",
+            ["OledModeTitle"] = "OLED Mode",
+            ["ContentProtectionTitle"] = "Bypass Content Protection",
+            ["ViewOnceTitle"] = "Keep View-Once Media",
+            ["SecretChatsViewOnceWarning"] = "Warning: this also applies to secret chats. The sender explicitly chose end-to-end encrypted, self-destructing media and expects it to disappear after viewing. Keeping it breaks that expectation and the sender's privacy, and further increases the risk of account restriction. Enable this only if you fully understand and accept these consequences.",
+        };
+
+#if WINDOWS_UWP
+        private static readonly Lazy<Windows.ApplicationModel.Resources.ResourceLoader> _loader = new(CreateLoader);
+
+        private static Windows.ApplicationModel.Resources.ResourceLoader CreateLoader()
+        {
+            try
+            {
+                return Windows.ApplicationModel.Resources.ResourceLoader.GetForViewIndependentUse("TauResources");
+            }
+            catch
+            {
+                return null;
+            }
+        }
+#endif
+
+        public static string Get(string key)
+        {
+            if (string.IsNullOrEmpty(key))
+            {
+                return string.Empty;
+            }
+
+#if WINDOWS_UWP
+            try
+            {
+                var value = _loader.Value?.GetString(key);
+                if (!string.IsNullOrEmpty(value))
+                {
+                    return value;
+                }
+            }
+            catch
+            {
+                // No package/resource context: use built-in defaults.
+            }
+#endif
+
+            return _defaults.TryGetValue(key, out var fallback) ? fallback : key;
+        }
+
+        public static string Format(string key, params object[] args)
+        {
+            var format = Get(key);
+            if (args == null || args.Length == 0)
+            {
+                return format;
+            }
+
+            try
+            {
+                return string.Format(CultureInfo.CurrentCulture, format, args);
+            }
+            catch (FormatException)
+            {
+                return format;
+            }
+        }
+    }
+}

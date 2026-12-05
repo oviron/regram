@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="RegramTitle" xml:space="preserve">
+    <value>Regram</value>
+  </data>
+  <data name="ConsentTitle" xml:space="preserve">
+    <value>Dangerous Features Warning</value>
+  </data>
+  <data name="ConsentBody" xml:space="preserve">
+    <value>The features in this section modify how Regram talks to Telegram servers (for example, hiding your online status, keeping deleted or view-once messages, or bypassing content protection). Using them violates the Telegram API Terms of Service and may lead to your account being limited, restricted, or permanently banned. These features are disabled by default. By enabling them, you acknowledge these risks and accept full responsibility for any consequences.</value>
+  </data>
+  <data name="ConsentEnable" xml:space="preserve">
+    <value>Enable</value>
+  </data>
+  <data name="ConsentDisable" xml:space="preserve">
+    <value>Disable</value>
+  </data>
+  <data name="SettingsRegramTitle" xml:space="preserve">
+    <value>Regram</value>
+  </data>
+  <data name="SettingsRegramSubtitle" xml:space="preserve">
+    <value>Privacy, appearance, and power features</value>
+  </data>
+  <data name="SettingsSafeSection" xml:space="preserve">
+    <value>Safe Features</value>
+  </data>
+  <data name="SettingsDangerousSection" xml:space="preserve">
+    <value>Dangerous Features</value>
+  </data>
+  <data name="SettingsReconsider" xml:space="preserve">
+    <value>Reconsider Risk Consent</value>
+  </data>
+  <data name="GhostModeTitle" xml:space="preserve">
+    <value>Ghost Mode</value>
+  </data>
+  <data name="DeletedMessagesTitle" xml:space="preserve">
+    <value>Deleted Messages</value>
+  </data>
+  <data name="EditHistoryTitle" xml:space="preserve">
+    <value>Edit History</value>
+  </data>
+  <data name="DeletedBadge" xml:space="preserve">
+    <value>deleted</value>
+  </data>
+  <data name="OledModeTitle" xml:space="preserve">
+    <value>OLED Mode</value>
+  </data>
+  <data name="ContentProtectionTitle" xml:space="preserve">
+    <value>Bypass Content Protection</value>
+  </data>
+  <data name="ViewOnceTitle" xml:space="preserve">
+    <value>Keep View-Once Media</value>
+  </data>
+  <data name="SecretChatsViewOnceWarning" xml:space="preserve">
+    <value>Warning: this also applies to secret chats. The sender explicitly chose end-to-end encrypted, self-destructing media and expects it to disappear after viewing. Keeping it breaks that expectation and the sender's privacy, and further increases the risk of account restriction. Enable this only if you fully understand and accept these consequences.</value>
+  </data>
+</root>
