@@ -497,6 +497,22 @@
                                                   CornerRadius="16"
                                                   Width="40"
                                                   Height="40" />
+                            <!-- Regram -->
+                            <controls:GlyphButton x:Name="GhostToggle"
+                                                  Visibility="Collapsed"
+                                                  Glyph="&#xE890;"
+                                                  Click="GhostToggle_Click"
+                                                  FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                                  KeyboardAcceleratorPlacementMode="Hidden"
+                                                  CornerRadius="16"
+                                                  Width="40"
+                                                  Height="40">
+                                <controls:GlyphButton.KeyboardAccelerators>
+                                    <KeyboardAccelerator Key="G"
+                                                         Modifiers="Control,Shift"
+                                                         Invoked="GhostToggle_Invoked" />
+                                </controls:GlyphButton.KeyboardAccelerators>
+                            </controls:GlyphButton>
                         </StackPanel>
                     </Grid>
                 </Grid>

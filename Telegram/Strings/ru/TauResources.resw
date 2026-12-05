@@ -130,4 +130,52 @@
   <data name="SecretChatsViewOnceWarning" xml:space="preserve">
     <value>Внимание: это также действует в секретных чатах. Отправитель намеренно выбрал сквозное шифрование и самоуничтожающиеся медиа и ожидает, что они исчезнут после просмотра. Их сохранение нарушает это ожидание и приватность отправителя, а также дополнительно повышает риск ограничения аккаунта. Включайте эту функцию, только если полностью понимаете и принимаете эти последствия.</value>
   </data>
+  <data name="GhostModeFooter" xml:space="preserve">
+    <value>Настройки режима призрака действуют только для текущего аккаунта.</value>
+  </data>
+  <data name="GhostHideOnlineTitle" xml:space="preserve">
+    <value>Скрывать статус «в сети»</value>
+  </data>
+  <data name="GhostHideReadReceiptsTitle" xml:space="preserve">
+    <value>Не отправлять «прочитано»</value>
+  </data>
+  <data name="GhostHideTypingTitle" xml:space="preserve">
+    <value>Не отправлять «печатает»</value>
+  </data>
+  <data name="GhostHideContentOpenedTitle" xml:space="preserve">
+    <value>Не отмечать голосовые, кружки и одноразовые медиа открытыми</value>
+  </data>
+  <data name="GhostHideStoriesTitle" xml:space="preserve">
+    <value>Не отмечать истории просмотренными</value>
+  </data>
+  <data name="GhostHideChannelViewsTitle" xml:space="preserve">
+    <value>Не засчитывать просмотры в каналах</value>
+  </data>
+  <data name="GhostReadOnReplyTitle" xml:space="preserve">
+    <value>Отмечать прочитанным при ответе</value>
+  </data>
+  <data name="GhostScheduleSendTitle" xml:space="preserve">
+    <value>Отправлять отложенным сообщением (+12 с)</value>
+  </data>
+  <data name="GhostAutoOfflineTitle" xml:space="preserve">
+    <value>Уходить в офлайн после отправки</value>
+  </data>
+  <data name="GhostAutoOfflineNever" xml:space="preserve">
+    <value>Никогда</value>
+  </data>
+  <data name="GhostSecondsFormat" xml:space="preserve">
+    <value>{0} с</value>
+  </data>
+  <data name="GhostToggleOn" xml:space="preserve">
+    <value>Режим призрака: включён (Ctrl+Shift+G)</value>
+  </data>
+  <data name="GhostToggleOff" xml:space="preserve">
+    <value>Режим призрака: выключен (Ctrl+Shift+G)</value>
+  </data>
+  <data name="GhostToastOn" xml:space="preserve">
+    <value>Режим призрака включён</value>
+  </data>
+  <data name="GhostToastOff" xml:space="preserve">
+    <value>Режим призрака выключен</value>
+  </data>
 </root>

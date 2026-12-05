@@ -50,9 +50,59 @@
 
                 <controls:HeaderedControl x:Name="DangerousSection"
                                           Visibility="{x:Bind ViewModel.DangerousVisibility, Mode=OneWay}">
-                    <controls:SettingsButton x:Name="GhostMode"
-                                             Badge="{x:Bind ViewModel.GhostModeStatus, Mode=OneWay}"
-                                             Glyph="&#xE7B3;" />
+                    <CheckBox x:Name="GhostMode"
+                              IsChecked="{x:Bind ViewModel.GhostEnabled, Mode=TwoWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+
+                    <CheckBox x:Name="GhostHideOnline"
+                              IsChecked="{x:Bind ViewModel.GhostHideOnline, Mode=TwoWay}"
+                              IsEnabled="{x:Bind ViewModel.GhostEnabled, Mode=OneWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+
+                    <CheckBox x:Name="GhostHideReadReceipts"
+                              IsChecked="{x:Bind ViewModel.GhostHideReadReceipts, Mode=TwoWay}"
+                              IsEnabled="{x:Bind ViewModel.GhostEnabled, Mode=OneWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+
+                    <CheckBox x:Name="GhostHideTyping"
+                              IsChecked="{x:Bind ViewModel.GhostHideTyping, Mode=TwoWay}"
+                              IsEnabled="{x:Bind ViewModel.GhostEnabled, Mode=OneWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+
+                    <CheckBox x:Name="GhostHideContentOpened"
+                              IsChecked="{x:Bind ViewModel.GhostHideContentOpened, Mode=TwoWay}"
+                              IsEnabled="{x:Bind ViewModel.GhostEnabled, Mode=OneWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+
+                    <CheckBox x:Name="GhostHideStories"
+                              IsChecked="{x:Bind ViewModel.GhostHideStories, Mode=TwoWay}"
+                              IsEnabled="{x:Bind ViewModel.GhostEnabled, Mode=OneWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+
+                    <CheckBox x:Name="GhostHideChannelViews"
+                              IsChecked="{x:Bind ViewModel.GhostHideChannelViews, Mode=TwoWay}"
+                              IsEnabled="{x:Bind ViewModel.GhostEnabled, Mode=OneWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+
+                    <CheckBox x:Name="GhostReadOnReply"
+                              IsChecked="{x:Bind ViewModel.GhostReadOnReply, Mode=TwoWay}"
+                              IsEnabled="{x:Bind ViewModel.GhostEnabled, Mode=OneWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+
+                    <CheckBox x:Name="GhostScheduleSend"
+                              IsChecked="{x:Bind ViewModel.GhostSendScheduledWithDelay, Mode=TwoWay}"
+                              IsEnabled="{x:Bind ViewModel.GhostEnabled, Mode=OneWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+
+                    <controls:SettingsButton x:Name="GhostAutoOffline"
+                                             IsEnabled="{x:Bind ViewModel.GhostEnabled, Mode=OneWay}"
+                                             Glyph="&#xE823;">
+                        <controls:SettingsButton.Badge>
+                            <controls:SettingsComboBox ItemsSource="{x:Bind ViewModel.AutoOfflineDelayOptions}"
+                                                       SelectedIndex="{x:Bind ViewModel.AutoOfflineDelay, Mode=TwoWay}" />
+                        </controls:SettingsButton.Badge>
+                    </controls:SettingsButton>
+
                     <controls:SettingsButton x:Name="DeletedMessages"
                                              Badge="{x:Bind ViewModel.DeletedMessagesStatus, Mode=OneWay}"
                                              Glyph="&#xE74D;" />

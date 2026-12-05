@@ -4,6 +4,7 @@
 // file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
 //
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Telegram.Navigation;
@@ -11,12 +12,13 @@ using Telegram.Navigation.Services;
 using Telegram.Services;
 using Telegram.Tau.Core;
 using Telegram.Tau.Themes;
+using Telegram.Views.Popups;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Navigation;
 
 namespace Telegram.Tau.UI
 {
-    public partial class SettingsRegramViewModel : ViewModelBase
+    public partial class SettingsRegramViewModel : ViewModelBase, IHandle
     {
         public SettingsRegramViewModel(IClientService clientService, ISettingsService settingsService, IEventAggregator aggregator)
             : base(clientService, settingsService, aggregator)
@@ -92,11 +94,113 @@ namespace Telegram.Tau.UI
             }
         }
 
-        private string _ghostModeStatus;
-        public string GhostModeStatus
+        // Ghost intent is per account, keyed like ClientService.Tau: (long)Session.Id, including 0.
+        // These rows show the raw intent; the whole section is hidden without consent.
+        private GhostSettings Ghost => GetRawGhost(TauSettings.Current, GhostKey(ClientService));
+
+        public bool GhostEnabled
         {
-            get => _ghostModeStatus;
-            set => Set(ref _ghostModeStatus, value);
+            get => Ghost.Enabled;
+            set
+            {
+                if (value != Ghost.Enabled)
+                {
+                    SetGhostEnabled(ClientService, Aggregator, value);
+                }
+            }
+        }
+
+        public bool GhostHideOnline
+        {
+            get => Ghost.HideOnline;
+            set => UpdateGhost(ghost => ghost with { HideOnline = value });
+        }
+
+        public bool GhostHideReadReceipts
+        {
+            get => Ghost.HideReadReceipts;
+            set => UpdateGhost(ghost => ghost with { HideReadReceipts = value });
+        }
+
+        public bool GhostHideTyping
+        {
+            get => Ghost.HideTyping;
+            set => UpdateGhost(ghost => ghost with { HideTyping = value });
+        }
+
+        public bool GhostHideContentOpened
+        {
+            get => Ghost.HideContentOpened;
+            set => UpdateGhost(ghost => ghost with { HideContentOpened = value });
+        }
+
+        public bool GhostHideStories
+        {
+            get => Ghost.HideStories;
+            set => UpdateGhost(ghost => ghost with { HideStories = value });
+        }
+
+        public bool GhostHideChannelViews
+        {
+            get => Ghost.HideChannelViews;
+            set => UpdateGhost(ghost => ghost with { HideChannelViews = value });
+        }
+
+        public bool GhostReadOnReply
+        {
+            get => Ghost.ReadOnReply;
+            set => UpdateGhost(ghost => ghost with { ReadOnReply = value });
+        }
+
+        public bool GhostSendScheduledWithDelay
+        {
+            get => Ghost.SendScheduledWithDelay;
+            set => UpdateGhost(ghost => ghost with { SendScheduledWithDelay = value });
+        }
+
+        private static readonly int[] _autoOfflineDelays = { 0, 3, 5, 10, 15, 30, 60 };
+
+        public List<SettingsOptionItem<int>> AutoOfflineDelayOptions { get; } = CreateAutoOfflineDelayOptions();
+
+        public int AutoOfflineDelay
+        {
+            get
+            {
+                // A stored value outside the list (the setting allows up to 300) shows the nearest one.
+                var delay = Ghost.AutoOfflineDelaySeconds;
+                var index = 0;
+
+                for (int i = 1; i < _autoOfflineDelays.Length; i++)
+                {
+                    if (Math.Abs(_autoOfflineDelays[i] - delay) < Math.Abs(_autoOfflineDelays[index] - delay))
+                    {
+                        index = i;
+                    }
+                }
+
+                return index;
+            }
+            set
+            {
+                if (value >= 0 && value < _autoOfflineDelays.Length && _autoOfflineDelays[value] != Ghost.AutoOfflineDelaySeconds)
+                {
+                    UpdateGhost(ghost => ghost with { AutoOfflineDelaySeconds = _autoOfflineDelays[value] });
+                }
+            }
+        }
+
+        private static List<SettingsOptionItem<int>> CreateAutoOfflineDelayOptions()
+        {
+            var options = new List<SettingsOptionItem<int>>();
+
+            foreach (var delay in _autoOfflineDelays)
+            {
+                options.Add(new SettingsOptionItem<int>(delay, delay == 0
+                    ? TauStrings.Get("GhostAutoOfflineNever")
+                    : TauStrings.Format("GhostSecondsFormat", delay)));
+            }
+
+            return options;
         }
 
         private string _deletedMessagesStatus;
@@ -131,18 +235,20 @@ namespace Telegram.Tau.UI
         {
             await TauConsentPopup.ShowReconsiderAsync(NavigationService);
             Refresh();
+
+            // The chat list header offers the Ghost Mode toggle only with consent.
+            Aggregator.Publish(new TauSettingsChanged());
         }
 
         public void Refresh()
         {
             // One snapshot, so every row reflects the same decision.
             var settings = TauSettings.Current;
-            var ghost = settings.GetGhostSettings(ClientService.Options.MyId);
 
             DangerousVisibility = settings.DangerousFeaturesAllowed ? Visibility.Visible : Visibility.Collapsed;
             CorruptVisibility = settings.CorruptSettingsDetected ? Visibility.Visible : Visibility.Collapsed;
 
-            GhostModeStatus = Status(ghost.HideOnline || ghost.HideReadReceipts || ghost.HideTyping || ghost.HideContentOpened);
+            RaiseGhostChanged();
             DeletedMessagesStatus = Status(settings.SaveDeletedMessages);
             EditHistoryStatus = Status(settings.SaveEditHistory);
             ContentProtectionStatus = Status(settings.BypassContentProtection);
@@ -156,6 +262,101 @@ namespace Telegram.Tau.UI
 
             RaisePropertyChanged(propertyName);
             Aggregator.Publish(new TauSettingsChanged());
+        }
+
+        private void UpdateGhost(Func<GhostSettings, GhostSettings> transform, [CallerMemberName] string propertyName = null)
+        {
+            var key = GhostKey(ClientService);
+            Update(settings => settings with
+            {
+                PerAccountGhostSettings = settings.PerAccountGhostSettings.SetItem(key, transform(GetRawGhost(settings, key)))
+            }, propertyName);
+        }
+
+        private void RaiseGhostChanged()
+        {
+            RaisePropertyChanged(nameof(GhostEnabled));
+            RaisePropertyChanged(nameof(GhostHideOnline));
+            RaisePropertyChanged(nameof(GhostHideReadReceipts));
+            RaisePropertyChanged(nameof(GhostHideTyping));
+            RaisePropertyChanged(nameof(GhostHideContentOpened));
+            RaisePropertyChanged(nameof(GhostHideStories));
+            RaisePropertyChanged(nameof(GhostHideChannelViews));
+            RaisePropertyChanged(nameof(GhostReadOnReply));
+            RaisePropertyChanged(nameof(GhostSendScheduledWithDelay));
+            RaisePropertyChanged(nameof(AutoOfflineDelay));
+        }
+
+        public override void Subscribe()
+        {
+            Aggregator.Subscribe<TauSettingsChanged>(this, Handle);
+        }
+
+        public void Handle(TauSettingsChanged update)
+        {
+            // The header toggle or Ctrl+Shift+G may change Ghost Mode while this page is open.
+            BeginOnUIThread(RaiseGhostChanged);
+        }
+
+        public static long GhostKey(IClientService clientService) => (long)clientService.Session.Id;
+
+        private static GhostSettings GetRawGhost(TauSettingsSnapshot settings, long key)
+        {
+            return settings.PerAccountGhostSettings.TryGetValue(key, out var ghost) ? ghost : new GhostSettings();
+        }
+
+        /// <summary>Effective state for the account, as the request gateway sees it.</summary>
+        public static bool IsGhostEnabled(IClientService clientService)
+        {
+            return TauSettings.GetGhostSettings(GhostKey(clientService)).Enabled;
+        }
+
+        /// <summary>The header toggle and Ctrl+Shift+G. Returns the new state, or null without consent.</summary>
+        public static bool? ToggleGhost(IClientService clientService, IEventAggregator aggregator)
+        {
+            if (!TauSettings.DangerousFeaturesAllowed)
+            {
+                return null;
+            }
+
+            var enabled = !IsGhostEnabled(clientService);
+            SetGhostEnabled(clientService, aggregator, enabled);
+            return enabled;
+        }
+
+        private static void SetGhostEnabled(IClientService clientService, IEventAggregator aggregator, bool enabled)
+        {
+            var key = GhostKey(clientService);
+
+            // A false result still applies in memory; LastStorageError says why it was not saved.
+            TauSettings.TryUpdate(settings =>
+            {
+                var ghost = GetRawGhost(settings, key) with { Enabled = enabled };
+
+                // Turning on an account that never chose anything would hide nothing, so start from
+                // the core stealth flags once. Any later choice is kept as is.
+                if (enabled && !(ghost.HideOnline || ghost.HideReadReceipts || ghost.HideTyping
+                    || ghost.HideContentOpened || ghost.HideStories || ghost.HideChannelViews))
+                {
+                    ghost = ghost with
+                    {
+                        HideOnline = true,
+                        HideReadReceipts = true,
+                        HideTyping = true,
+                        HideContentOpened = true,
+                        HideStories = true,
+                        HideChannelViews = true
+                    };
+                }
+
+                return settings with { PerAccountGhostSettings = settings.PerAccountGhostSettings.SetItem(key, ghost) };
+            });
+
+            // Both toggles are used from an active window, so ask to be online again: the options
+            // gateway turns the request into offline while Ghost Mode hides it.
+            clientService.Options.Online = true;
+
+            aggregator.Publish(new TauSettingsChanged());
         }
 
         private static string Status(bool enabled)
