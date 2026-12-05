@@ -345,7 +345,7 @@ namespace Telegram.Tau.Themes
                 foreach (var (key, replacement) in SecondaryForegroundKeys)
                 {
                     if (target.TryGetValue(key, out object value) && value is SolidColorBrush brush
-                        && !TauOledState.MeetsWcagAA(Flatten(brush.Color, SurfaceSecondary), SurfaceSecondary))
+                        && !ReadableOnEverySurface(brush.Color))
                     {
                         brush.Color = ToColor(replacement);
                     }
@@ -429,6 +429,21 @@ namespace Telegram.Tau.Themes
             var max = Math.Max(color.R, Math.Max(color.G, color.B));
             var min = Math.Min(color.R, Math.Min(color.G, color.B));
             return color.A == 0xFF && max < 0x40 && max - min <= 8;
+        }
+
+        // A translucent colour composites differently over each surface, and not always darkest
+        // on the darkest one, so each is checked.
+        private static bool ReadableOnEverySurface(Color color)
+        {
+            foreach (var surface in new[] { Background, SurfacePrimary, SurfaceSecondary })
+            {
+                if (!TauOledState.MeetsWcagAA(Flatten(color, surface), surface))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         // What a translucent colour looks like on an opaque background, as 0xRRGGBB.

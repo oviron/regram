@@ -236,6 +236,7 @@ namespace Telegram.ViewModels.Settings
 
         public async void DeleteVariant(ThemeSettingsData item)
         {
+            if (!Telegram.Tau.Themes.TauOledService.CanChangeTheme) return; // Regram
             if (SelectedItem is not ThemeData theme || !theme.CanDelete(item))
             {
                 return;
@@ -349,6 +350,7 @@ namespace Telegram.ViewModels.Settings
 
         public async void DeleteTheme(ThemeCustomInfo theme)
         {
+            if (!Telegram.Tau.Themes.TauOledService.CanChangeTheme) return; // Regram
             var confirm = await ShowPopupAsync(Strings.DeleteThemeAlert, Strings.DeleteThemeTitle, Strings.Delete, Strings.Cancel, destructive: true);
             if (confirm != ModalPopupResult.Primary)
             {
