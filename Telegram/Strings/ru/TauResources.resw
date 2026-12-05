@@ -88,6 +88,9 @@
   <data name="SettingsReconsider" xml:space="preserve">
     <value>Пересмотреть согласие на риск</value>
   </data>
+  <data name="SettingsCorruptNotice" xml:space="preserve">
+    <value>Не удалось прочитать настройки Regram, они сброшены по умолчанию. Повреждённый файл сохранён как резервная копия.</value>
+  </data>
   <data name="GhostModeTitle" xml:space="preserve">
     <value>Режим призрака</value>
   </data>

@@ -1,0 +1,16 @@
+<controls:ModalPopup x:Class="Telegram.Tau.UI.TauConsentPopup"
+                     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:controls="using:Telegram.Controls"
+                     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                     mc:Ignorable="d"
+                     DefaultButton="Primary"
+                     IsLightDismissEnabled="False"
+                     IsDismissButtonVisible="False"
+                     SecondaryButtonStyle="{StaticResource DangerButtonStyle}">
+
+    <TextBlock x:Name="Body"
+               TextWrapping="Wrap"
+               Style="{StaticResource BodyTextBlockStyle}" />
+</controls:ModalPopup>

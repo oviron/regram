@@ -165,8 +165,9 @@ namespace Telegram.Common
             }
         }
 
-        public static void NavigateToMain(this INavigationService service, string parameter)
+        public static async void NavigateToMain(this INavigationService service, string parameter)
         {
+            if (!await Telegram.Tau.UI.TauConsentPopup.ShowBeforeMainAsync(service)) return; // Regram
             service.Navigated += new MainActivation(service, parameter).OnNavigated;
             service.Navigate(typeof(MainPage));
         }

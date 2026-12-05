@@ -348,6 +348,15 @@
                             <icons:Advanced />
                         </controls:SettingsButton.IconSource>
                     </controls:SettingsButton>
+                    <!-- Regram -->
+                    <controls:SettingsButton x:Name="Regram"
+                                             Click="Regram_Click"
+                                             Content="Regram"
+                                             Style="{StaticResource IconBadgeButtonStyle}">
+                        <controls:SettingsButton.IconSource>
+                            <icons:Tips />
+                        </controls:SettingsButton.IconSource>
+                    </controls:SettingsButton>
                 </controls:TopNavView>
 
                 <StackPanel x:Name="PremiumRoot"

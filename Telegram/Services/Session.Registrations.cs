@@ -127,6 +127,7 @@ namespace Telegram.Services
             typeof(Telegram.ViewModels.Chats.ChatStoriesViewModel),
             typeof(Telegram.ViewModels.SettingsViewModel),
             typeof(Telegram.ViewModels.Settings.SettingsAdvancedViewModel),
+            typeof(Telegram.Tau.UI.SettingsRegramViewModel), // Regram
             typeof(Telegram.ViewModels.Settings.SettingsStorageViewModel),
             typeof(Telegram.ViewModels.Settings.SettingsNetworkViewModel),
             typeof(Telegram.ViewModels.Settings.SettingsUsernameViewModel),

@@ -441,6 +441,7 @@ namespace Telegram
                 SettingsThemePage => session.Resolve<SettingsThemeViewModel>(),
                 //
                 SettingsAdvancedPage => session.Resolve<SettingsAdvancedViewModel>(),
+                Telegram.Tau.UI.SettingsRegramPage => session.Resolve<Telegram.Tau.UI.SettingsRegramViewModel>(), // Regram
                 SettingsAppearancePage => session.Resolve<SettingsAppearanceViewModel>(),
                 SettingsAutoDeletePage => session.Resolve<SettingsAutoDeleteViewModel>(),
                 SettingsBackgroundsPage => session.Resolve<SettingsBackgroundsViewModel>(),
