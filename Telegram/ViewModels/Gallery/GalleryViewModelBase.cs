@@ -250,7 +250,7 @@ namespace Telegram.ViewModels.Gallery
         {
             get
             {
-                if (SelectedItem is GalleryMessage message && message.HasProtectedContent)
+                if (SelectedItem is GalleryMessage message && (message.HasProtectedContent || !Tau.UI.TauProtectionUi.IsBypassLive(message))) // Regram
                 {
                     return false;
                 }
@@ -312,7 +312,7 @@ namespace Telegram.ViewModels.Gallery
         public void Edit()
         {
             var message = _selectedItem as GalleryMessage;
-            if (message == null || !message.CanBeEdited)
+            if (message == null || !message.CanBeEdited || !Tau.UI.TauProtectionUi.IsBypassLive(message)) // Regram
             {
                 return;
             }
@@ -330,7 +330,7 @@ namespace Telegram.ViewModels.Gallery
             if (_selectedItem is GalleryMessage message)
             {
                 var response = await ClientService.SendAsync(new GetMessageProperties(message.ChatId, message.Id));
-                if (response is MessageProperties properties && properties.CanBeForwarded)
+                if (response is MessageProperties properties && Tau.UI.TauProtectionUi.EffectiveCanBeForwarded(message, properties)) // Regram
                 {
                     ShowPopup(new ChooseChatsPopup(), new ChooseChatsConfigurationShareMessages(new MessageToShare(message.Message, properties)), ElementTheme.Dark);
                 }
@@ -352,7 +352,7 @@ namespace Telegram.ViewModels.Gallery
         public async void Copy()
         {
             var item = _selectedItem;
-            if (item == null || !item.CanBeCopied)
+            if (item == null || !item.CanBeCopied || !Tau.UI.TauProtectionUi.IsBypassLive(item)) // Regram
             {
                 return;
             }
@@ -377,10 +377,12 @@ namespace Telegram.ViewModels.Gallery
         public virtual async void Save()
         {
             var item = _selectedItem;
-            if (item == null || !item.CanBeSaved)
+            if (item == null || !Tau.UI.TauProtectionUi.CanSave(item)) // Regram
             {
                 return;
             }
+
+            if (await Tau.UI.TauProtectionUi.TrySaveKeptAsync(XamlRoot, item)) return; // Regram
 
             var file = item.File;
             if (file != null)

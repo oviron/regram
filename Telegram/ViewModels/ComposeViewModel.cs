@@ -1117,6 +1117,8 @@ namespace Telegram.ViewModels
                     options.EffectId = 0;
                 }
 
+                if (await Tau.UI.TauProtectionUi.TryForwardAsCopyAsync(ClientService, XamlRoot, chat.Id, OutgoingTopicId, group.Key, messageIds, options) is { } tauCopy) { response = tauCopy; continue; } // Regram
+
                 var function = CreateForwardMessages(chat.Id, OutgoingTopicId, group.Key, messageIds, options, forwarding.SendCopy || forwarding.RemoveCaption, forwarding.RemoveCaption);
                 if (function == null)
                 {

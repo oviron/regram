@@ -308,7 +308,7 @@ namespace Telegram.Common
         public static async void DragStarting(UIElement sender, MessageWithOwner message, DragStartingEventArgs args)
         {
             var file = message?.GetFile();
-            if (file != null && file.Local.IsDownloadingCompleted && message.CanBeSaved)
+            if (file != null && file.Local.IsDownloadingCompleted && Tau.UI.TauProtectionUi.CanBeSaved(message)) // Regram
             {
                 _isDraggingMessage = true;
                 sender.DropCompleted += OnDropCompleted;
@@ -2773,6 +2773,7 @@ namespace Telegram.Common
             if (popup.SchedulingState != null)
             {
                 var options = new MessageSendOptions(null, false, false, 0, false, popup.SchedulingState, 0, 0, false);
+                if (await Tau.UI.TauProtectionUi.TryForwardAsCopyAsync(message.ClientService, xamlRoot, message.ClientService.Options.MyId, null, message.ChatId, [message.Id], options) != null) return; // Regram
                 message.ClientService.Send(new ForwardMessages(message.ClientService.Options.MyId, null, message.ChatId, [message.Id], options, false, false));
             }
         }

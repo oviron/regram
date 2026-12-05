@@ -225,18 +225,52 @@ namespace Telegram.Tau.UI
             }
         }
 
-        private string _contentProtectionStatus;
-        public string ContentProtectionStatus
+        // Raw intent, like the rows above: the whole section is hidden without consent.
+        public bool BypassContentProtection
         {
-            get => _contentProtectionStatus;
-            set => Set(ref _contentProtectionStatus, value);
+            get => TauSettings.Current.BypassContentProtectionRaw;
+            set => Update(settings => settings with { BypassContentProtectionRaw = value });
         }
 
-        private string _viewOnceStatus;
-        public string ViewOnceStatus
+        public bool KeepViewOnceMedia
         {
-            get => _viewOnceStatus;
-            set => Set(ref _viewOnceStatus, value);
+            get => TauSettings.Current.IgnoreViewOnceMediaRaw;
+            set => Update(settings => settings with { IgnoreViewOnceMediaRaw = value });
+        }
+
+        public bool KeepViewOnceInSecretChats
+        {
+            get => TauSettings.Current.IgnoreViewOnceInSecretChatsRaw;
+            set
+            {
+                if (value == TauSettings.Current.IgnoreViewOnceInSecretChatsRaw)
+                {
+                    return;
+                }
+
+                // Turning it off takes effect at once; turning it on needs both confirmations.
+                if (value)
+                {
+                    ConfirmKeepViewOnceInSecretChats();
+                }
+                else
+                {
+                    Update(settings => settings with { IgnoreViewOnceInSecretChatsRaw = false });
+                }
+            }
+        }
+
+        private async void ConfirmKeepViewOnceInSecretChats()
+        {
+            if (await TauProtectionUi.ConfirmSecretChatsViewOnceAsync(this))
+            {
+                Update(settings => settings with { IgnoreViewOnceInSecretChatsRaw = true }, nameof(KeepViewOnceInSecretChats));
+            }
+            else
+            {
+                // The toggle flipped on its own; put it back.
+                RaisePropertyChanged(nameof(KeepViewOnceInSecretChats));
+            }
         }
 
         public async void Reconsider()
@@ -261,8 +295,6 @@ namespace Telegram.Tau.UI
 
             RaiseGhostChanged();
             RaiseStorageChanged();
-            ContentProtectionStatus = Status(settings.BypassContentProtection);
-            ViewOnceStatus = Status(settings.IgnoreViewOnceMedia);
         }
 
         private void Update(Func<TauSettingsSnapshot, TauSettingsSnapshot> transform, [CallerMemberName] string propertyName = null)
@@ -290,6 +322,9 @@ namespace Telegram.Tau.UI
         {
             RaisePropertyChanged(nameof(SaveDeletedMessages));
             RaisePropertyChanged(nameof(SaveEditHistory));
+            RaisePropertyChanged(nameof(BypassContentProtection));
+            RaisePropertyChanged(nameof(KeepViewOnceMedia));
+            RaisePropertyChanged(nameof(KeepViewOnceInSecretChats));
         }
 
         private void RaiseGhostChanged()
@@ -379,11 +414,6 @@ namespace Telegram.Tau.UI
             clientService.Options.Online = true;
 
             aggregator.Publish(new TauSettingsChanged());
-        }
-
-        private static string Status(bool enabled)
-        {
-            return enabled ? Strings.NotificationsOn : Strings.NotificationsOff;
         }
     }
 }

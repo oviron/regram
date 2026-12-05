@@ -214,4 +214,31 @@
   <data name="DeletedMediaSaved" xml:space="preserve">
     <value>(saved copy)</value>
   </data>
+  <data name="SecretChatsSection" xml:space="preserve">
+    <value>Secret Chats</value>
+  </data>
+  <data name="SecretChatsFooter" xml:space="preserve">
+    <value>Keeps view-once media from end-to-end encrypted secret chats. Turning it on requires two confirmations.</value>
+  </data>
+  <data name="ViewOnceSecretChatsTitle" xml:space="preserve">
+    <value>Keep View-Once in Secret Chats</value>
+  </data>
+  <data name="SecretChatsViewOnceConfirm" xml:space="preserve">
+    <value>Final confirmation: view-once and self-destructing media from secret chats will be stored on this device, against the sender's choice. Enable it anyway?</value>
+  </data>
+  <data name="SecretChatsViewOnceContinue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="SecretChatsViewOnceEnable" xml:space="preserve">
+    <value>Enable in Secret Chats</value>
+  </data>
+  <data name="ForwardCopyFailed" xml:space="preserve">
+    <value>Some messages could not be copied: {0}</value>
+  </data>
+  <data name="ForwardCopyDownloadFailed" xml:space="preserve">
+    <value>Media could not be downloaded for copying.</value>
+  </data>
+  <data name="KeptMediaUnavailable" xml:space="preserve">
+    <value>The kept copy of this media is not available.</value>
+  </data>
 </root>

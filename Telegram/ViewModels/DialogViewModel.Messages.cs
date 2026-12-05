@@ -767,7 +767,7 @@ namespace Telegram.ViewModels
         {
             var properties = await ClientService.GetMessagePropertiesAsync(selectedItems.Select(x => x.Key));
 
-            var messages = properties.Where(x => x.Value.CanBeForwarded && selectedItems.ContainsKey(x.Key)).OrderBy(x => selectedItems[x.Key].Key).ToList();
+            var messages = properties.Where(x => selectedItems.ContainsKey(x.Key) && Tau.UI.TauProtectionUi.EffectiveCanBeForwarded(selectedItems[x.Key], x.Value)).OrderBy(x => selectedItems[x.Key].Key).ToList(); // Regram
             if (messages.Count > 0)
             {
                 var messagesToShare = new List<MessageToShare>(messages.Count);
@@ -2236,6 +2236,8 @@ namespace Telegram.ViewModels
 
         public async void ExecuteServiceMessage(MessageViewModel message)
         {
+            if (await Tau.UI.TauProtectionUi.TryOpenKeptAsync(this, message)) return; // Regram
+
             if (message.Content is MessageChatUpgradeFrom chatUpgradeFrom)
             {
                 var response = await ClientService.SendAsync(new CreateBasicGroupChat(chatUpgradeFrom.BasicGroupId, false));

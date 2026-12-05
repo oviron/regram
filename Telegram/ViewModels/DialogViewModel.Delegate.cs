@@ -721,7 +721,7 @@ namespace Telegram.ViewModels
                 var properties = await ClientService.GetMessagePropertiesAsync(selectedItems.Select(x => new MessageId(x)));
 
                 CanDeleteSelectedMessages = properties.Count > 0 && properties.Values.All(x => x.CanBeDeletedForAllUsers || x.CanBeDeletedOnlyForSelf);
-                CanForwardSelectedMessages = properties.Count > 0 && properties.Values.All(x => x.CanBeForwarded);
+                CanForwardSelectedMessages = properties.Count > 0 && properties.Values.All(x => x.CanBeForwarded) || Tau.UI.TauProtectionUi.CanCopyForward(properties, selectedItems); // Regram
             }
         }
     }

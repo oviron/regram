@@ -60,7 +60,7 @@ namespace Telegram.Common
         private static bool CanCopyImage(MessageFileActions actions)
         {
             var message = actions._message;
-            if (message.SelfDestructType is not null || !message.CanBeSaved)
+            if (message.SelfDestructType is not null || !Tau.UI.TauProtectionUi.CanBeSaved(message)) // Regram
             {
                 return false;
             }
@@ -115,7 +115,7 @@ namespace Telegram.Common
         private static bool CanCopyPath(MessageFileActions actions)
         {
             var message = actions._message;
-            if (message.SelfDestructType is not null || !message.CanBeSaved)
+            if (message.SelfDestructType is not null || !Tau.UI.TauProtectionUi.CanBeSaved(message)) // Regram
             {
                 return false;
             }
@@ -145,7 +145,7 @@ namespace Telegram.Common
         private static bool CanSaveAnimation(MessageFileActions actions)
         {
             var message = actions._message;
-            if (message.CanBeSaved is false)
+            if (!Tau.UI.TauProtectionUi.CanBeSaved(message)) // Regram
             {
                 return false;
             }
@@ -185,7 +185,7 @@ namespace Telegram.Common
         private static bool CanSaveNotificationSound(MessageFileActions actions)
         {
             var message = actions._message;
-            if (message.CanBeSaved is false)
+            if (!Tau.UI.TauProtectionUi.CanBeSaved(message)) // Regram
             {
                 return false;
             }
@@ -261,7 +261,8 @@ namespace Telegram.Common
         private static bool CanSaveAs(MessageFileActions actions)
         {
             var message = actions._message;
-            if (message.SelfDestructType is not null || !message.CanBeSaved)
+            if (Tau.UI.TauProtectionUi.IsKeptExpired(message)) return true; // Regram
+            if (!Tau.UI.TauProtectionUi.CanSaveFile(message)) // Regram
             {
                 return false;
             }
@@ -292,6 +293,7 @@ namespace Telegram.Common
         private static async void SaveAs(MessageFileActions actions)
         {
             var message = actions._message;
+            if (await Tau.UI.TauProtectionUi.TrySaveKeptAsync(actions._xamlRoot, message)) return; // Regram
 
             if (message.Content is MessageAlbum album)
             {
@@ -314,7 +316,7 @@ namespace Telegram.Common
         private static bool CanOpenWith(MessageFileActions actions)
         {
             var message = actions._message;
-            if (message.SelfDestructType is not null || !message.CanBeSaved)
+            if (message.SelfDestructType is not null || !Tau.UI.TauProtectionUi.CanBeSaved(message)) // Regram
             {
                 return false;
             }
@@ -344,7 +346,7 @@ namespace Telegram.Common
         private static bool CanOpenFolder(MessageFileActions actions)
         {
             var message = actions._message;
-            if (message.SelfDestructType is not null || !message.CanBeSaved)
+            if (message.SelfDestructType is not null || !Tau.UI.TauProtectionUi.CanBeSaved(message)) // Regram
             {
                 return false;
             }

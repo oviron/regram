@@ -320,6 +320,7 @@ namespace Telegram.Controls.Gallery
                 var viewModel = ViewModel;
                 if (viewModel != null && viewModel.SelectedItem is GalleryMessage message && message.ChatId == update.ChatId && update.MessageIds.Any(x => x == message.Id))
                 {
+                    if (Tau.UI.TauProtectionUi.IsKeptViewOnce(message)) return; // Regram
                     OnBackRequestedOverride(this, new BackRequestedRoutedEventArgs());
                 }
             });
@@ -332,6 +333,7 @@ namespace Telegram.Controls.Gallery
                 var viewModel = ViewModel;
                 if (viewModel != null && viewModel.SelectedItem is GalleryMessage message && message.ChatId == update.ChatId && message.Id == update.MessageId && message.SelfDestructType is MessageSelfDestructTypeTimer)
                 {
+                    if (Tau.UI.TauProtectionUi.IsKeptViewOnce(message)) return; // Regram
                     OnBackRequestedOverride(this, new BackRequestedRoutedEventArgs());
                 }
             });
@@ -790,7 +792,7 @@ namespace Telegram.Controls.Gallery
                 if (item is GalleryMessage message)
                 {
                     ViewModel?.Settings.Video.SetPosition(item.File, position);
-                    ViewModel?.Aggregator.Publish(new UpdateMessageContentOpened(message.ChatId, message.Id));
+                    if (!Tau.UI.TauProtectionUi.IsKeptViewOnce(message)) ViewModel?.Aggregator.Publish(new UpdateMessageContentOpened(message.ChatId, message.Id)); // Regram
                 }
 
                 _current = null;
@@ -1251,7 +1253,7 @@ namespace Telegram.Controls.Gallery
             flyout.CreateFlyoutItem(() => item.CanBeViewed, viewModel.View, Strings.ShowInChat2, Icons.ChatEmpty);
             flyout.CreateFlyoutItem(() => item.CanBeShared, viewModel.Forward, Strings.Forward, Icons.Share);
             flyout.CreateFlyoutItem(() => item.CanBeCopied, viewModel.Copy, Strings.Copy, Icons.Copy, VirtualKey.C);
-            flyout.CreateFlyoutItem(() => item.CanBeSaved, viewModel.Save, Strings.SaveAs, Icons.SaveAs, VirtualKey.S);
+            flyout.CreateFlyoutItem(() => Tau.UI.TauProtectionUi.CanSave(item), viewModel.Save, Strings.SaveAs, Icons.SaveAs, VirtualKey.S); // Regram
 
             if (viewModel is UserPhotosViewModel userPhotos && userPhotos.CanDelete && userPhotos.SelectedIndex > 0)
             {

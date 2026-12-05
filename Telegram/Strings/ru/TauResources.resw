@@ -214,4 +214,31 @@
   <data name="DeletedMediaSaved" xml:space="preserve">
     <value>(копия сохранена)</value>
   </data>
+  <data name="SecretChatsSection" xml:space="preserve">
+    <value>Секретные чаты</value>
+  </data>
+  <data name="SecretChatsFooter" xml:space="preserve">
+    <value>Сохраняет одноразовые медиа из секретных чатов со сквозным шифрованием. Для включения нужно подтвердить дважды.</value>
+  </data>
+  <data name="ViewOnceSecretChatsTitle" xml:space="preserve">
+    <value>Сохранять одноразовые медиа в секретных чатах</value>
+  </data>
+  <data name="SecretChatsViewOnceConfirm" xml:space="preserve">
+    <value>Последнее подтверждение: одноразовые и самоуничтожающиеся медиа из секретных чатов будут храниться на этом устройстве вопреки выбору отправителя. Всё равно включить?</value>
+  </data>
+  <data name="SecretChatsViewOnceContinue" xml:space="preserve">
+    <value>Продолжить</value>
+  </data>
+  <data name="SecretChatsViewOnceEnable" xml:space="preserve">
+    <value>Включить в секретных чатах</value>
+  </data>
+  <data name="ForwardCopyFailed" xml:space="preserve">
+    <value>Не удалось скопировать некоторые сообщения: {0}</value>
+  </data>
+  <data name="ForwardCopyDownloadFailed" xml:space="preserve">
+    <value>Не удалось загрузить медиа для копирования.</value>
+  </data>
+  <data name="KeptMediaUnavailable" xml:space="preserve">
+    <value>Сохранённая копия этого медиа недоступна.</value>
+  </data>
 </root>

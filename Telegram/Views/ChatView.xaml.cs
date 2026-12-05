@@ -832,7 +832,7 @@ namespace Telegram.Views
 
                 viewModel.Initialized -= OnInitialized;
 
-                if (!viewModel.HasProtectedContent)
+                if (!Tau.UI.TauProtectionUi.HasProtectedContent(viewModel.Chat, viewModel.HasProtectedContent)) // Regram
                 {
                     VisualUtilities.QueueCallbackForCompositionRendered(EnableScreenCapture);
                 }
@@ -851,7 +851,7 @@ namespace Telegram.Views
 
         public void DisableScreenCapture()
         {
-            if (ViewModel.HasProtectedContent)
+            if (Tau.UI.TauProtectionUi.HasProtectedContent(ViewModel.Chat, ViewModel.HasProtectedContent)) // Regram
             {
                 ViewModel.NavigationService.Window.DisableScreenCapture(GetHashCode());
             }
@@ -859,7 +859,7 @@ namespace Telegram.Views
 
         public void EnableScreenCapture()
         {
-            if (!ViewModel.HasProtectedContent)
+            if (!Tau.UI.TauProtectionUi.HasProtectedContent(ViewModel.Chat, ViewModel.HasProtectedContent)) // Regram
             {
                 ViewModel.NavigationService.Window.EnableScreenCapture(GetHashCode());
             }
@@ -3829,6 +3829,7 @@ namespace Telegram.Views
                     {
                         flyout.CreateFlyoutItem(ViewModel.ForwardSelectedMessages, Strings.ForwardSelected, Icons.Share);
                     }
+                    else if (Tau.UI.TauProtectionUi.CanCopyForward(props, selected.Values)) flyout.CreateFlyoutItem(() => Tau.UI.TauProtectionUi.CopyForwardSelected(ViewModel), Strings.ForwardSelected, Icons.Share); // Regram
 
                     if (selected.Values.All(x => MessageDownload_Loaded(x)))
                     {
@@ -3847,7 +3848,7 @@ namespace Telegram.Views
 
                     flyout.CreateFlyoutItem(ViewModel.UnselectMessages, Strings.ClearSelection);
 
-                    if (selected.Values.All(x => x.CanBeSaved))
+                    if (selected.Values.All(x => Tau.UI.TauProtectionUi.CanBeSaved(x))) // Regram
                     {
                         flyout.CreateFlyoutSeparator();
                         flyout.CreateFlyoutItem(ViewModel.CopySelectedMessages, Strings.CopySelectedMessages, Icons.Copy);
@@ -4083,6 +4084,7 @@ namespace Telegram.Views
 
                     LoadMessageForwardTo(message, split);
                 }
+                else if (Tau.UI.TauProtectionUi.CanCopyForward(message, properties)) flyout.CreateFlyoutItem(() => Tau.UI.TauProtectionUi.CopyForward(ViewModel, message), Strings.Forward, Icons.Share); // Regram
 
                 flyout.CreateFlyoutItem(MessageReport_Loaded, ViewModel.ReportMessage, message, Strings.ReportChat, Icons.ErrorCircle);
 
@@ -4350,7 +4352,7 @@ namespace Telegram.Views
                 {
                     messageInfo = Strings.EphemeralMessageMenuHint;
                 }
-                else if (message.CanBeSaved is false && message.Chat.HasProtectedContent)
+                else if (!Tau.UI.TauProtectionUi.CanBeSaved(message) && message.Chat.HasProtectedContent) // Regram
                 {
                     if (message.IsChannelPost)
                     {
@@ -5168,7 +5170,7 @@ namespace Telegram.Views
 
         private bool MessageCopy_Loaded(MessageViewModel message)
         {
-            if (message.CanBeSaved is false)
+            if (!Tau.UI.TauProtectionUi.CanBeSaved(message)) // Regram
             {
                 return false;
             }
@@ -5274,7 +5276,7 @@ namespace Telegram.Views
 
         private bool MessageDownload_Loaded(MessageViewModel message)
         {
-            if (message.SelfDestructType is not null || !message.CanBeSaved)
+            if (message.SelfDestructType is not null || !Tau.UI.TauProtectionUi.CanBeSaved(message)) // Regram
             {
                 return false;
             }

@@ -939,7 +939,7 @@ namespace Telegram.Controls.Messages
         /// <summary>
         /// Whether the message can be forwarded, after MessagesManager::can_forward_message.
         /// </summary>
-        private static bool CanBeForwarded(MessageViewModel message)
+        private static bool CanBeForwarded(MessageViewModel message, bool tauCopy = false) // Regram: tauCopy
         {
             // Self destructing, scheduled, or not yet acknowledged by the server.
             if (message.SelfDestructType != null || message.SchedulingState != null || !IsServerMessage(message.Id))
@@ -955,7 +955,7 @@ namespace Telegram.Controls.Messages
             // The same protected content test, already carried on the message: it is off
             // when the message is marked no-forwards, when the chat protects its content,
             // and when the content is secret.
-            if (!message.CanBeSaved)
+            if (!message.CanBeSaved && !(tauCopy && Tau.UI.TauProtectionUi.CanBeForwarded(message.ClientService, message.ChatId, false))) // Regram
             {
                 return false;
             }
@@ -1022,7 +1022,7 @@ namespace Telegram.Controls.Messages
                 // also carries every update, and it came back after the container had
                 // been bound to something else, so the gesture was configured for a
                 // message that had already left it.
-                share = AppSettings.SwipeToShare && CanBeForwarded(message);
+                share = AppSettings.SwipeToShare && CanBeForwarded(message, tauCopy: true); // Regram
 
                 // The chat's reply state is deliberately not consulted: it is not reliable yet, and it
                 // is wrong in the costlier direction. Offering the gesture on the few
@@ -1126,6 +1126,7 @@ namespace Telegram.Controls.Messages
                 }
                 else if (sender.Position.X <= -72 && _share)
                 {
+                    if (Tau.UI.TauProtectionUi.TryCopyForward(_owner.ViewModel, Message)) return; // Regram
                     _owner.ViewModel.ForwardMessage(Message);
                 }
                 else if (sender.Position.X <= -MasterDetailView.BackGestureThreshold && _back)
