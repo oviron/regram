@@ -340,9 +340,8 @@ namespace Telegram.Tau.UI
                 var ghost = GetRawGhost(settings, key) with { Enabled = enabled };
 
                 // Turning on an account that never chose anything would hide nothing, so start from
-                // the core stealth flags once. Any later choice is kept as is.
-                if (enabled && !(ghost.HideOnline || ghost.HideReadReceipts || ghost.HideTyping
-                    || ghost.HideContentOpened || ghost.HideStories || ghost.HideChannelViews))
+                // the core stealth flags once. Once an entry is saved, every choice is kept as is.
+                if (enabled && !settings.PerAccountGhostSettings.ContainsKey(key))
                 {
                     ghost = ghost with
                     {
