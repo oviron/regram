@@ -37,6 +37,7 @@ namespace Telegram.Common
             switch (update.AuthorizationState)
             {
                 case AuthorizationStateReady:
+                    await Telegram.Tau.UI.TauConsentPopup.ShowIfPendingAsync(this); // Regram
                     Navigate(typeof(MainPage));
                     break;
                 case AuthorizationStateWaitPhoneNumber:

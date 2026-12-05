@@ -48,7 +48,8 @@ namespace Telegram.Views
                 { typeof(FoldersPage), Folders },
                 { typeof(SettingsSessionsPage), Sessions },
                 { typeof(SettingsLanguagePage), Language },
-                { typeof(SettingsAdvancedPage), Advanced }
+                { typeof(SettingsAdvancedPage), Advanced },
+                { typeof(Telegram.Tau.UI.SettingsRegramPage), Regram } // Regram
             };
         }
 
@@ -186,6 +187,8 @@ namespace Telegram.Views
         {
             Navigate(typeof(SettingsAdvancedPage));
         }
+
+        private void Regram_Click(object sender, RoutedEventArgs e) => Navigate(typeof(Telegram.Tau.UI.SettingsRegramPage)); // Regram
 
         private void Questions_Click(object sender, RoutedEventArgs e)
         {

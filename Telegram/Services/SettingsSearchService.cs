@@ -100,7 +100,8 @@ namespace Telegram.Services
                 BuildFolders(),
                 BuildSessions(),
                 BuildLanguage(),
-                BuildAdvanced()
+                BuildAdvanced(),
+                Telegram.Tau.UI.SettingsRegramPage.BuildSearchEntry() // Regram
             };
 
             // FAQ indexing is done asyncronously
