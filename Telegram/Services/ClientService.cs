@@ -3333,6 +3333,7 @@ namespace Telegram.Services
 
             if (updateFile)
             {
+                OnTauProtectionFile(obj); // Regram
                 UpdateFile(obj);
             }
 

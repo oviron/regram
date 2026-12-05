@@ -6,6 +6,9 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <!-- Optional adapter harness against the locally generated compiled TDLib schema. -->
+    <EnableDefaultCompileItems Condition="'$(Phase5SchemaPath)' != ''">false</EnableDefaultCompileItems>
+    <DefineConstants Condition="'$(Phase5SchemaPath)' != ''">$(DefineConstants);TAU_REAL_SCHEMA</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,7 +21,7 @@
     <PackageReference Include="SQLitePCLRaw.bundle_winsqlite3" Version="2.1.11" />
   </ItemGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(Phase5SchemaPath)' == ''">
     <Compile Remove="GhostViewTdStubs.cs" />
     <Compile Include="..\Telegram\Tau\Database\*.cs" />
     <Compile Include="..\Telegram\Services\ClientService.Tau.Database.cs" />
@@ -26,7 +29,24 @@
     <Compile Include="..\Telegram\Tau\Core\TauFormatters.cs" />
     <Compile Include="..\Telegram\Tau\Core\TauAccountLimit.cs" />
     <Compile Include="..\Telegram\Tau\Core\GhostGuard.cs" />
+    <Compile Include="..\Telegram\Tau\Core\ContentProtectionGuard.cs" />
+    <Compile Include="..\Telegram\Tau\Core\ForwardAsCopyBuilder.cs" />
+    <Compile Include="..\Telegram\Tau\Core\ViewOnceKeeper*.cs" />
     <Compile Include="..\Telegram\Services\ClientService.Tau.Views.cs" />
     <Compile Include="..\Telegram\Tau\Themes\TauOledState.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Phase5SchemaPath)' != ''">
+    <Compile Include="Phase5ProtectionAndViewOnceTests.cs" />
+    <Compile Include="..\Telegram\Tau\Core\TauSettings*.cs" />
+    <Compile Include="..\Telegram\Tau\Core\GhostGuard.cs" />
+    <Compile Include="..\Telegram\Tau\Core\ContentProtectionGuard.cs" />
+    <Compile Include="..\Telegram\Tau\Core\ForwardAsCopyBuilder.cs" />
+    <Compile Include="..\Telegram\Tau\Core\ViewOnceKeeper*.cs" />
+    <Compile Include="..\Telegram\Services\ClientService.Tau.cs" />
+    <Compile Include="..\Telegram\Services\ClientService.Tau.Protection.cs" />
+    <Compile Include="..\Telegram\Tau\Database\RegramDatabaseQueue.cs" />
+    <Compile Include="..\Telegram\Services\ClientService.Tau.Views.cs" />
+    <Compile Include="..\Telegram\Td\Vector.cs" />
+    <Compile Include="$(Phase5SchemaPath)" />
   </ItemGroup>
 </Project>

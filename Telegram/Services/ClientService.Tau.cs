@@ -19,13 +19,14 @@ namespace Telegram.Services
 
         private void InitializeTauGhost()
         {
+            StopTauGhost();
+            InitializeTauProtection();
             lock (_tauGhostSync)
             {
                 // P3.2 must key PerAccountGhostSettings by (long)Session.Id, including 0.
                 // SettingsService.UserId is synchronous but mixing its namespace with slot
                 // IDs would change the key on login. Options.MyId is never a startup gate.
                 _tauGhost ??= new GhostGuard((long)_session.Id);
-                StopTauGhost();
                 _tauGhostRunning = true;
                 InitializeTauDatabase();
             }
@@ -33,6 +34,7 @@ namespace Telegram.Services
 
         private void StopTauGhost(bool clearAccount = false)
         {
+            StopTauProtection(clearAccount);
             lock (_tauGhostSync)
             {
                 _tauGhostRunning = false;
@@ -59,13 +61,16 @@ namespace Telegram.Services
 
         private bool TryInterceptTauOutgoing(Function function, Action<Telegram.Td.Api.Object> handler)
         {
+            if (function is Telegram.Td.Api.Close or Telegram.Td.Api.LogOut) StopTauGhost(clearAccount: function is Telegram.Td.Api.LogOut);
+            if (IsTauProtectionRead(function)) handler = WrapTauProtectionResponse(handler);
             if (TryDispatchTauDatabase(function, handler)) return true;
+            if (TryDispatchTauProtectionRead(function, handler)) return true;
+            if (TryInterceptTauKeeperOpen(function, handler)) return true;
             try
             {
                 lock (_tauGhostSync)
                 {
                     var snapshot = TauSettings.Current;
-                    if (function is Telegram.Td.Api.Close or Telegram.Td.Api.LogOut) StopTauGhost();
                     var request = GetTauGhostRequest(function);
                     if (request == null) return false;
                     var decision = _tauGhost.Decide(snapshot, request, Environment.TickCount64);
@@ -245,14 +250,15 @@ namespace Telegram.Services
 
         private void OnTauIncomingUpdate(Telegram.Td.Api.Object update)
         {
+            OnTauProtectionUpdate(update);
             OnTauDatabaseUpdate(update);
+            if (update is UpdateAuthorizationState { AuthorizationState: AuthorizationStateLoggingOut }) { StopTauGhost(clearAccount: true); return; }
+            if (update is UpdateAuthorizationState { AuthorizationState: AuthorizationStateClosing or AuthorizationStateClosed }) { StopTauGhost(); return; }
             try
             {
                 lock (_tauGhostSync)
                 {
-                    if (update is UpdateAuthorizationState { AuthorizationState: AuthorizationStateLoggingOut }) StopTauGhost(clearAccount: true);
-                    else if (update is UpdateAuthorizationState { AuthorizationState: AuthorizationStateClosing or AuthorizationStateClosed }) StopTauGhost();
-                    else if (_tauGhostRunning && update is UpdateMessageSendSucceeded success
+                    if (_tauGhostRunning && update is UpdateMessageSendSucceeded success
                         && _tauPendingSends.Remove((success.Message.ChatId, success.OldMessageId), out var replyId))
                     {
                         ScheduleTauOffline();
