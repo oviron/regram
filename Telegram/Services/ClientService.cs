@@ -525,6 +525,7 @@ namespace Telegram.Services
 
         public void Close(bool restart)
         {
+            StopTauGhost(); // Regram
             _initializeAfterClose = restart;
             _cleanAfterClose = false;
             _client.Send(new Close());
@@ -532,6 +533,7 @@ namespace Telegram.Services
 
         public void Delete(bool restart)
         {
+            StopTauGhost(); // Regram
             _initializeAfterClose = restart;
             _cleanAfterClose = true;
             _client.Send(new Close());
@@ -539,6 +541,7 @@ namespace Telegram.Services
 
         public Task CloseAsync()
         {
+            StopTauGhost(); // Regram
             // RunContinuationsAsynchronously: it completes on the receive thread, which must not
             // run whatever was waiting on it.
             var closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -567,6 +570,7 @@ namespace Telegram.Services
         private void Initialize(bool online = true)
         {
             Tau.Core.TauSettings.EnsureInitialized(); // Regram
+            InitializeTauGhost(); // Regram
             _client = new Client(this);
 
             Task.Factory.StartNew(() =>

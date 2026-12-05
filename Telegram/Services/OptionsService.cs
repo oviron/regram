@@ -2389,9 +2389,10 @@ namespace Telegram.Services
         private bool _online;
         public bool Online
         {
-            get => _online;
+            get => _clientService is ClientService tau ? tau.GetTauEffectiveOnline(_online) : _online; // Regram
             set
             {
+                value = _clientService is ClientService tau ? tau.GetTauEffectiveOnline(value) : value; // Regram
                 _online = value;
                 _clientService.Send(new SetOption("online", new OptionValueBoolean(value)));
             }
