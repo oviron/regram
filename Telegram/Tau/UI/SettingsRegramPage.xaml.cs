@@ -33,9 +33,7 @@ namespace Telegram.Tau.UI
 
             Reconsider.Content = TauStrings.Get("SettingsReconsider");
 
-            // TODO(Regram): move to TauResources.resw as "SettingsCorruptNotice".
-            CorruptNotice.Text = Get("SettingsCorruptNotice",
-                "Regram settings could not be read and were reset to defaults. The damaged file was kept as a backup.");
+            CorruptNotice.Text = TauStrings.Get("SettingsCorruptNotice");
         }
 
         /// <summary>The Regram branch of the Settings search index.</summary>
@@ -56,12 +54,6 @@ namespace Telegram.Tau.UI
                 new SettingsSearchPage(page, TauStrings.Get("ContentProtectionTitle")),
                 new SettingsSearchPage(page, TauStrings.Get("ViewOnceTitle"))
             });
-        }
-
-        private static string Get(string key, string fallback)
-        {
-            var value = TauStrings.Get(key);
-            return value == key ? fallback : value;
         }
     }
 }

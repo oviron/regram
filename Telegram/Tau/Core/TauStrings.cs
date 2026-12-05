@@ -28,6 +28,7 @@ namespace Telegram.Tau.Core
             ["SettingsSafeSection"] = "Safe Features",
             ["SettingsDangerousSection"] = "Dangerous Features",
             ["SettingsReconsider"] = "Reconsider Risk Consent",
+            ["SettingsCorruptNotice"] = "Regram settings could not be read and were reset to defaults. The damaged file was kept as a backup.",
             ["GhostModeTitle"] = "Ghost Mode",
             ["DeletedMessagesTitle"] = "Deleted Messages",
             ["EditHistoryTitle"] = "Edit History",

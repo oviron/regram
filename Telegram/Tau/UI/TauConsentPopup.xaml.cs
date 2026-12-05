@@ -6,7 +6,9 @@
 using System;
 using System.Threading.Tasks;
 using Telegram.Controls;
+using Telegram.Navigation;
 using Telegram.Navigation.Services;
+using Telegram.Services;
 using Telegram.Tau.Core;
 using Windows.System;
 using Windows.UI.Xaml;
@@ -29,6 +31,7 @@ namespace Telegram.Tau.UI
 
         private readonly DispatcherTimer _timer;
         private Button _enableButton;
+        private WindowContext _window;
         private int _remaining = CountdownSeconds;
         private bool _decisionMade;
 
@@ -62,6 +65,26 @@ namespace Telegram.Tau.UI
             return TauSettings.IsPendingConsent
                 ? ShowSharedAsync(navigation)
                 : Task.FromResult(false);
+        }
+
+        /// <summary>
+        /// The gate in front of every route to MainPage that skips AuthorizationStateReady: an
+        /// account already signed in at startup, or a bumped consent version. True if MainPage
+        /// may still open, false if the account left the ready state while the consent was up.
+        /// Completes synchronously when no consent is pending.
+        /// </summary>
+        public static async Task<bool> ShowBeforeMainAsync(INavigationService navigation)
+        {
+            if (!TauSettings.IsPendingConsent)
+            {
+                return true;
+            }
+
+            await ShowSharedAsync(navigation);
+
+            // Signing out while the popup was up already navigated to the sign in steps.
+            var clientService = navigation?.Session?.Resolve<IClientService>();
+            return clientService?.AuthorizationState is null or Td.Api.AuthorizationStateReady or Td.Api.AuthorizationStateWaitTdlibParameters;
         }
 
         /// <summary>
@@ -114,11 +137,33 @@ namespace Telegram.Tau.UI
         private void OnOpened(ModalPopup sender, ModalPopupOpenedEventArgs args)
         {
             _timer.Start();
+
+            // Closing only covers the popup itself: Alt+F4 and the caption button close the window.
+            _window = WindowContext.ForXamlRoot(XamlRoot);
+
+            if (_window != null)
+            {
+                _window.CloseRequested += OnWindowCloseRequested;
+            }
         }
 
         private void OnClosed(ModalPopup sender, ModalPopupClosedEventArgs args)
         {
             _timer.Stop();
+
+            if (_window != null)
+            {
+                _window.CloseRequested -= OnWindowCloseRequested;
+                _window = null;
+            }
+        }
+
+        private void OnWindowCloseRequested(object sender, WindowCloseRequestedEventArgs e)
+        {
+            if (!_decisionMade)
+            {
+                e.Handled = true;
+            }
         }
 
         private void OnTick(object sender, object e)

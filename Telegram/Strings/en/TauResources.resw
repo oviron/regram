@@ -88,6 +88,9 @@
   <data name="SettingsReconsider" xml:space="preserve">
     <value>Reconsider Risk Consent</value>
   </data>
+  <data name="SettingsCorruptNotice" xml:space="preserve">
+    <value>Regram settings could not be read and were reset to defaults. The damaged file was kept as a backup.</value>
+  </data>
   <data name="GhostModeTitle" xml:space="preserve">
     <value>Ghost Mode</value>
   </data>
