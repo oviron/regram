@@ -62,7 +62,7 @@ namespace Telegram.Services
                 lock (_tauGhostSync)
                 {
                     var snapshot = TauSettings.Current;
-                    if (function is Close or LogOut) StopTauGhost();
+                    if (function is Telegram.Td.Api.Close or Telegram.Td.Api.LogOut) StopTauGhost();
                     var request = GetTauGhostRequest(function);
                     if (request == null) return false;
                     var decision = _tauGhost.Decide(snapshot, request, Environment.TickCount64);
