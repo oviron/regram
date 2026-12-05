@@ -69,6 +69,8 @@ namespace Telegram.ViewModels.Settings
                 return;
             }
 
+            if (!Telegram.Tau.Themes.TauOledService.CanChangeTheme) return; // Regram
+
             // A theme file has no variants: wearing it is all there is.
             if (theme.File != null)
             {

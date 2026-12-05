@@ -37,6 +37,8 @@ namespace Telegram.Tau.Themes
         private const uint SurfacePrimary = 0x0E0E10;
         private const uint SurfaceSecondary = 0x16161A;
         private const uint Foreground = 0xFFFFFF;
+        private const uint ForegroundSecondary = 0xC4C4CC;
+        private const uint ForegroundTertiary = 0xA1A1AA;
 
         // Dark theme keys, all of ThemeValueKind.Color in ThemeDefaults.Dark. Anything the
         // dictionary does not hold, or holds as another brush type, is skipped rather than added.
@@ -78,7 +80,23 @@ namespace Telegram.Tau.Themes
             "PageHeaderForegroundBrush",
         };
 
-        // Acrylic in ThemeDefaults.Dark: pinned to their fallback, so no material shows through.
+        // Secondary text a custom dark theme may have made too dark for the OLED surfaces. Kept
+        // as it is when it reads well enough on the lightest of them, replaced otherwise. Disabled
+        // text (BaseMediumLow, TextFillColorDisabled) is left alone, as WCAG exempts it.
+        private static readonly (string Key, uint Color)[] SecondaryForegroundKeys =
+        {
+            ("TextFillColorSecondaryBrush", ForegroundSecondary),
+            ("SystemControlForegroundBaseMediumHighBrush", ForegroundSecondary),
+            ("TextFillColorTertiaryBrush", ForegroundTertiary),
+            ("SystemControlForegroundBaseMediumBrush", ForegroundTertiary),
+            ("SystemControlPageTextBaseMediumBrush", ForegroundTertiary),
+            ("SystemControlDescriptionTextForegroundBrush", ForegroundTertiary),
+        };
+
+        // Every acrylic in the dark dictionary is pinned to its fallback, so no material shows
+        // through. These get an OLED colour too; any other one on a neutral dark grey (flyouts,
+        // command bars, tooltips, teaching tips) gets SurfacePrimary, and the rest (accent,
+        // inverse) keep their own fallback. Theme.Update rewrites all of it when OLED goes off.
         private static readonly (string Key, uint Color)[] AcrylicKeys =
         {
             ("NavigationViewDefaultPaneBackground", Background),
@@ -90,7 +108,9 @@ namespace Telegram.Tau.Themes
         private static readonly bool ForegroundAccessible =
             TauOledState.MeetsWcagAA(Foreground, Background)
             && TauOledState.MeetsWcagAA(Foreground, SurfacePrimary)
-            && TauOledState.MeetsWcagAA(Foreground, SurfaceSecondary);
+            && TauOledState.MeetsWcagAA(Foreground, SurfaceSecondary)
+            && TauOledState.MeetsWcagAA(ForegroundSecondary, SurfaceSecondary)
+            && TauOledState.MeetsWcagAA(ForegroundTertiary, SurfaceSecondary);
 
         private static readonly Td.Api.Background Wallpaper =
             new(0, false, true, string.Empty, null, new BackgroundTypeFill(new BackgroundFillSolid((int)Background)));
@@ -119,13 +139,49 @@ namespace Telegram.Tau.Themes
 
         #region Snapshot
 
+        // v2 adds what each base wears (built-in variant, preset or theme file), which the themes
+        // page changes without going through the base theme. v1 is still read.
         public static string CaptureSnapshot()
         {
             var appearance = AppSettings.Appearance;
-            return string.Join("|", "1",
+            return string.Join("|", "2",
                 ((int)appearance.RequestedTheme).ToString(CultureInfo.InvariantCulture),
                 ((int)appearance.NightMode).ToString(CultureInfo.InvariantCulture),
-                appearance.ForceNightMode ? "1" : "0");
+                appearance.ForceNightMode ? "1" : "0",
+                FormatWorn(appearance.GetWorn(TelegramTheme.Light)),
+                FormatWorn(appearance.GetWorn(TelegramTheme.Dark)));
+        }
+
+        private static string FormatWorn(ThemeIdentity? identity)
+        {
+            return identity == null
+                ? string.Empty
+                : string.Join(":",
+                    ((int)identity.Kind).ToString(CultureInfo.InvariantCulture),
+                    ((int)identity.Type).ToString(CultureInfo.InvariantCulture),
+                    Uri.EscapeDataString(identity.Id ?? string.Empty));
+        }
+
+        private static bool TryParseWorn(string value, out ThemeIdentity? identity)
+        {
+            identity = null;
+            if (value.Length == 0)
+            {
+                return true;
+            }
+
+            var parts = value.Split(':');
+            if (parts.Length != 3
+                || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int kind)
+                || !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int type)
+                || !Enum.IsDefined(typeof(ThemeKind), kind)
+                || !Enum.IsDefined(typeof(TelegramThemeType), type))
+            {
+                return false;
+            }
+
+            identity = new ThemeIdentity((ThemeKind)kind, Uri.UnescapeDataString(parts[2]), (TelegramThemeType)type);
+            return true;
         }
 
         private static bool IsReal(string? snapshot) => !string.IsNullOrEmpty(snapshot) && snapshot != PendingSnapshot;
@@ -133,7 +189,7 @@ namespace Telegram.Tau.Themes
         private static bool TryRestoreSnapshot(string? snapshot)
         {
             var parts = snapshot?.Split('|');
-            if (parts is not { Length: 4 } || parts[0] != "1"
+            if (parts is not (["1", _, _, _] or ["2", _, _, _, _, _])
                 || !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int theme)
                 || !int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int nightMode)
                 || !Enum.IsDefined(typeof(TelegramTheme), theme)
@@ -143,11 +199,48 @@ namespace Telegram.Tau.Themes
                 return false;
             }
 
+            ThemeIdentity? light = null, dark = null;
+            if (parts.Length == 6 && (!TryParseWorn(parts[4], out light) || !TryParseWorn(parts[5], out dark)))
+            {
+                return false;
+            }
+
             var appearance = AppSettings.Appearance;
+            RestoreWorn(appearance, TelegramTheme.Light, light);
+            RestoreWorn(appearance, TelegramTheme.Dark, dark);
+
             if ((int)appearance.RequestedTheme != theme) appearance.RequestedTheme = (TelegramTheme)theme;
             if ((int)appearance.NightMode != nightMode) appearance.NightMode = (NightMode)nightMode;
             if (appearance.ForceNightMode != (parts[3] == "1")) appearance.ForceNightMode = parts[3] == "1";
             return true;
+        }
+
+        // Wears again what a base wore when OLED went on, if something got past the lock since. A
+        // chat theme preset cannot be worn again without its colours, which only the chat has.
+        private static void RestoreWorn(AppearanceSettings appearance, TelegramTheme requested, ThemeIdentity? identity)
+        {
+            if (identity == null || appearance.GetWorn(requested) == identity)
+            {
+                return;
+            }
+
+            if (identity.Kind == ThemeKind.Variant)
+            {
+                appearance.WearVariant(identity.Type, identity.Id, null, false);
+            }
+            else if (identity.Kind == ThemeKind.File)
+            {
+                appearance.WearThemeFile(requested, AppearanceSettings.GetThemeFilePath(identity.Id), false);
+            }
+            else
+            {
+                appearance.WearPreset(requested, identity.Id, null);
+            }
+
+            if (appearance.GetWorn(requested) != identity)
+            {
+                Logger.Error($"OLED: could not wear {identity.Kind} {identity.Id} on {requested} again");
+            }
         }
 
         /// <summary>
@@ -248,18 +341,43 @@ namespace Telegram.Tau.Themes
                 {
                     SetSolid(target, key, Foreground);
                 }
+
+                foreach (var (key, replacement) in SecondaryForegroundKeys)
+                {
+                    if (target.TryGetValue(key, out object value) && value is SolidColorBrush brush
+                        && !TauOledState.MeetsWcagAA(Flatten(brush.Color, SurfaceSecondary), SurfaceSecondary))
+                    {
+                        brush.Color = ToColor(replacement);
+                    }
+                }
             }
 
-            foreach (var (key, rgb) in AcrylicKeys)
+            foreach (var item in target)
             {
-                if (target.TryGetValue(key, out object value) && value is AcrylicBrush brush)
+                if (item.Value is not AcrylicBrush brush)
                 {
-                    var color = ToColor(rgb);
+                    continue;
+                }
+
+                uint? rgb = IsNeutralDark(brush.FallbackColor) ? SurfacePrimary : null;
+                foreach (var (key, color) in AcrylicKeys)
+                {
+                    if (Equals(item.Key, key))
+                    {
+                        rgb = color;
+                        break;
+                    }
+                }
+
+                if (rgb is uint value)
+                {
+                    var color = ToColor(value);
                     brush.TintColor = color;
                     brush.TintOpacity = 1;
                     brush.FallbackColor = color;
-                    brush.AlwaysUseFallback = true;
                 }
+
+                brush.AlwaysUseFallback = true;
             }
         }
 
@@ -303,6 +421,26 @@ namespace Telegram.Tau.Themes
             {
                 brush.Color = ToColor(rgb);
             }
+        }
+
+        // An opaque grey, as the fallback of a dark surface acrylic is: #1C1C1C, #2C2C2C and so on.
+        private static bool IsNeutralDark(Color color)
+        {
+            var max = Math.Max(color.R, Math.Max(color.G, color.B));
+            var min = Math.Min(color.R, Math.Min(color.G, color.B));
+            return color.A == 0xFF && max < 0x40 && max - min <= 8;
+        }
+
+        // What a translucent colour looks like on an opaque background, as 0xRRGGBB.
+        private static uint Flatten(Color color, uint background)
+        {
+            uint Blend(byte channel, int shift)
+            {
+                var under = (background >> shift) & 0xFF;
+                return (uint)Math.Round((channel * color.A + under * (0xFF - color.A)) / 255.0);
+            }
+
+            return (Blend(color.R, 16) << 16) | (Blend(color.G, 8) << 8) | Blend(color.B, 0);
         }
 
         private static Color ToColor(uint rgb) => Color.FromArgb(0xFF, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);

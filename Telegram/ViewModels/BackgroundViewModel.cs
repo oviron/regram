@@ -482,6 +482,8 @@ namespace Telegram.ViewModels
 
         public async void Done(bool onlySelf)
         {
+            if (_themeType != null && !Telegram.Tau.Themes.TauOledService.CanChangeTheme) return; // Regram
+
             var background = await GetBackgroundAsync();
             if (background != null)
             {
