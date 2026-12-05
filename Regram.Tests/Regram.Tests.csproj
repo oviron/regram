@@ -23,6 +23,7 @@
     <Compile Include="..\Telegram\Tau\Core\TauFormatters.cs" />
     <Compile Include="..\Telegram\Tau\Core\TauAccountLimit.cs" />
     <Compile Include="..\Telegram\Tau\Core\GhostGuard.cs" />
+    <Compile Include="..\Telegram\Services\ClientService.Tau.Views.cs" />
     <Compile Include="..\Telegram\Tau\Themes\TauOledState.cs" />
   </ItemGroup>
 </Project>

@@ -97,18 +97,7 @@ namespace Telegram.Services
 
         private GhostRequest GetTauGhostRequest(Function function) => function switch
         {
-            ViewMessages view => new(GhostActionKind.ViewMessages)
-            {
-                ChatId = view.ChatId,
-                ReadMessageId = view.MessageIds?.Count == 1 ? view.MessageIds[0] : 0,
-                ForceRead = view.ForceRead,
-                IsChannelView = view.Source is MessageSourceChatHistory or MessageSourceMessageThreadHistory
-                    or MessageSourceForumTopicHistory or MessageSourceDirectMessagesChatTopicHistory
-                    // null/Other allows TDLib's automatic source resolution. Protect unknown
-                    // chats too; a cold channel cache must not open a view-counter bypass.
-                    || ((view.Source == null || view.Source is MessageSourceOther)
-                        && (!_chats.TryGetValue(view.ChatId, out var chat) || chat.Type is ChatTypeSupergroup { IsChannel: true }))
-            },
+            ViewMessages view => CreateTauGhostViewRequest(view, TryGetChat(view.ChatId, out var chat) ? chat : null),
             // Compiled schema has no ReadAllMessageThreadMentions or direct-topic mentions.
             // Other readAll* functions also clear read metadata; no reply permit applies.
             ReadAllChatMentions or ReadAllChatReactions or ReadAllChatPollVotes

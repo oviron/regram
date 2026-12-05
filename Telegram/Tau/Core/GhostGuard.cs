@@ -29,6 +29,7 @@ namespace Telegram.Tau.Core
         // Only a singleton ViewMessages may use a reply permit; this is its exact watermark.
         public long ReadMessageId { get; init; }
         public bool ForceRead { get; init; }
+        // True only for a channel chat AND a history/thread or automatic view source.
         public bool IsChannelView { get; init; }
         public GhostOnlineValue OnlineValue { get; init; }
         public bool OnlyPreview { get; init; }

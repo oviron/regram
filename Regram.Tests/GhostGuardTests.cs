@@ -5,7 +5,9 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Telegram.Services;
 using Telegram.Tau.Core;
+using Telegram.Td.Api;
 using Xunit;
 
 namespace Regram.Tests;
@@ -102,13 +104,66 @@ public class GhostGuardTests
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    public void ChannelViewsHaveIndependentPolicy(bool historySource, bool suppressed)
+    [InlineData(false, false, false, false)]
+    [InlineData(false, false, true, false)]
+    [InlineData(false, true, false, true)]
+    [InlineData(false, true, true, true)]
+    [InlineData(true, false, false, false)]
+    [InlineData(true, false, true, true)]
+    [InlineData(true, true, false, true)]
+    [InlineData(true, true, true, true)]
+    public void ChannelViewsHaveIndependentPolicy(bool channelView, bool hideReadReceipts, bool hideChannelViews, bool suppressed)
     {
-        var snapshot = Snapshot(new GhostSettings { Enabled = true, HideChannelViews = true });
-        var decision = new GhostGuard(0).Decide(snapshot, new(GhostActionKind.ViewMessages) { IsChannelView = historySource }, 0);
+        var snapshot = Snapshot(new GhostSettings
+        {
+            Enabled = true, HideReadReceipts = hideReadReceipts, HideChannelViews = hideChannelViews
+        });
+        var decision = new GhostGuard(0).Decide(snapshot, new(GhostActionKind.ViewMessages) { IsChannelView = channelView }, 0);
         Assert.Equal(suppressed ? GhostDecision.SuppressWithOk : GhostDecision.Allow, decision);
+    }
+
+    public static IEnumerable<object[]> ViewChats => new Chat[]
+    {
+        new() { Type = new ChatTypePrivate() },
+        new() { Type = new ChatTypeBasicGroup() },
+        new() { Type = new ChatTypeSupergroup { IsChannel = false } },
+        new() { Type = new ChatTypeSecret() },
+        null,
+        new() { Type = new ChatTypeSupergroup { IsChannel = true } }
+    }.Select((chat, index) => new object[] { chat, index == 5 });
+
+    [Theory]
+    [MemberData(nameof(ViewChats))]
+    public void ChatHistorySuppressesOnlyChannelViewsWhenReadReceiptsAreEnabled(Chat chat, bool channel)
+    {
+        var view = new ViewMessages { ChatId = 8, MessageIds = new[] { 42L }, Source = new MessageSourceChatHistory(), ForceRead = true };
+        var request = ClientService.CreateTauGhostViewRequest(view, chat);
+        Assert.Equal(8, request.ChatId);
+        Assert.Equal(42, request.ReadMessageId);
+        Assert.True(request.ForceRead);
+        Assert.Equal(channel, request.IsChannelView);
+        var snapshot = Snapshot(new GhostSettings { Enabled = true, HideChannelViews = true, HideReadReceipts = false });
+        Assert.Equal(channel ? GhostDecision.SuppressWithOk : GhostDecision.Allow, new GhostGuard(0).Decide(snapshot, request, 0));
+        Assert.Equal(GhostDecision.SuppressWithOk, new GhostGuard(0).Decide(
+            Snapshot(new GhostSettings { Enabled = true, HideReadReceipts = true }), request, 0));
+    }
+
+    public static IEnumerable<object[]> ChannelViewSources =>
+        from chat in ViewChats
+        from source in new MessageSource[]
+        {
+            new MessageSourceChatHistory(), new MessageSourceMessageThreadHistory(),
+            new MessageSourceForumTopicHistory(), new MessageSourceDirectMessagesChatTopicHistory(),
+            new MessageSourceOther(), null, new MessageSourceSearch()
+        }
+        select new[] { chat[0], source, (bool)chat[1] && source is not MessageSourceSearch };
+
+    [Theory]
+    [MemberData(nameof(ChannelViewSources))]
+    public void ViewSourceClassificationRequiresAChannel(Chat chat, MessageSource source, bool channelView)
+    {
+        var request = ClientService.CreateTauGhostViewRequest(new ViewMessages { Source = source }, chat);
+        Assert.Equal(channelView, request.IsChannelView);
     }
 
     [Fact]
@@ -372,8 +427,7 @@ public class GhostGuardTests
         var adapter = File.ReadAllText(Path.Combine(directory.FullName, "Telegram", "Services", "ClientService.Tau.cs"));
         Assert.Contains("null or OptionValueEmpty => GhostOnlineValue.Reset", adapter);
         Assert.Contains("boolean.Value ? GhostOnlineValue.True : GhostOnlineValue.False", adapter);
-        foreach (var source in new[] { "MessageSourceChatHistory", "MessageSourceMessageThreadHistory", "MessageSourceForumTopicHistory", "MessageSourceDirectMessagesChatTopicHistory", "MessageSourceOther" })
-            Assert.Contains(source, adapter);
+        Assert.Contains("ViewMessages view => CreateTauGhostViewRequest(view, TryGetChat(view.ChatId, out var chat) ? chat : null)", adapter);
         Assert.Contains("Interlocked.Exchange(ref completed, 1)", adapter);
         Assert.Contains("generation == _tauGhost.Generation", adapter);
         Assert.Contains("UpdateMessageSendSucceeded", adapter);
