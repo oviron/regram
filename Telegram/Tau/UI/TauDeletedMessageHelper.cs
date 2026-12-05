@@ -6,7 +6,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
@@ -73,14 +72,16 @@ namespace Telegram.Tau.UI
         /// <summary>
         /// Merges the saved deleted messages that fall within a history page, newest first like the page.
         /// <paramref name="after"/> and <paramref name="before"/> are exclusive anchors of an adjacent
-        /// slice already in the list; without them the page's own range is used. Returns the page
-        /// unchanged when nothing is to be merged. Reads the database, so never call on the UI thread.
+        /// slice already in the list; without them the page's own range is used. <paramref name="atStart"/>
+        /// marks the page as the start of the history, which also owns everything saved below it.
+        /// Returns the page unchanged when nothing is to be merged. Reads the database, so never call
+        /// on the UI thread.
         /// </summary>
-        public static Vector<Message> Merge(DialogViewModel viewModel, Chat chat, Vector<Message> page, long? after = null, long? before = null)
+        public static Vector<Message> Merge(DialogViewModel viewModel, Chat chat, Vector<Message> page, long? after = null, long? before = null, bool atStart = false)
         {
             try
             {
-                if (page == null || page.Count == 0 || chat == null || !IsEnabled(viewModel) || viewModel.ClientService is not ClientService clientService)
+                if (page == null || chat == null || !IsEnabled(viewModel) || viewModel.ClientService is not ClientService clientService)
                 {
                     return page;
                 }
@@ -103,19 +104,42 @@ namespace Telegram.Tau.UI
                     }
                 }
 
+                long? upperExclusive;
+                long lowerExclusive;
+                var limit = 2000;
+
                 if (ids.Count == 0)
                 {
-                    return page;
-                }
+                    if (atStart && before != null)
+                    {
+                        // Nothing older is left in TDLib, so the saved ones below the oldest loaded go here.
+                        upperExclusive = before;
+                    }
+                    else if (after == null && before == null)
+                    {
+                        // A first load with nothing left in TDLib: the chat's newest saved ones, the
+                        // rest arrive with the empty page that paging back past them gets.
+                        upperExclusive = null;
+                        limit = Constants.HistoryLimit;
+                    }
+                    else
+                    {
+                        return page;
+                    }
 
-                // The newest page also owns whatever was deleted after the last message left.
-                var newest = chat.LastMessage == null || max >= chat.LastMessage.Id;
-                var upperExclusive = before ?? (newest ? (long?)null : max + 1);
-                var lowerExclusive = after ?? min - 1;
+                    lowerExclusive = long.MinValue;
+                }
+                else
+                {
+                    // The newest page also owns whatever was deleted after the last message left.
+                    var newest = chat.LastMessage == null || max >= chat.LastMessage.Id;
+                    upperExclusive = before ?? (newest ? (long?)null : max + 1);
+                    lowerExclusive = atStart ? long.MinValue : after ?? min - 1;
+                }
 
                 var injected = new List<Message>();
 
-                foreach (var item in clientService.GetTauDeletedMessages(chat.Id, 2000, upperExclusive))
+                foreach (var item in clientService.GetTauDeletedMessages(chat.Id, limit, upperExclusive))
                 {
                     if (item.MessageId > lowerExclusive && !ids.Contains(item.MessageId))
                     {
@@ -140,10 +164,10 @@ namespace Telegram.Tau.UI
             }
         }
 
-        public static Task<Vector<Message>> MergeAsync(DialogViewModel viewModel, Chat chat, Vector<Message> page, long? after = null, long? before = null)
+        public static Task<Vector<Message>> MergeAsync(DialogViewModel viewModel, Chat chat, Vector<Message> page, long? after = null, long? before = null, bool atStart = false)
         {
             return IsEnabled(viewModel)
-                ? Task.Run(() => Merge(viewModel, chat, page, after, before))
+                ? Task.Run(() => Merge(viewModel, chat, page, after, before, atStart))
                 : Task.FromResult(page);
         }
 
@@ -199,6 +223,39 @@ namespace Telegram.Tau.UI
             return true;
         }
 
+        /// <summary>
+        /// Keeps the deleted items of an album that the database kept as deleted and takes the others
+        /// out of it, so the album stays in the list. The album is deleted itself once all its items
+        /// are. False when no item is kept, to leave the album to the upstream handling.
+        /// </summary>
+        public static bool TryKeepAlbum(MessageViewModel message, ISet<long> table, IReadOnlyDictionary<long, long> kept)
+        {
+            if (kept == null || message.Content is not MessageAlbum album || !album.Messages.Any(x => kept.ContainsKey(x.Id)))
+            {
+                return false;
+            }
+
+            for (int k = album.Messages.Count - 1; k >= 0; k--)
+            {
+                var child = album.Messages[k];
+                if (kept.TryGetValue(child.Id, out var deletedAt))
+                {
+                    child.TauDeletedAt = Math.Max(deletedAt, 1);
+                }
+                else if (table.Contains(child.Id))
+                {
+                    album.Messages.RemoveAt(k);
+                }
+            }
+
+            if (album.Messages.All(x => x.IsTauDeleted))
+            {
+                message.TauDeletedAt = album.Messages.Max(x => x.TauDeletedAt);
+            }
+
+            return true;
+        }
+
         /// <summary>Takes the deleted messages out of an open history after a clear.</summary>
         public static void RemoveFromFeed(DialogViewModel viewModel)
         {
@@ -207,11 +264,15 @@ namespace Telegram.Tau.UI
                 return;
             }
 
-            for (int i = viewModel.Items.Count - 1; i >= 0; i--)
+            // Removing an item can take a separator next to it along, so no index is reused.
+            var deleted = viewModel.Items.Where(x => x.IsTauDeleted).ToList();
+
+            foreach (var item in deleted)
             {
-                if (viewModel.Items[i].IsTauDeleted)
+                var index = viewModel.Items.IndexOf(item);
+                if (index >= 0)
                 {
-                    viewModel.Items.RemoveAt(i);
+                    viewModel.Items.RemoveAt(index);
                 }
             }
         }
@@ -313,7 +374,7 @@ namespace Telegram.Tau.UI
 
             try
             {
-                if (!string.IsNullOrEmpty(savedMediaPath) && File.Exists(savedMediaPath))
+                if (!string.IsNullOrEmpty(savedMediaPath) && System.IO.File.Exists(savedMediaPath))
                 {
                     summary += " " + TauStrings.Get("DeletedMediaSaved");
                 }

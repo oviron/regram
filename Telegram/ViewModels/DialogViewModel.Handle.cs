@@ -997,6 +997,7 @@ namespace Telegram.ViewModels
                     for (int i = 0; i < Items.Count; i++)
                     {
                         var message = Items[i];
+                        if (message.ChatId == update.ChatId && Tau.UI.TauDeletedMessageHelper.TryKeepAlbum(message, table, tauKept)) { (toBeUpdated ??= new()).Add(message); Handle(message, bubble => bubble.UpdateMessage(message), service => service.UpdateMessage(message)); continue; } // Regram
                         if (message.ChatId == update.ChatId && message.MediaAlbumId != 0 && message.Content is MessageAlbum album)
                         {
                             var deleted = 0;
