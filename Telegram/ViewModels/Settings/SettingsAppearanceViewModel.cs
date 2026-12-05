@@ -251,6 +251,8 @@ namespace Telegram.ViewModels.Settings
                 return;
             }
 
+            if (!Telegram.Tau.Themes.TauOledService.CanChangeTheme) { RaisePropertyChanged(nameof(SelectedChatTheme)); return; } // Regram
+
             var dark = NightModeService.Current.IsDarkTheme();
             var requested = dark ? TelegramTheme.Dark : TelegramTheme.Light;
 
@@ -385,6 +387,8 @@ namespace Telegram.ViewModels.Settings
             get => AppSettings.Appearance.ForceNightMode || NightModeService.Current.IsDarkTheme();
             set
             {
+                if (!Telegram.Tau.Themes.TauOledService.CanChangeTheme) { RaisePropertyChanged(); return; } // Regram
+
                 // TODO: this should be probably unified with the code in RootWindow and might need some changes.
                 if (AppSettings.Appearance.NightMode != NightMode.Disabled)
                 {

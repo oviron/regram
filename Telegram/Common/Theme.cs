@@ -443,6 +443,8 @@ namespace Telegram.Common
                     target[item.Key] = item.Value;
                 }
 
+                Telegram.Tau.Themes.TauOledService.Apply(requested, target); // Regram
+
                 if (create)
                 {
                     _overrides.ThemeDictionaries.Add(requested == TelegramTheme.Light ? "Light" : "Dark", target);

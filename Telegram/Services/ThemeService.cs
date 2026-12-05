@@ -213,6 +213,8 @@ namespace Telegram.Services
         /// </summary>
         public void SetTheme(ThemeInfoBase info, bool apply, XamlRoot xamlRoot)
         {
+            if (!Telegram.Tau.Themes.TauOledService.CanChangeTheme) return; // Regram
+
             if (info is ThemeCustomInfo custom)
             {
                 // A theme without a background keeps the wallpaper on screen, which is also what

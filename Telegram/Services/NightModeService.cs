@@ -120,6 +120,8 @@ namespace Telegram.Services
         /// </summary>
         public void Switch(TelegramTheme requested, XamlRoot xamlRoot, bool updateBackground = true)
         {
+            if (!Telegram.Tau.Themes.TauOledService.CanChangeTheme) return; // Regram
+
             if (AppSettings.Appearance.NightMode != NightMode.Disabled)
             {
                 AppSettings.Appearance.NightMode = NightMode.Disabled;
@@ -160,6 +162,8 @@ namespace Telegram.Services
             // - false: update dictionaries, switch theme
             // - null:  switch theme
             // - true.  update dictionaries, double switch theme
+
+            Telegram.Tau.Themes.TauOledService.Sync(); // Regram
 
             UpdateTimer();
 
@@ -221,6 +225,8 @@ namespace Telegram.Services
 
         public bool? CheckNightModeConditions()
         {
+            if (Telegram.Tau.Themes.TauOledService.IsEnabled) return true; // Regram
+
             if (AppSettings.Appearance.ForceNightMode)
             {
                 return true;
