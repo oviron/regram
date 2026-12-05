@@ -114,12 +114,26 @@
                     <controls:SettingsButton x:Name="ClearAllDeleted"
                                              Click="{x:Bind ViewModel.ClearAllDeletedMessages}"
                                              Glyph="&#xE74D;" />
-                    <controls:SettingsButton x:Name="ContentProtection"
-                                             Badge="{x:Bind ViewModel.ContentProtectionStatus, Mode=OneWay}"
-                                             Glyph="&#xE72E;" />
-                    <controls:SettingsButton x:Name="ViewOnce"
-                                             Badge="{x:Bind ViewModel.ViewOnceStatus, Mode=OneWay}"
-                                             Glyph="&#xE890;" />
+
+                    <CheckBox x:Name="ContentProtection"
+                              IsChecked="{x:Bind ViewModel.BypassContentProtection, Mode=TwoWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+
+                    <CheckBox x:Name="ViewOnce"
+                              IsChecked="{x:Bind ViewModel.KeepViewOnceMedia, Mode=TwoWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+                </controls:HeaderedControl>
+
+                <controls:HeaderedControl x:Name="SecretChatsSection"
+                                          Visibility="{x:Bind ViewModel.DangerousVisibility, Mode=OneWay}">
+                    <CheckBox x:Name="SecretViewOnce"
+                              IsChecked="{x:Bind ViewModel.KeepViewOnceInSecretChats, Mode=TwoWay}"
+                              IsEnabled="{x:Bind ViewModel.KeepViewOnceMedia, Mode=OneWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}">
+                        <TextBlock x:Name="SecretViewOnceText"
+                                   Foreground="{ThemeResource DangerButtonForeground}"
+                                   TextWrapping="Wrap" />
+                    </CheckBox>
                 </controls:HeaderedControl>
 
                 <controls:HeaderedControl>

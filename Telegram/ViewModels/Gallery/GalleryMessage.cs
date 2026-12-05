@@ -82,10 +82,12 @@ namespace Telegram.ViewModels.Gallery
                 _ => false
             };
 
-            HasProtectedContent = protectedChat || secret;
+            var tauBypass = Tau.UI.TauProtectionUi.CanBypassGallery(chat, secret); // Regram
+
+            HasProtectedContent = (protectedChat || secret) && !tauBypass; // Regram
 
             CanBeViewed = true;
-            CanBeSaved = !protectedChat && !secret;
+            CanBeSaved = (!protectedChat && !secret) || tauBypass; // Regram
             CanBeShared = CanBeSaved;
             CanBeCopied = CanBeSaved && IsPhoto;
 
@@ -95,6 +97,8 @@ namespace Telegram.ViewModels.Gallery
                 && _message.SchedulingState == null
                 && chat != null
                 && clientService.CanPostMessages(chat);
+
+            CanBeSaved = CanBeSaved || Tau.UI.TauProtectionUi.IsKeptViewOnce(this); // Regram
         }
 
         public GalleryMessage(IClientService clientService, MessageWithOwner message, MessageProperties properties)

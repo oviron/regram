@@ -708,6 +708,7 @@ namespace Telegram.ViewModels
                     {
                         SendWithChat(chat, (options, topic) =>
                         {
+                            if (Tau.UI.TauProtectionUi.ForwardMessages(ClientService, XamlRoot, chat.Id, topic, messages.Key, messages.Select(x => x.Id).ToVector(), options, _sendAsCopy || _removeCaptions, _removeCaptions)) return; // Regram
                             ClientService.Send(new ForwardMessages(chat.Id, topic, messages.Key, messages.Select(x => x.Id).ToVector(), options, _sendAsCopy || _removeCaptions, _removeCaptions));
                         });
                     }

@@ -382,6 +382,8 @@ namespace Telegram.ViewModels.Gallery
                 return;
             }
 
+            if (await Tau.UI.TauProtectionUi.TrySaveKeptAsync(XamlRoot, item)) return; // Regram
+
             var file = item.File;
             if (file != null)
             {

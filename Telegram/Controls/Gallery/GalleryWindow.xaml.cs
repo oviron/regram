@@ -320,6 +320,7 @@ namespace Telegram.Controls.Gallery
                 var viewModel = ViewModel;
                 if (viewModel != null && viewModel.SelectedItem is GalleryMessage message && message.ChatId == update.ChatId && update.MessageIds.Any(x => x == message.Id))
                 {
+                    if (Tau.UI.TauProtectionUi.IsKeptViewOnce(message)) return; // Regram
                     OnBackRequestedOverride(this, new BackRequestedRoutedEventArgs());
                 }
             });
@@ -332,6 +333,7 @@ namespace Telegram.Controls.Gallery
                 var viewModel = ViewModel;
                 if (viewModel != null && viewModel.SelectedItem is GalleryMessage message && message.ChatId == update.ChatId && message.Id == update.MessageId && message.SelfDestructType is MessageSelfDestructTypeTimer)
                 {
+                    if (Tau.UI.TauProtectionUi.IsKeptViewOnce(message)) return; // Regram
                     OnBackRequestedOverride(this, new BackRequestedRoutedEventArgs());
                 }
             });
@@ -790,7 +792,7 @@ namespace Telegram.Controls.Gallery
                 if (item is GalleryMessage message)
                 {
                     ViewModel?.Settings.Video.SetPosition(item.File, position);
-                    ViewModel?.Aggregator.Publish(new UpdateMessageContentOpened(message.ChatId, message.Id));
+                    if (!Tau.UI.TauProtectionUi.IsKeptViewOnce(message)) ViewModel?.Aggregator.Publish(new UpdateMessageContentOpened(message.ChatId, message.Id)); // Regram
                 }
 
                 _current = null;

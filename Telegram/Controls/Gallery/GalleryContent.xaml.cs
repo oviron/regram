@@ -76,6 +76,7 @@ namespace Telegram.Controls.Gallery
             {
                 UpdateManager.Unsubscribe(this, ref _fileToken);
 
+                if (Tau.UI.TauProtectionUi.SkipOpenContent(message)) return; // Regram
                 _window.ClientService?.Send(new OpenMessageContent(message.ChatId, message.Id));
             }
         }
@@ -248,6 +249,8 @@ namespace Telegram.Controls.Gallery
             {
                 return;
             }
+
+            Tau.UI.TauProtectionUi.ShowKeptPhoto(this, item, file, Texture, Button); // Regram
 
             var size = Math.Max(file.Size, file.ExpectedSize);
             var state = file.GetFileState(item.ClientService);

@@ -47,6 +47,11 @@ namespace Telegram.Tau.UI
             ContentProtection.Content = TauStrings.Get("ContentProtectionTitle");
             ViewOnce.Content = TauStrings.Get("ViewOnceTitle");
 
+            // Secret chats get their own red section: it needs two confirmations to turn on.
+            SecretChatsSection.Header = TauStrings.Get("SecretChatsSection");
+            SecretChatsSection.Footer = TauStrings.Get("SecretChatsFooter");
+            SecretViewOnceText.Text = TauStrings.Get("ViewOnceSecretChatsTitle");
+
             Reconsider.Content = TauStrings.Get("SettingsReconsider");
 
             CorruptNotice.Text = TauStrings.Get("SettingsCorruptNotice");
@@ -83,7 +88,9 @@ namespace Telegram.Tau.UI
                 new SettingsSearchPage(page, TauStrings.Get("SaveEditHistoryTitle")),
                 new SettingsSearchPage(page, TauStrings.Get("ClearAllDeletedTitle")),
                 new SettingsSearchPage(page, TauStrings.Get("ContentProtectionTitle")),
-                new SettingsSearchPage(page, TauStrings.Get("ViewOnceTitle"))
+                new SettingsSearchPage(page, TauStrings.Get("ViewOnceTitle")),
+                new SettingsSearchPage(page, TauStrings.Get("SecretChatsSection")),
+                new SettingsSearchPage(page, TauStrings.Get("ViewOnceSecretChatsTitle"))
             });
         }
     }
