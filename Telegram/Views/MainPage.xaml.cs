@@ -459,6 +459,27 @@ namespace Telegram.Views
             Handle(chat.Id, ChatCellUpdate.LastMessage);
         }
 
+        // Regram: the list's top padding never includes the strip, so hiding it leaves no gap.
+        public void Handle(Tau.UI.TauSettingsChanged update)
+        {
+            this.BeginOnUIThread(() =>
+            {
+                if (Stories == null)
+                {
+                    return;
+                }
+
+                var hidden = Tau.Core.TauSettings.Current.HideStoriesInChatList;
+                Stories.Visibility = hidden ? Visibility.Collapsed : Visibility.Visible;
+                Stories.IsVisible = MasterDetail.MasterVisibility == Visibility.Visible && !hidden;
+
+                if (hidden)
+                {
+                    Stories.Collapse(false);
+                }
+            });
+        }
+
         public void Handle(UpdateChatActiveStories update)
         {
             if (update.ActiveStories.List is StoryListArchive)
@@ -1536,6 +1557,7 @@ namespace Telegram.Views
             }
 
             Subscribe();
+            Handle(new Tau.UI.TauSettingsChanged()); // Regram
 
             ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
             ViewModel.PropertyChanged += ViewModel_PropertyChanged;
@@ -1588,6 +1610,7 @@ namespace Telegram.Views
         {
             ViewModel.Aggregator.Subscribe<UpdateFileDownloads>(this, Handle)
                 .Subscribe<UpdateChatActiveStories>(Handle)
+                .Subscribe<Tau.UI.TauSettingsChanged>(Handle) // Regram
                 .Subscribe<UpdateChatIsMarkedAsUnread>(Handle)
                 .Subscribe<UpdateChatReadInbox>(Handle)
                 .Subscribe<UpdateChatReadOutbox>(Handle)
@@ -2290,7 +2313,7 @@ namespace Telegram.Views
         {
             UpdateTitleBarMargins();
 
-            Stories.IsVisible = MasterDetail.MasterVisibility == Visibility.Visible;
+            Stories.IsVisible = MasterDetail.MasterVisibility == Visibility.Visible && !Tau.Core.TauSettings.Current.HideStoriesInChatList; // Regram
             Photo.Visibility = MasterDetail.MasterVisibility == Visibility.Visible || !_tabsLeftCollapsed
                 ? Visibility.Visible
                 : Visibility.Collapsed;
@@ -5079,9 +5102,7 @@ namespace Telegram.Views
                 count++;
             }
 
-            var limit = 3;
-
-            if (count >= limit + premium)
+            if (!Tau.Core.TauAccountLimit.CanAddAccount(count, premium, Tau.Core.TauSettings.Current.EnableExtendedAccountLimit)) // Regram
             {
                 ViewModel.NavigationService.ShowLimitReached(new PremiumLimitTypeConnectedAccounts());
                 return;

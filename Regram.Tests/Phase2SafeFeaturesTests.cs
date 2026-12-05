@@ -33,12 +33,15 @@ public class Phase2SafeFeaturesTests
     }
 
     [Theory]
-    [InlineData(123L, "-100123")]
+    [InlineData(0L, "-1000000000000")]
+    [InlineData(123L, "-1000000000123")]
+    [InlineData(123456789L, "-1000123456789")]
     [InlineData(1234567890L, "-1001234567890")]
+    [InlineData(999999999999L, "-1999999999999")]
     [InlineData(-100123L, "-100123")]
     [InlineData(-1001234567890L, "-1001234567890")]
     [InlineData(-123L, "-123")]
-    [InlineData(long.MaxValue, "-1009223372036854775807")]
+    [InlineData(long.MaxValue, "-9223373036854775807")]
     [InlineData(long.MinValue, "-9223372036854775808")]
     public void SupergroupAndChannelIdsArePrefixedOnlyOnce(long id, string expected)
     {

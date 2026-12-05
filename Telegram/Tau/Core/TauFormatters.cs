@@ -16,9 +16,13 @@ namespace Telegram.Tau.Core
         public static string FormatBotApiBasicGroupId(long basicGroupId) => basicGroupId < 0
             ? FormatBotApiUserId(basicGroupId) : "-" + FormatBotApiUserId(basicGroupId);
 
-        /// <summary>Applies to both supergroups and channels; negative chat IDs are already encoded.</summary>
+        /// <summary>
+        /// Applies to both supergroups and channels; negative chat IDs are already encoded.
+        /// Matches TDLib's chat ID: -(10^12 + id), computed in decimal so it cannot overflow.
+        /// </summary>
         public static string FormatBotApiSupergroupId(long supergroupId) => supergroupId < 0
-            ? FormatBotApiUserId(supergroupId) : "-100" + FormatBotApiUserId(supergroupId);
+            ? FormatBotApiUserId(supergroupId)
+            : (-(1_000_000_000_000m + supergroupId)).ToString(CultureInfo.InvariantCulture);
 
         /// <summary>
         /// Accepts a TDLib chat ID or a positive peer ID. Secret chats have no Bot API ID.

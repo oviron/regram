@@ -710,7 +710,8 @@ namespace Telegram.Controls
             UpdateChatNotificationSettings(chat);
             UpdateChatActionBar(chat);
 
-            if (AppSettings.Diagnostics.ShowIds)
+            var tauIdLabel = Telegram.Tau.UI.TauSafeUi.GetProfileIdLabel(chat, AppSettings.Diagnostics.ShowIds); // Regram
+            if (AppSettings.Diagnostics.ShowIds || tauIdLabel != null) // Regram
             {
                 if (ChatId == null)
                 {
@@ -719,7 +720,11 @@ namespace Telegram.Controls
 
                 ChatId.Visibility = Visibility.Visible;
 
-                if (chat.Type is ChatTypePrivate privata)
+                if (tauIdLabel != null) // Regram
+                {
+                    ChatId.Content = tauIdLabel;
+                }
+                else if (chat.Type is ChatTypePrivate privata)
                 {
                     ChatId.Content = privata.UserId;
                 }
