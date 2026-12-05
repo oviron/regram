@@ -19,6 +19,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Remove="GhostViewTdStubs.cs" />
+    <Compile Include="..\Telegram\Tau\Database\*.cs" />
+    <Compile Include="..\Telegram\Services\ClientService.Tau.Database.cs" />
     <Compile Include="..\Telegram\Tau\Core\TauSettings*.cs" />
     <Compile Include="..\Telegram\Tau\Core\TauFormatters.cs" />
     <Compile Include="..\Telegram\Tau\Core\TauAccountLimit.cs" />

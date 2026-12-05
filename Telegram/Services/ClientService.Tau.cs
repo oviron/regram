@@ -27,6 +27,7 @@ namespace Telegram.Services
                 _tauGhost ??= new GhostGuard((long)_session.Id);
                 StopTauGhost();
                 _tauGhostRunning = true;
+                InitializeTauDatabase();
             }
         }
 
@@ -40,6 +41,7 @@ namespace Telegram.Services
                 _tauOfflineTicket = null;
                 _tauGhost?.Reset();
                 _tauPendingSends.Clear();
+                StopTauDatabase();
                 if (clearAccount)
                     TauSettings.TryUpdate(s => s with
                     {
@@ -63,6 +65,7 @@ namespace Telegram.Services
                 {
                     var snapshot = TauSettings.Current;
                     if (function is Close or LogOut) StopTauGhost();
+                    if (TryDispatchTauDatabase(function, handler)) return true;
                     var request = GetTauGhostRequest(function);
                     if (request == null) return false;
                     var decision = _tauGhost.Decide(snapshot, request, Environment.TickCount64);
@@ -246,6 +249,7 @@ namespace Telegram.Services
             {
                 lock (_tauGhostSync)
                 {
+                    try { OnTauDatabaseUpdate(update); } catch (Exception error) { Debug.WriteLine(error); }
                     if (update is UpdateAuthorizationState { AuthorizationState: AuthorizationStateLoggingOut }) StopTauGhost(clearAccount: true);
                     else if (update is UpdateAuthorizationState { AuthorizationState: AuthorizationStateClosing or AuthorizationStateClosed }) StopTauGhost();
                     else if (_tauGhostRunning && update is UpdateMessageSendSucceeded success
