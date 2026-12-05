@@ -60,8 +60,9 @@ cd D:\dev\regram-workspace\regram
 ### Быстрая Debug-сборка (CoreCLR)
 ```powershell
 . D:\dev\regram-workspace\_tools\env.ps1 -Quiet
-.\bin\slot.ps1 build -- MSBuild.exe Telegram.Modern.slnx -restore -p:Configuration=Debug -p:Platform=x64 -p:RestorePackagesConfig=true -m
+.\bin\build.ps1
 ```
+*(Скрипт занимает слот `build`, при первом запуске предварительно собирает `Libraries\nova-safe` с desktop CRT и затем последовательно собирает нативные проекты и `Telegram_Modern`.)*
 
 ### Release MSIX-бандл (ставится рядом с официальным Unigram)
 ```powershell

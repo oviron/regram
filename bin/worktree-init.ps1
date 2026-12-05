@@ -63,6 +63,7 @@ for ($i = 1; $i -le $Slots; $i++) {
         Ensure-Junction (Join-Path $wtPath "Libraries\tdjson\$triplet") (Join-Path $RepoRoot "Libraries\tdjson\$triplet")
     }
     Ensure-Junction (Join-Path $wtPath 'Libraries\wallet-engine') (Join-Path $RepoRoot 'Libraries\wallet-engine')
+    Ensure-Junction (Join-Path $wtPath 'Libraries\nova-safe\target') (Join-Path $RepoRoot 'Libraries\nova-safe\target')
 
     # Copy gitignored Telegram/Constants.Secret.cs if present in root checkout
     $secretSrc = Join-Path $RepoRoot 'Telegram\Constants.Secret.cs'

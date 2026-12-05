@@ -16,10 +16,22 @@ if ($args.Count -lt 3) {
 }
 
 $kind = $args[0]
-if ($args[1] -eq '--') {
-    $cmdArgs = @($args[2..($args.Count - 1)])
+$rawArgs = if ($args[1] -eq '--') {
+    @($args[2..($args.Count - 1)])
 } else {
-    $cmdArgs = @($args[1..($args.Count - 1)])
+    @($args[1..($args.Count - 1)])
+}
+
+# PowerShell splits unquoted `-p:Foo=Bar` passed to a .ps1 into `-p:` + `Foo=Bar`.
+$cmdArgs = [System.Collections.Generic.List[string]]::new()
+for ($idx = 0; $idx -lt $rawArgs.Count; $idx++) {
+    $tok = [string]$rawArgs[$idx]
+    if ($tok -match '^-[A-Za-z0-9_]+:$' -and ($idx + 1) -lt $rawArgs.Count) {
+        $cmdArgs.Add($tok + [string]$rawArgs[$idx + 1])
+        $idx++
+    } else {
+        $cmdArgs.Add($tok)
+    }
 }
 
 switch ($kind) {

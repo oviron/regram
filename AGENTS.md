@@ -10,7 +10,7 @@ Regram — неофициальный клиент Telegram для Windows на 
 - **Первичная подготовка зависимостей (1 раз после установки VS 2026):**
   `.\Bootstrap.ps1 -Arch x64 -Target uwp` (собирает TDLib, `vcpkg`, `wallet-engine`).
 - **Debug-сборка (через семафор слотов!):**
-  `.\bin\slot.ps1 build -- MSBuild.exe Telegram.Modern.slnx -restore -p:Configuration=Debug -p:Platform=x64 -p:RestorePackagesConfig=true -m`
+  `.\bin\build.ps1` (по умолчанию `Debug|x64`; предварительно собирает `nova-safe` без UWP `LIB`, затем нативные проекты и `Telegram_Modern` в одном слоте `build`)
 - **Release MSIX (ставится рядом с официальным Unigram):**
   `.\bin\slot.ps1 heavy -- pwsh -File .\Build.Modern.ps1 -Platform x64 -Identity Alternative`
 - **Юнит-тесты Regram:**
