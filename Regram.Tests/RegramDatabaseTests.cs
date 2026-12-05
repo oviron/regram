@@ -125,10 +125,10 @@ namespace Regram.Tests
         public void PeerDeletionRetainsAndSelfDeletionErasesSnapshotEditsAndMedia()
         {
             var db = Open(); var tracker = new PendingDeleteTracker(); var source = Media();
-            db.UpsertMessageSnapshot(Snapshot(), source);
-            db.RecordEditAndReplace(Snapshot(text: "changed"), 1, source);
+            db.UpsertMessageSnapshot(Snapshot() with { MediaMetadataJson = "{}" });
+            db.RecordEditAndReplace(Snapshot(text: "changed") with { MediaMetadataJson = "{}" }, 1);
             tracker.RegisterMessages(11, new[] { 1L }); // Same message ID in another chat is not own intent.
-            db.ApplyDeleteUpdate(10, new[] { 1L }, false, true, tracker, 777);
+            db.ApplyDeleteUpdate(10, new[] { 1L }, false, true, tracker, 777, _ => db.CopyCompletedMedia(source));
             var saved = Assert.Single(db.GetDeletedMessages(10));
             Assert.True(saved.IsDeleted); Assert.Equal(777L, saved.DeletedAt); Assert.True(IOFile.Exists(saved.SavedMediaPath));
             tracker.RegisterMessages(10, new[] { 1L });
@@ -183,7 +183,7 @@ namespace Regram.Tests
             db.RecordEditAndReplace(Snapshot(text: "changed"), 1); Delete(db);
             _settings = Enabled with { Consent = consent ? Enabled.Consent : null, SaveDeletedMessagesRaw = deleted, SaveEditHistoryRaw = edits };
             Assert.Equal(consent && deleted ? 1 : 0, db.GetDeletedMessages(10).Count);
-            Assert.Equal(consent && edits ? 1 : 0, db.GetEditHistory(10, 1).Count);
+            Assert.Equal(consent && deleted && edits ? 1 : 0, db.GetEditHistory(10, 1).Count);
             db.ClearDeletedMessages(10);
             _settings = Enabled;
             Assert.Empty(db.GetDeletedMessages(10)); Assert.Empty(db.GetEditHistory(10, 1));
@@ -242,7 +242,7 @@ namespace Regram.Tests
             Assert.Null(db.CopyCompletedMedia(Path.Combine(Cache, "..", "outside")));
             Assert.Null(db.CopyCompletedMedia(Path.Combine(Cache, "missing")));
             using (new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.None)) Assert.Null(db.CopyCompletedMedia(source));
-            db.UpsertMessageSnapshot(Snapshot(), Path.Combine(Cache, "missing")); Delete(db);
+            db.UpsertMessageSnapshot(Snapshot()); Delete(db);
             Assert.Null(Assert.Single(db.GetDeletedMessages(10)).SavedMediaPath);
         }
 
@@ -257,19 +257,17 @@ namespace Regram.Tests
         }
 
         [Fact]
-        public void CaptionEditKeepsPrecopiedMediaAndReplacementSnapshotDropsObsoleteMedia()
+        public void CaptionEditAndReplacementDoNotCopyMediaUntilPeerDeletion()
         {
             var db = Open(); var source = Media();
             var media = new TauMediaMetadata("document", "original", "file", 12);
             var snapshot = Snapshot() with { MediaMetadataJson = JsonSerializer.Serialize(media, RegramDatabaseJsonContext.Default.TauMediaMetadata) };
-            db.UpsertMessageSnapshot(snapshot, source);
-            var saved = Assert.Single(Directory.GetFiles(db.SavedMediaDirectory));
-            IOFile.Delete(source);
+            db.UpsertMessageSnapshot(snapshot);
             db.RecordEditAndReplace(snapshot with { Text = "new caption" }, 2);
-            Assert.True(IOFile.Exists(saved));
+            Assert.False(Directory.Exists(db.SavedMediaDirectory));
             db.UpsertMessageSnapshot(snapshot with { MediaMetadataJson = JsonSerializer.Serialize(media with { RemoteId = "replacement" }, RegramDatabaseJsonContext.Default.TauMediaMetadata) });
-            Assert.False(IOFile.Exists(saved)); Delete(db);
-            Assert.Null(Assert.Single(db.GetDeletedMessages(10)).SavedMediaPath);
+            db.MarkMessagesDeleted(10, new[] { 1L }, 3, _ => db.CopyCompletedMedia(source));
+            Assert.NotNull(Assert.Single(db.GetDeletedMessages(10)).SavedMediaPath);
         }
 
         [Fact]
@@ -288,7 +286,7 @@ namespace Regram.Tests
         {
             var a = Open(RegramDatabase.AccountKey(7, false)); var b = Open(RegramDatabase.AccountKey(8, false));
             var test = Open(RegramDatabase.AccountKey(7, true));
-            a.UpsertMessageSnapshot(Snapshot(), Media()); Delete(a);
+            a.UpsertMessageSnapshot(Snapshot()); Delete(a);
             Assert.Single(a.GetDeletedMessages(10)); Assert.Empty(b.GetDeletedMessages(10)); Assert.Empty(test.GetDeletedMessages(10));
             Assert.NotEqual(a.DatabasePath, test.DatabasePath); Assert.NotEqual(a.SavedMediaDirectory, b.SavedMediaDirectory);
             Assert.Throws<ArgumentOutOfRangeException>(() => RegramDatabase.AccountKey(0, false));
@@ -300,7 +298,11 @@ namespace Regram.Tests
         {
             var db = Open(); var source = Media();
             for (var id = 1; id <= 3; id++)
-            { db.UpsertMessageSnapshot(Snapshot(id), source); db.RecordEditAndReplace(Snapshot(id, text: "edit"), 4, source); Delete(db, id); }
+            {
+                db.UpsertMessageSnapshot(Snapshot(id) with { MediaMetadataJson = "{}" });
+                db.RecordEditAndReplace(Snapshot(id, text: "edit") with { MediaMetadataJson = "{}" }, 4);
+                db.MarkMessagesDeleted(10, new[] { (long)id }, 5, _ => db.CopyCompletedMedia(source));
+            }
             var oldMedia = db.GetDeletedMessages(10).Where(m => m.MessageId < 3).Select(m => m.SavedMediaPath).ToArray();
             db.EnforceRetentionLimit(1);
             Assert.Equal(3, Assert.Single(db.GetDeletedMessages(10)).MessageId); Assert.Empty(db.GetEditHistory(10, 1));
@@ -333,14 +335,14 @@ namespace Regram.Tests
         }
 
         [Fact]
-        public void AdapterPreservesLaterCompletedMediaBeforeTdlibRemovesSource()
+        public void AdapterCopiesLaterCompletedMediaOnlyAtPeerDeletion()
         {
             var client = Client(); var source = Media();
             var file = new TestMediaFile { Id = 5, Remote = new() { UniqueId = "remote" }, Local = new() { Path = source } };
             client.Incoming(new UpdateNewMessage { Message = Message(content: new MessageDocument { MediaFile = file }) });
             file.Local.IsDownloadingCompleted = true;
             client.Incoming(new UpdateFile { File = file });
-            IOFile.Delete(source);
+            Assert.False(Directory.Exists(Path.Combine(_root, "Regram", "SavedMedia", "u7")));
             client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = new[] { 1L }, IsPermanent = true });
             var saved = Assert.Single(client.GetTauDeletedMessages(10));
             Assert.NotNull(saved.SavedMediaPath); Assert.Equal("complete bytes", IOFile.ReadAllText(saved.SavedMediaPath));
@@ -370,6 +372,181 @@ namespace Regram.Tests
             Parallel.For(1, 101, i => Delete(db, i));
             Assert.Equal(100, db.GetDeletedMessages(10).Count);
             db.Dispose(); Assert.Throws<ObjectDisposedException>(() => db.ClearAllDeletedMessages());
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AdapterHistoryCutoffIncludesTdlibMessageWhoseSnapshotArrivesAfterArming(bool deleteUpdateBeforeResponse)
+        {
+            var client = Client();
+            client.Incoming(new UpdateNewMessage { Message = Message() }); // dbMax = 1
+            var inFlight = Message(2);
+            client.CachedChat.LastMessage = inFlight; // TDLib knows X before sidecar UpdateNewMessage capture.
+            client.Dispatch(new DeleteChatHistory { ChatId = 10 }, null);
+            client.Incoming(new UpdateNewMessage { Message = inFlight }); // Exact arm -> capture -> delete race.
+            if (deleteUpdateBeforeResponse)
+                client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = new[] { 1L, 2L }, IsPermanent = true });
+            client.Transport.Respond(new Ok());
+            // Success must erase X even if TDLib never sends an individual delete update.
+            Assert.Equal(0, client.DatabaseForTests.GetLastMessageId(10));
+            client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = new[] { 1L, 2L }, IsPermanent = true });
+            Assert.Empty(client.GetTauDeletedMessages(10));
+            // A genuinely later arrival lies beyond the frozen TDLib watermark.
+            client.Incoming(new UpdateNewMessage { Message = Message(3) });
+            client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = new[] { 3L }, IsPermanent = true });
+            Assert.Equal(3, Assert.Single(client.GetTauDeletedMessages(10)).MessageId);
+        }
+
+        [Fact]
+        public void AdapterSkipsTemporarySnapshotsAndSendSuccessUsesRealIdForEditsAndDeletion()
+        {
+            var client = Client();
+            var pending = Message(-1); pending.SendingState = new MessageSendingStatePending();
+            var failed = Message(-2); failed.SendingState = new MessageSendingStateFailed();
+            client.Incoming(new UpdateNewMessage { Message = pending });
+            client.Incoming(new UpdateNewMessage { Message = failed });
+            client.Dispatch(new GetChatHistory { ChatId = 10 }, null);
+            client.Transport.Respond(new Messages { MessagesValue = new[] { pending, failed } });
+            Assert.Equal(0, client.DatabaseForTests.GetLastMessageId(10));
+            // Also clean up a temporary row left by an older client version.
+            client.DatabaseForTests.UpsertMessageSnapshot(Snapshot(-1));
+            client.DatabaseForTests.RecordEditAndReplace(Snapshot(-1, text: "legacy edit"), 1);
+            client.Incoming(new UpdateMessageSendSucceeded { OldMessageId = -1, Message = Message(10) });
+            Assert.Empty(client.DatabaseForTests.GetEditHistory(10, -1));
+            client.Incoming(new UpdateMessageContent { ChatId = 10, MessageId = 10, NewContent = new MessageText { Text = new() { Text = "sent edit" } } });
+            Assert.Equal("hello", Assert.Single(client.GetTauEditHistory(10, 10)).Text);
+            client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = new[] { 10L }, IsPermanent = true });
+            Assert.Equal("sent edit", Assert.Single(client.GetTauDeletedMessages(10)).Text);
+            client.ClearAllTauDeletedMessages();
+            Assert.Equal(0, client.DatabaseForTests.GetLastMessageId(10)); // No orphaned temporary row.
+            client.Incoming(new UpdateMessageSendSucceeded { OldMessageId = -3, Message = Message(11) });
+            client.Dispatch(new DeleteMessages { ChatId = 10, MessageIds = new[] { 11L } }, null);
+            client.Transport.Respond(new Ok());
+            Assert.Equal(0, client.DatabaseForTests.GetLastMessageId(10));
+        }
+
+        [Theory]
+        [InlineData("history")]
+        [InlineData("messages")]
+        [InlineData("chat")]
+        public void AdapterOpenFailureStillSendsToTdlibAndDeliversOriginalResult(string kind)
+        {
+            var client = Client();
+            IOFile.WriteAllText(Path.Combine(_root, "Regram"), "blocks database directory creation");
+            Function request = kind switch
+            {
+                "history" => new GetChatHistory { ChatId = 10 },
+                "messages" => new DeleteMessages { ChatId = 10, MessageIds = new[] { 1L } },
+                _ => new DeleteChatHistory { ChatId = 10 }
+            };
+            var completions = 0;
+            var original = new Ok();
+            Assert.False(client.Dispatch(request, result => { Assert.Same(original, result); completions++; }));
+            Assert.IsAssignableFrom<IOException>(client.LastTauDatabaseError);
+            Assert.Equal(1, client.Transport.SendCount);
+            client.Transport.Respond(original);
+            Assert.Equal(1, completions);
+        }
+
+        [Fact]
+        public async Task AdapterTrackerOverflowFailsOpenAndDoesNotSaveUncertainSelfDeletion()
+        {
+            var client = Client(); client.Incoming(new UpdateNewMessage { Message = Message() });
+            var response = new TaskCompletionSource<Telegram.Td.Api.Object>();
+            Assert.False(client.Dispatch(new DeleteMessages { ChatId = 10,
+                MessageIds = Enumerable.Range(1, 10001).Select(i => (long)i).ToArray() }, response.SetResult));
+            Assert.IsType<InvalidOperationException>(client.LastTauDatabaseError);
+            client.Transport.Respond(new Ok()); Assert.IsType<Ok>(await response.Task);
+            client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = new[] { 1L }, IsPermanent = true });
+            Assert.Empty(client.DatabaseForTests.GetDeletedMessages(10));
+            Assert.Equal(0, client.DatabaseForTests.GetLastMessageId(10));
+        }
+
+        [Fact]
+        public void AdapterSqliteBusyResponseCannotReplaceTdlibResult()
+        {
+            var client = Client(); client.Incoming(new UpdateNewMessage { Message = Message() });
+            Telegram.Td.Api.Object completed = null;
+            client.Dispatch(new DeleteMessages { ChatId = 10, MessageIds = new[] { 1L } }, result => completed = result);
+            SQLitePCL.raw.sqlite3_open(client.DatabaseForTests.DatabasePath, out var other);
+            try
+            {
+                Assert.Equal(SQLitePCL.raw.SQLITE_OK, SQLitePCL.raw.sqlite3_exec(other, "BEGIN IMMEDIATE"));
+                var original = new Ok(); client.Transport.Respond(original);
+                Assert.Same(original, completed);
+                Assert.IsType<IOException>(client.LastTauDatabaseError);
+                Assert.Contains("SQLite error 5", client.LastTauDatabaseError.Message);
+            }
+            finally { SQLitePCL.raw.sqlite3_exec(other, "ROLLBACK"); SQLitePCL.raw.sqlite3_close(other); }
+        }
+
+        [Fact]
+        public async Task DatabaseWorkerStallDoesNotHoldGhostLockOrBlockStop()
+        {
+            var client = Client(); client.Incoming(new UpdateNewMessage { Message = Message() });
+            var db = client.DatabaseForTests;
+            db.UpsertMessageSnapshot(Snapshot(2) with { MediaMetadataJson = "{}" });
+            using var entered = new ManualResetEventSlim(); using var release = new ManualResetEventSlim();
+            var blocking = Task.Run(() => db.MarkMessagesDeleted(10, new[] { 2L }, 1,
+                _ => { entered.Set(); release.Wait(); return null; }));
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(5)));
+            var update = Task.Run(() => client.Incoming(new UpdateNewMessage { Message = Message(3) }));
+            try
+            {
+                await Task.Run(client.StopUnderGhostLock).WaitAsync(TimeSpan.FromSeconds(2));
+            }
+            finally { release.Set(); await Task.WhenAll(blocking, update); }
+            client.DrainDatabase();
+        }
+
+        [Fact]
+        public void AutomaticRetentionBoundsLiveSnapshotsAndKeepsDeletedRowsAndOtherChats()
+        {
+            var db = Open();
+            db.UpsertMessageSnapshot(Snapshot()); Delete(db);
+            db.UpsertMessageSnapshot(Snapshot(1, chat: 11));
+            for (var id = 2; id <= 502; id++)
+            {
+                db.UpsertMessageSnapshot(Snapshot(id));
+                if (id == 2) db.RecordEditAndReplace(Snapshot(id, text: "old edit"), 1);
+            }
+            Assert.Empty(db.GetEditHistory(10, 2));
+            db.MarkMessagesDeleted(10, Enumerable.Range(2, 501).Select(i => (long)i).ToArray(), 3);
+            var retained = db.GetDeletedMessages(10, 1000);
+            Assert.Equal(501, retained.Count); // 500 live-window snapshots + the earlier deletion.
+            Assert.DoesNotContain(retained, m => m.MessageId == 2);
+            Assert.Contains(retained, m => m.MessageId == 1);
+            Assert.Equal(1, db.GetLastMessageId(11));
+        }
+
+        [Fact]
+        public void DisablingSavingAndClearAllPurgeDeletedRowsAndSavedMediaWhileFullWipeAlsoErasesLiveData()
+        {
+            var client = Client(); var source = Media();
+            var file = new TestMediaFile { Id = 5, Remote = new() { UniqueId = "remote" },
+                Local = new() { Path = source, IsDownloadingCompleted = true } };
+            var db = client.DatabaseForTests;
+            void SaveDeleted()
+            {
+                client.Incoming(new UpdateNewMessage { Message = Message(content: new MessageDocument { MediaFile = file }) });
+                client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = new[] { 1L }, IsPermanent = true });
+                Assert.NotNull(Assert.Single(client.GetTauDeletedMessages(10)).SavedMediaPath);
+            }
+            SaveDeleted();
+            // A settings notification queues the purge even with no later TDLib updates.
+            TauSettings.TryUpdate(s => s with { SaveDeletedMessagesRaw = false });
+            _ = db.GetLastMessageId(10); // Worker barrier.
+            Assert.Empty(Directory.GetFiles(db.SavedMediaDirectory));
+            TauSettings.TryUpdate(_ => Enabled);
+            Assert.Empty(client.GetTauDeletedMessages(10));
+            SaveDeleted();
+            client.Incoming(new UpdateNewMessage { Message = Message(2) });
+            client.ClearAllTauDeletedMessages();
+            Assert.Empty(Directory.GetFiles(db.SavedMediaDirectory)); Assert.Equal(2, db.GetLastMessageId(10));
+            db.PurgeAllData();
+            Assert.Equal(0, db.GetLastMessageId(10)); Assert.Empty(db.GetEditHistory(10, 2));
+            Assert.True(IOFile.Exists(source));
         }
 
         [Fact]
@@ -486,21 +663,30 @@ namespace Telegram.Services
         private readonly TestTransport _client = new();
         private readonly Dictionary<int, TestMediaFile> _files = new();
         private readonly string _testLocalPath;
+        public Chat CachedChat { get; } = new() { Type = new ChatTypePrivate() };
+        public RegramDatabase DatabaseForTests { get { lock (_tauDatabaseSync) return GetTauDatabase(cleanup: true); } }
+        public void StopUnderGhostLock() { lock (_tauGhostSync) { _tauGhostRunning = false; StopTauDatabase(); } }
+        public void DrainDatabase() { lock (_tauDatabaseSync) ResetTauDatabase(); }
         private string TauLocalPath => _testLocalPath;
         public TestTransport Transport => _client;
         public ClientService(string root) { _testLocalPath = root; InitializeTauDatabase(); }
         private bool TryGetChat(long id, out Chat chat)
-        { chat = id switch { 10 => new() { Type = new ChatTypePrivate() }, 11 => new() { Type = new ChatTypeSecret() }, 12 => new() { Type = null }, 14 => new() { Type = new ChatTypePrivate(), HasProtectedContent = true }, _ => null }; return chat != null; }
+        { chat = id switch { 10 => CachedChat, 11 => new() { Type = new ChatTypeSecret() }, 12 => new() { Type = null }, 14 => new() { Type = new ChatTypePrivate(), HasProtectedContent = true }, _ => null }; return chat != null; }
         private static void CompleteTau(Action<Telegram.Td.Api.Object> callback, Telegram.Td.Api.Object result) => callback?.Invoke(result);
         public void Incoming(Telegram.Td.Api.Object update)
         {
             // TDLib's parser interns files before delivering an update.
             if (update is UpdateFile f) _files[f.File.Id] = f.File;
             else if (update is UpdateNewMessage n && n.Message.Content.GetFile() is TestMediaFile file) _files[file.Id] = file;
-            lock (_tauGhostSync) OnTauDatabaseUpdate(update);
+            OnTauDatabaseUpdate(update);
         }
-        public bool Dispatch(Function function, Action<Telegram.Td.Api.Object> callback) => TryDispatchTauDatabase(function, callback);
-        public void Dispose() { lock (_tauGhostSync) { _tauGhostRunning = false; StopTauDatabase(); } }
+        public bool Dispatch(Function function, Action<Telegram.Td.Api.Object> callback)
+        {
+            if (TryDispatchTauDatabase(function, callback)) return true;
+            _client.Send(function, result => CompleteTau(callback, result));
+            return false;
+        }
+        public void Dispose() { lock (_tauGhostSync) { _tauGhostRunning = false; StopTauDatabase(); } DrainDatabase(); }
         private sealed class TestSettings { public long UserId = 7; public bool UseTestDC = false; }
         private sealed class TestSession { public int Id = 0; }
         public sealed class TestTransport
@@ -508,8 +694,9 @@ namespace Telegram.Services
             private Action<Telegram.Td.Api.Object> _callback;
             public Action OnSend;
             public bool ThrowOnSend;
+            public int SendCount;
             public void Send(Function function, Action<Telegram.Td.Api.Object> callback)
-            { if (ThrowOnSend) throw new IOException("transport failure"); _callback = callback; OnSend?.Invoke(); }
+            { SendCount++; if (ThrowOnSend) throw new IOException("transport failure"); _callback = callback; OnSend?.Invoke(); }
             public void Respond(Telegram.Td.Api.Object result) => _callback(result);
         }
     }
@@ -523,7 +710,7 @@ namespace Telegram.Td.Api
     public sealed class ChatTypeSecret : ChatType;
     public sealed class ChatTypeBasicGroup : ChatType;
     public sealed class ChatTypeSupergroup : ChatType { public bool IsChannel { get; set; } }
-    public sealed class Chat { public ChatType Type { get; set; } public bool HasProtectedContent { get; set; } }
+    public sealed class Chat { public Message LastMessage { get; set; } public ChatType Type { get; set; } public bool HasProtectedContent { get; set; } }
     public abstract class MessageSource;
     public sealed class MessageSourceChatHistory : MessageSource;
     public sealed class MessageSourceMessageThreadHistory : MessageSource;
@@ -547,6 +734,7 @@ namespace Telegram.Td.Api
     public class Error(int code, string message) : Object { public int Code = code; public string Message = message; }
     public class Messages : Object { public IReadOnlyList<Message> MessagesValue; }
     public class UpdateNewMessage : Object { public Message Message; }
+    public class UpdateMessageSendSucceeded : Object { public Message Message; public long OldMessageId; }
     public class UpdateFile : Object { public TestMediaFile File; }
     public class UpdateDeleteMessages : Object { public long ChatId; public IReadOnlyList<long> MessageIds; public bool FromCache; public bool IsPermanent; }
     public class UpdateMessageContent : Object { public long ChatId; public long MessageId; public MessageContent NewContent; }
@@ -555,8 +743,11 @@ namespace Telegram.Td.Api
     public class Message : Object
     {
         public long Id, ChatId, Date, EditDate; public bool CanBeSaved; public double SelfDestructIn;
+        public object SendingState;
         public object SelfDestructType, ReplyTo; public Object SenderId; public MessageContent Content;
     }
+    public class MessageSendingStatePending : Object;
+    public class MessageSendingStateFailed : Object;
     public class MessageSenderUser : Object { public long UserId; }
     public class MessageSenderChat : Object { public long ChatId; }
     public class MessageReplyToMessage { public long MessageId; }

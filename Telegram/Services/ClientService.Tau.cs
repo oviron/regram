@@ -59,13 +59,13 @@ namespace Telegram.Services
 
         private bool TryInterceptTauOutgoing(Function function, Action<Telegram.Td.Api.Object> handler)
         {
+            if (TryDispatchTauDatabase(function, handler)) return true;
             try
             {
                 lock (_tauGhostSync)
                 {
                     var snapshot = TauSettings.Current;
                     if (function is Close or LogOut) StopTauGhost();
-                    if (TryDispatchTauDatabase(function, handler)) return true;
                     var request = GetTauGhostRequest(function);
                     if (request == null) return false;
                     var decision = _tauGhost.Decide(snapshot, request, Environment.TickCount64);
@@ -245,11 +245,11 @@ namespace Telegram.Services
 
         private void OnTauIncomingUpdate(Telegram.Td.Api.Object update)
         {
+            OnTauDatabaseUpdate(update);
             try
             {
                 lock (_tauGhostSync)
                 {
-                    try { OnTauDatabaseUpdate(update); } catch (Exception error) { Debug.WriteLine(error); }
                     if (update is UpdateAuthorizationState { AuthorizationState: AuthorizationStateLoggingOut }) StopTauGhost(clearAccount: true);
                     else if (update is UpdateAuthorizationState { AuthorizationState: AuthorizationStateClosing or AuthorizationStateClosed }) StopTauGhost();
                     else if (_tauGhostRunning && update is UpdateMessageSendSucceeded success

@@ -36,6 +36,10 @@ namespace Telegram.Tau.Database
         private sqlite3? _db;
         private bool _disposed;
         private long _captureEpoch;
+        private bool _opened;
+        private bool _deletedSavingWasAllowed = true;
+        public const int MaxNonDeletedMessagesPerChat = 500;
+        public Exception? LastStorageError { get; private set; }
         private const string Columns = "chat_id,message_id,sender_id,sender_kind,date,text,entities_json,content_type,media_metadata_json,saved_media_path,reply_to_message_id,is_deleted,deleted_at,updated_at";
 
         public string DatabasePath { get; }
@@ -71,6 +75,7 @@ namespace Telegram.Tau.Database
             _worker.Start();
             try { Run(() => { Open(); return 0; }); }
             catch { Dispose(); throw; }
+            if (settings == null) TauSettings.Changed += OnSettingsChanged;
         }
 
         public static bool CanCapture(bool knownChat, bool secretChat, bool supportedContent,
@@ -85,23 +90,25 @@ namespace Telegram.Tau.Database
         private bool DeletesAllowed() { var s = _settings(); return s.DangerousFeaturesAllowed && s.SaveDeletedMessages; }
         private bool EditsAllowed() { var s = _settings(); return s.DangerousFeaturesAllowed && s.SaveEditHistory; }
 
-        public void UpsertMessageSnapshot(TauSavedMessage snapshot, string? completedMediaPath = null, long? captureEpoch = null) => Run(() =>
+        public void UpsertMessageSnapshot(TauSavedMessage snapshot, long? captureEpoch = null) => Run(() =>
         {
             if (!SnapshotsAllowed() || (captureEpoch.HasValue && captureEpoch != _captureEpoch)) return 0;
             var previous = Find(snapshot.ChatId, snapshot.MessageId);
             if (previous?.IsDeleted == true) return 0; // History/cache responses cannot resurrect a tombstone.
             var saved = previous != null && SameMedia(previous, snapshot) ? previous.SavedMediaPath : null;
-            if (DeletesAllowed() && completedMediaPath != null) saved ??= CopyCompletedMedia(completedMediaPath);
             try
             {
                 Transaction(() => Replace(snapshot with { SavedMediaPath = saved, IsDeleted = false, DeletedAt = null }));
             }
             catch { if (saved != previous?.SavedMediaPath) DeleteOwnedMedia(saved); throw; }
             if (previous?.SavedMediaPath != saved) DeleteOwnedMedia(previous?.SavedMediaPath);
+            DeleteWhere("chat_id=? AND is_deleted=0 AND message_id NOT IN " +
+                "(SELECT message_id FROM messages WHERE chat_id=? AND is_deleted=0 ORDER BY date DESC,message_id DESC LIMIT ?)",
+                new[] { new object?[] { snapshot.ChatId, snapshot.ChatId, MaxNonDeletedMessagesPerChat } });
             return 0;
         });
 
-        public void RecordEditAndReplace(TauSavedMessage content, long editedAtUnix, string? completedMediaPath = null) => Run(() =>
+        public void RecordEditAndReplace(TauSavedMessage content, long editedAtUnix) => Run(() =>
         {
             if (!SnapshotsAllowed()) return 0;
             var previous = Find(content.ChatId, content.MessageId);
@@ -109,7 +116,6 @@ namespace Telegram.Tau.Database
             if (previous == null || previous.IsDeleted) return 0;
             var same = SameContent(previous, content);
             string? saved = SameMedia(previous, content) ? previous.SavedMediaPath : null;
-            if (DeletesAllowed() && completedMediaPath != null) saved ??= CopyCompletedMedia(completedMediaPath);
             try
             {
                 Transaction(() =>
@@ -187,7 +193,55 @@ namespace Telegram.Tau.Database
         public void ClearDeletedMessages(long chatId) => Run(() =>
         { Interlocked.Increment(ref _captureEpoch); DeleteWhere("chat_id=? AND is_deleted=1", new[] { new object?[] { chatId } }); return 0; });
         public void ClearAllDeletedMessages() => Run(() =>
-        { Interlocked.Increment(ref _captureEpoch); DeleteWhere("is_deleted=1", new[] { Array.Empty<object?>() }); return 0; });
+        { PurgeDeletedData(); return 0; });
+
+        public void PurgeAllData() => Run(() =>
+        {
+            Interlocked.Increment(ref _captureEpoch);
+            DeleteWhere("1=1", new[] { Array.Empty<object?>() });
+            PurgeOwnedMedia();
+            return 0;
+        });
+
+        private void PurgeDeletedData()
+        {
+            Interlocked.Increment(ref _captureEpoch);
+            DeleteWhere("is_deleted=1", new[] { Array.Empty<object?>() });
+            Execute("UPDATE messages SET saved_media_path=NULL");
+            PurgeOwnedMedia();
+        }
+
+        private void PurgeOwnedMedia()
+        {
+            if (!Directory.Exists(SavedMediaDirectory)) return;
+            foreach (var path in Directory.EnumerateFiles(SavedMediaDirectory)) DeleteOwnedMedia(path);
+        }
+
+        private void SynchronizeSettings()
+        {
+            if (!_opened) return;
+            var allowed = DeletesAllowed();
+            if (!allowed && _deletedSavingWasAllowed) PurgeDeletedData();
+            _deletedSavingWasAllowed = allowed;
+        }
+
+        private void OnSettingsChanged(TauSettingsSnapshot settings)
+        {
+            // Notification only enqueues work; settings/UI and Ghost never wait for SQLite or media I/O.
+            lock (_lifetime)
+            {
+                if (_disposed) return;
+                _queue.Add(() =>
+                {
+                    try
+                    {
+                        if (!settings.SaveDeletedMessages) PurgeDeletedData();
+                        SynchronizeSettings();
+                    }
+                    catch (Exception error) { LastStorageError = error; }
+                });
+            }
+        }
 
         public IReadOnlyList<TauSavedMessage> GetDeletedMessages(long chatId, int limit = 200, long? beforeMessageId = null) => Run(() =>
             DeletesAllowed() ? Query($"SELECT {Columns} FROM messages WHERE chat_id=? AND is_deleted=1 AND (? IS NULL OR message_id<?) ORDER BY message_id DESC LIMIT ?",
@@ -199,31 +253,6 @@ namespace Telegram.Tau.Database
                 : Array.Empty<TauEditVersion>());
 
         public long GetLastMessageId(long chatId) => Run(() => L(Query("SELECT COALESCE(MAX(message_id),0) FROM messages WHERE chat_id=?", chatId)[0][0]));
-
-        /// <summary>Preserve downloads that complete after their message snapshot arrived.</summary>
-        public void CaptureCompletedMedia(int fileId, string remoteId, string completedPath, Func<long, bool>? eligibleChat = null) => Run(() =>
-        {
-            if (!DeletesAllowed() || string.IsNullOrEmpty(remoteId)) return 0;
-            var copies = new List<string>();
-            try
-            {
-                Transaction(() =>
-                {
-                    foreach (var row in Query("SELECT chat_id,message_id,media_metadata_json FROM messages WHERE is_deleted=0 AND saved_media_path IS NULL AND media_metadata_json IS NOT NULL"))
-                    {
-                        if (eligibleChat != null && !eligibleChat(L(row[0]))) continue;
-                        var media = JsonSerializer.Deserialize(S(row[2])!, RegramDatabaseJsonContext.Default.TauMediaMetadata);
-                        if (media?.FileId != fileId || media.RemoteId != remoteId) continue;
-                        var saved = CopyCompletedMedia(completedPath);
-                        if (saved == null) continue;
-                        copies.Add(saved);
-                        Execute("UPDATE messages SET saved_media_path=? WHERE chat_id=? AND message_id=?", saved, row[0], row[1]);
-                    }
-                });
-            }
-            catch { foreach (var path in copies) DeleteOwnedMedia(path); throw; }
-            return 0;
-        });
 
         public void EnforceRetentionLimit(int maxMessagesPerChat) => Run(() =>
         {
@@ -335,6 +364,8 @@ namespace Telegram.Tau.Database
                 Execute("CREATE INDEX IF NOT EXISTS message_edits_versions ON message_edits(chat_id,message_id,version)");
                 Execute("PRAGMA user_version=1");
             });
+            _opened = true;
+            SynchronizeSettings();
         }
 
         private void Transaction(Action action)
@@ -395,7 +426,7 @@ namespace Telegram.Tau.Database
             lock (_lifetime)
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
-                _queue.Add(() => { try { completion.SetResult(operation()); } catch (Exception error) { completion.SetException(error); } });
+                _queue.Add(() => { try { SynchronizeSettings(); completion.SetResult(operation()); } catch (Exception error) { completion.SetException(error); } });
             }
             return completion.Task.GetAwaiter().GetResult();
         }
@@ -407,6 +438,7 @@ namespace Telegram.Tau.Database
             {
                 if (_disposed) return;
                 _disposed = true;
+                TauSettings.Changed -= OnSettingsChanged;
                 var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 close = completion.Task;
                 _queue.Add(() =>
