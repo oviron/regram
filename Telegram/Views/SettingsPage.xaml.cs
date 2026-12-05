@@ -363,9 +363,7 @@ namespace Telegram.Views
                 count++;
             }
 
-            var limit = 3;
-
-            if (count >= limit + premium)
+            if (!Tau.Core.TauAccountLimit.CanAddAccount(count, premium, Tau.Core.TauSettings.Current.EnableExtendedAccountLimit)) // Regram
             {
                 ViewModel.NavigationService.ShowLimitReached(new PremiumLimitTypeConnectedAccounts());
                 return;

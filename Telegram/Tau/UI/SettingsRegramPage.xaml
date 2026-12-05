@@ -23,9 +23,29 @@
                 </Border>
 
                 <controls:HeaderedControl x:Name="SafeSection">
-                    <controls:SettingsButton x:Name="OledMode"
-                                             Badge="{x:Bind ViewModel.OledStatus, Mode=OneWay}"
-                                             Glyph="&#xE793;" />
+                    <CheckBox x:Name="ShowBotApiId"
+                              IsChecked="{x:Bind ViewModel.ShowBotApiIdInProfile, Mode=TwoWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+
+                    <CheckBox x:Name="ShowDc"
+                              IsChecked="{x:Bind ViewModel.ShowDcInProfile, Mode=TwoWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+
+                    <CheckBox x:Name="ShowSeconds"
+                              IsChecked="{x:Bind ViewModel.ShowSecondsInMessageTime, Mode=TwoWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+
+                    <CheckBox x:Name="HideStories"
+                              IsChecked="{x:Bind ViewModel.HideStoriesInChatList, Mode=TwoWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+
+                    <CheckBox x:Name="ExtendedAccountLimit"
+                              IsChecked="{x:Bind ViewModel.EnableExtendedAccountLimit, Mode=TwoWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+
+                    <CheckBox x:Name="OledMode"
+                              IsChecked="{x:Bind ViewModel.OledModeEnabled, Mode=TwoWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
                 </controls:HeaderedControl>
 
                 <controls:HeaderedControl x:Name="DangerousSection"

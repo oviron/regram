@@ -103,6 +103,21 @@
   <data name="DeletedBadge" xml:space="preserve">
     <value>удалено</value>
   </data>
+  <data name="ShowBotApiIdTitle" xml:space="preserve">
+    <value>Показывать Bot API ID в профиле</value>
+  </data>
+  <data name="ShowDcTitle" xml:space="preserve">
+    <value>Показывать DC в профиле</value>
+  </data>
+  <data name="ShowSecondsTitle" xml:space="preserve">
+    <value>Показывать секунды во времени сообщений</value>
+  </data>
+  <data name="HideStoriesTitle" xml:space="preserve">
+    <value>Скрывать истории в списке чатов</value>
+  </data>
+  <data name="ExtendedAccountLimitTitle" xml:space="preserve">
+    <value>Разрешить 10+ аккаунтов</value>
+  </data>
   <data name="OledModeTitle" xml:space="preserve">
     <value>Режим OLED</value>
   </data>

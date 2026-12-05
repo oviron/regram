@@ -103,6 +103,21 @@
   <data name="DeletedBadge" xml:space="preserve">
     <value>deleted</value>
   </data>
+  <data name="ShowBotApiIdTitle" xml:space="preserve">
+    <value>Show Bot API ID in Profile</value>
+  </data>
+  <data name="ShowDcTitle" xml:space="preserve">
+    <value>Show DC in Profile</value>
+  </data>
+  <data name="ShowSecondsTitle" xml:space="preserve">
+    <value>Show Seconds in Message Time</value>
+  </data>
+  <data name="HideStoriesTitle" xml:space="preserve">
+    <value>Hide Stories in Chat List</value>
+  </data>
+  <data name="ExtendedAccountLimitTitle" xml:space="preserve">
+    <value>Allow 10+ Accounts</value>
+  </data>
   <data name="OledModeTitle" xml:space="preserve">
     <value>OLED Mode</value>
   </data>

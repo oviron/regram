@@ -919,7 +919,7 @@ namespace Telegram.Controls.Stories
 
         public void Expand(bool animated = true, float offset = 0)
         {
-            if (!_collapsed || _scrollViewer == null || ScrollingHost.Items.Count < 1)
+            if (!_collapsed || _scrollViewer == null || ScrollingHost.Items.Count < 1 || Visibility == Visibility.Collapsed) // Regram: hidden stories
             {
                 return;
             }

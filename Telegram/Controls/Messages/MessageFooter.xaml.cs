@@ -317,7 +317,7 @@ namespace Telegram.Controls.Messages
             }
             else if (message.Date > 0)
             {
-                _dateLabel = Formatter.Time(message.Date);
+                _dateLabel = Tau.Core.TauSettings.Current.ShowSecondsInMessageTime ? Tau.UI.TauSafeUi.FormatMessageTime(message.Date) : Formatter.Time(message.Date); // Regram
 
                 if (message.PaidMessageStarCount > 0)
                 {

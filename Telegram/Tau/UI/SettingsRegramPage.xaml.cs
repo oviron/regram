@@ -22,6 +22,11 @@ namespace Telegram.Tau.UI
 
             SafeSection.Header = TauStrings.Get("SettingsSafeSection");
             SafeSection.Footer = TauStrings.Get("SettingsRegramSubtitle");
+            ShowBotApiId.Content = TauStrings.Get("ShowBotApiIdTitle");
+            ShowDc.Content = TauStrings.Get("ShowDcTitle");
+            ShowSeconds.Content = TauStrings.Get("ShowSecondsTitle");
+            HideStories.Content = TauStrings.Get("HideStoriesTitle");
+            ExtendedAccountLimit.Content = TauStrings.Get("ExtendedAccountLimitTitle");
             OledMode.Content = TauStrings.Get("OledModeTitle");
 
             DangerousSection.Header = TauStrings.Get("SettingsDangerousSection");
@@ -45,6 +50,11 @@ namespace Telegram.Tau.UI
             return new SettingsSearchPage(page, TauStrings.Get("SettingsRegramTitle"), icon, new SettingsSearchEntry[]
             {
                 new SettingsSearchPage(page, TauStrings.Get("SettingsSafeSection")),
+                new SettingsSearchPage(page, TauStrings.Get("ShowBotApiIdTitle")),
+                new SettingsSearchPage(page, TauStrings.Get("ShowDcTitle")),
+                new SettingsSearchPage(page, TauStrings.Get("ShowSecondsTitle")),
+                new SettingsSearchPage(page, TauStrings.Get("HideStoriesTitle")),
+                new SettingsSearchPage(page, TauStrings.Get("ExtendedAccountLimitTitle")),
                 new SettingsSearchPage(page, TauStrings.Get("OledModeTitle")),
                 new SettingsSearchPage(page, TauStrings.Get("SettingsDangerousSection")),
                 new SettingsSearchPage(page, TauStrings.Get("SettingsReconsider")),
