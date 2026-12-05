@@ -13,7 +13,7 @@ D:\dev\regram-workspace\
 │   ├── rustup\           # Изолированный RUSTUP_HOME
 │   ├── cargo\            # Изолированный CARGO_HOME (Rust 1.100.1 для nova-safe)
 │   ├── env.ps1           # Активатор PATH/env только для текущей сессии
-│   └── install-vs.ps1    # Минимальная установка Visual Studio 2026 BuildTools
+│   └── install-vs.ps1    # Минимальная установка Visual Studio 2026 Community в _tools\vs
 └── regram\               # Основной checkout (origin=oviron/regram, upstream=TelegramMessenger/Unigram)
 ```
 
@@ -21,14 +21,13 @@ D:\dev\regram-workspace\
 
 ## Шаг 1. Установка Visual Studio 2026 (единственный шаг с UAC)
 
-Для сборки `Telegram.Modern.slnx` (.NET 10/11 + C++ TDLib + Clang `libyuv` + UWP) требуется Visual Studio **2026 (v18)** с набором компонентов из `.vsconfig`. Скрипт установки уже подготовлен и ставит VS изолированно в `D:\dev\regram-workspace\_tools\vs`:
+Для сборки `Telegram.Modern.slnx` (.NET 10/11 + C++ TDLib + Clang `libyuv` + UWP) требуется **Visual Studio 2026 (v18)** с набором компонентов из `.vsconfig`. `Bootstrap.ps1` проверяет workload-идентификаторы IDE (`ManagedDesktop`, `NativeDesktop`, `Universal`), поэтому скрипт ставит **Visual Studio 2026 Community** с минимальным набором компонентов изолированно в `D:\dev\regram-workspace\_tools\vs`:
 
 1. Откройте PowerShell **от имени администратора**.
 2. Выполните:
    ```powershell
    powershell -ExecutionPolicy Bypass -File D:\dev\regram-workspace\_tools\install-vs.ps1
    ```
-   *(Если нужен полный IDE вместо BuildTools, добавьте флаг `-Community`.)*
 
 ---
 
