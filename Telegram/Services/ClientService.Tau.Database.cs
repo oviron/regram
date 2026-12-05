@@ -22,6 +22,9 @@ namespace Telegram.Services
         private long _tauDatabaseUserId;
         private readonly PendingDeleteTracker _tauDeletes = new();
         private readonly object _tauDatabaseSync = new();
+        private readonly RegramDatabaseQueue _tauDatabaseWork = new();
+        private readonly Dictionary<(long ChatId, long MessageId), TauMediaMetadata> _tauMessageMedia = new();
+        private long _tauCaptureEpoch;
         private long _tauDatabaseGeneration;
         private long _tauDatabaseOpenedGeneration = -1;
         private long _tauDatabaseFaultedGeneration = -1;
@@ -32,17 +35,17 @@ namespace Telegram.Services
         // Called under the Ghost lock: invalidate immediately, drain independently without I/O on that lock.
         private void StopTauDatabase()
         {
-            Interlocked.Exchange(ref _tauDatabaseUserId, 0);
-            var generation = Interlocked.Increment(ref _tauDatabaseGeneration);
-            ThreadPool.QueueUserWorkItem(_ =>
+            lock (_tauDatabaseSync)
             {
-                try
+                Interlocked.Exchange(ref _tauDatabaseUserId, 0);
+                var generation = Interlocked.Increment(ref _tauDatabaseGeneration);
+                _tauDeletes.Clear();
+                _tauMessageMedia.Clear();
+                _tauDatabaseWork.Enqueue(() =>
                 {
-                    lock (_tauDatabaseSync)
-                        if (_tauDatabaseOpenedGeneration < generation) ResetTauDatabase();
-                }
-                catch (Exception error) { RecordTauDatabaseError(error); }
-            });
+                    if (_tauDatabaseOpenedGeneration < generation) ResetTauDatabase();
+                }, RecordTauDatabaseError);
+            }
         }
 
         private void ResetTauDatabase()
@@ -50,7 +53,6 @@ namespace Telegram.Services
             var database = _tauDatabase;
             _tauDatabase = null;
             _tauDatabaseKey = null;
-            _tauDeletes.Clear();
             database?.Dispose();
         }
 
@@ -62,13 +64,16 @@ namespace Telegram.Services
             Debug.WriteLine(error);
         }
 
-        private RegramDatabase? GetTauDatabase(bool cleanup = false)
+        // Only the ingress consumer calls this method. No filesystem probe/open under the memory lock.
+        private RegramDatabase? GetTauDatabase(bool cleanup = false, long? expectedGeneration = null, long? expectedUserId = null)
         {
-            var generation = Interlocked.Read(ref _tauDatabaseGeneration);
-            var userId = Interlocked.Read(ref _tauDatabaseUserId);
+            var generation = expectedGeneration ?? Interlocked.Read(ref _tauDatabaseGeneration);
+            var userId = expectedUserId ?? Interlocked.Read(ref _tauDatabaseUserId);
+            if (generation != Interlocked.Read(ref _tauDatabaseGeneration)) return null;
             if (!_tauGhostRunning || userId <= 0 || (!cleanup && _tauDatabaseFaultedGeneration == generation)) return null;
             var settings = TauSettings.Current;
-            if (!cleanup && !(settings.DangerousFeaturesAllowed && (settings.SaveDeletedMessages || settings.SaveEditHistory))) return null;
+            var enabled = settings.DangerousFeaturesAllowed && (settings.SaveDeletedMessages || settings.SaveEditHistory);
+            if (!cleanup && !enabled) return null;
             var key = RegramDatabase.AccountKey(userId, _settings.UseTestDC);
             if (_tauDatabaseKey != key || _tauDatabaseOpenedGeneration != generation)
             {
@@ -76,11 +81,27 @@ namespace Telegram.Services
             }
             if (_tauDatabase == null)
             {
+                if (!enabled && !System.IO.File.Exists(RegramDatabase.GetDatabaseFilePath(TauDatabaseRoot, key))) return null;
                 _tauDatabase = new RegramDatabase(TauDatabaseRoot, key, mediaSourceRoot: TauMediaSourceRoot);
                 _tauDatabaseKey = key;
                 _tauDatabaseOpenedGeneration = generation;
             }
-            return _tauDatabase;
+            return generation == Interlocked.Read(ref _tauDatabaseGeneration) ? _tauDatabase : null;
+        }
+
+        private void EnqueueTauDatabase(bool cleanup, Action<RegramDatabase> operation)
+        {
+            var generation = Interlocked.Read(ref _tauDatabaseGeneration);
+            var userId = Interlocked.Read(ref _tauDatabaseUserId);
+            _tauDatabaseWork.Enqueue(() =>
+            {
+                if (generation != Interlocked.Read(ref _tauDatabaseGeneration)) return;
+                var database = GetTauDatabase(cleanup, generation, userId);
+                if (database != null) operation(database);
+            }, error =>
+            {
+                if (generation == Interlocked.Read(ref _tauDatabaseGeneration)) RecordTauDatabaseError(error);
+            });
         }
 
         private string TauDatabaseRoot => Path.Combine(TauLocalPath, "Regram");
@@ -98,7 +119,7 @@ namespace Telegram.Services
             or MessageAnimation { IsSecret: false } or MessageAudio or MessageDocument
             or MessageSticker or MessageVoiceNote or MessageVideoNote { IsSecret: false };
 
-        private static (TauSavedMessage Snapshot, string? CompletedPath) TauContent(long chatId, long messageId, MessageContent content)
+        private static (TauSavedMessage Snapshot, TauMediaMetadata? Media) TauContent(long chatId, long messageId, MessageContent content)
         {
             var text = content switch
             {
@@ -123,53 +144,63 @@ namespace Telegram.Services
             })).ToArray() ?? Array.Empty<TauTextEntity>();
             // Text preview changes are deliberately absent from snapshot identity/media.
             var file = content is MessageText ? null : content.GetFile();
-            var path = file?.Local?.IsDownloadingCompleted == true && System.IO.File.Exists(file.Local.Path) ? file.Local.Path : null;
+            var path = file?.Local?.IsDownloadingCompleted == true ? file.Local.Path : null;
             var media = file == null ? null : new TauMediaMetadata(content.GetType().Name, file.Remote?.UniqueId,
                 content.GetFileAndThumbnailAndName().FileName, file.Size, file.Id, path);
             return (new TauSavedMessage(chatId, messageId, Text: text?.Text,
                 EntitiesJson: JsonSerializer.Serialize(entities, RegramDatabaseJsonContext.Default.TauTextEntityArray),
                 ContentType: content.GetType().Name, MediaMetadataJson: media == null ? null :
-                    JsonSerializer.Serialize(media, RegramDatabaseJsonContext.Default.TauMediaMetadata)), path);
+                    JsonSerializer.Serialize(media, RegramDatabaseJsonContext.Default.TauMediaMetadata)), media);
         }
 
-        private void CaptureTauMessage(RegramDatabase database, Message message, long? epoch = null)
+        private readonly record struct TauMessageCapture(TauSavedMessage Snapshot, TauMediaMetadata? Media);
+
+        // DTO construction/serialization owns no client lock and performs no filesystem probes.
+        private TauMessageCapture? CaptureTauMessage(Message message)
         {
-            if (message.SendingState is MessageSendingStatePending or MessageSendingStateFailed) return;
+            if (message.SendingState is MessageSendingStatePending or MessageSendingStateFailed) return null;
             if (!RegramDatabase.CanCapture(IsTauDatabaseChat(message.ChatId), false, IsTauDatabaseContent(message.Content),
-                !message.CanBeSaved, message.SelfDestructType != null || message.SelfDestructIn > 0)) return;
-            var (snapshot, _) = TauContent(message.ChatId, message.Id, message.Content);
+                !message.CanBeSaved, message.SelfDestructType != null || message.SelfDestructIn > 0)) return null;
+            var settings = TauSettings.Current;
+            if (!(settings.DangerousFeaturesAllowed && (settings.SaveDeletedMessages || settings.SaveEditHistory))) return null;
+            var (snapshot, media) = TauContent(message.ChatId, message.Id, message.Content);
             var senderId = message.SenderId switch { MessageSenderUser u => u.UserId, MessageSenderChat c => c.ChatId, _ => 0 };
             var senderKind = message.SenderId switch { MessageSenderUser => 1, MessageSenderChat => 2, _ => 0 };
-            database.UpsertMessageSnapshot(snapshot with { SenderId = senderId, SenderKind = senderKind, Date = message.Date,
+            snapshot = snapshot with { SenderId = senderId, SenderKind = senderKind, Date = message.Date,
                 ReplyToMessageId = message.ReplyTo is MessageReplyToMessage reply ? reply.MessageId : 0,
-                UpdatedAt = message.EditDate }, captureEpoch: epoch);
+                UpdatedAt = message.EditDate };
+            return new(snapshot, media);
         }
 
-        /// <summary>Own dispatch for history and deletion requests preserves both Send callback and SendAsync completion.</summary>
+        private void EnqueueTauMessage(TauMessageCapture capture)
+        {
+            var snapshot = capture.Snapshot;
+            if (capture.Media == null) _tauMessageMedia.Remove((snapshot.ChatId, snapshot.MessageId));
+            else _tauMessageMedia[(snapshot.ChatId, snapshot.MessageId)] = capture.Media;
+            EnqueueTauDatabase(false, database => database.UpsertMessageSnapshot(snapshot));
+        }
+
+        /// <summary>Arm in memory before transport; callbacks only capture and enqueue sidecar work.</summary>
         private bool TryDispatchTauDatabase(Function function, Action<Telegram.Td.Api.Object>? handler)
         {
             if (function is not (GetChatHistory or DeleteMessages or DeleteChatHistory)) return false;
-            RegramDatabase? database;
-            long token = 0, historyCutoff = 0, epoch, generation, chatId;
+            var deleteMessages = function is DeleteMessages;
+            var deleteHistory = function is DeleteChatHistory;
+            long token = 0, epoch, generation, chatId;
             long[] messageIds;
             try
             {
+                chatId = function switch { DeleteMessages d => d.ChatId, DeleteChatHistory d => d.ChatId, GetChatHistory h => h.ChatId, _ => 0 };
+                messageIds = function is DeleteMessages delete ? delete.MessageIds.ToArray() : Array.Empty<long>();
                 lock (_tauDatabaseSync)
                 {
-                    var deletion = function is DeleteMessages or DeleteChatHistory;
-                    database = GetTauDatabase(cleanup: deletion);
-                    if (database == null || _tauDatabaseFaultedGeneration == _tauDatabaseGeneration) return false;
-                    // Freeze caller-owned request fields and the TDLib cache high-water mark before transport.
-                    chatId = function switch { DeleteMessages d => d.ChatId, DeleteChatHistory d => d.ChatId, GetChatHistory h => h.ChatId, _ => 0 };
-                    messageIds = function is DeleteMessages delete ? delete.MessageIds.ToArray() : Array.Empty<long>();
-                    if (function is DeleteMessages) token = _tauDeletes.RegisterMessages(chatId, messageIds);
-                    else if (function is DeleteChatHistory)
-                    {
-                        historyCutoff = Math.Max(database.GetLastMessageId(chatId),
-                            TryGetChat(chatId, out var chat) ? chat.LastMessage?.Id ?? 0 : 0);
-                        token = _tauDeletes.RegisterChatHistory(chatId, historyCutoff);
-                    }
-                    epoch = database.CaptureEpoch;
+                    if (!_tauGhostRunning || _tauDatabaseUserId <= 0) return false;
+                    if (!deleteMessages && !deleteHistory && !(TauSettings.Current.DangerousFeaturesAllowed
+                        && (TauSettings.Current.SaveDeletedMessages || TauSettings.Current.SaveEditHistory))) return false;
+                    if (deleteMessages) token = _tauDeletes.RegisterMessages(chatId, messageIds);
+                    else if (deleteHistory) token = _tauDeletes.RegisterChatHistoryInFlight(chatId);
+                    if (deleteMessages || deleteHistory) Interlocked.Increment(ref _tauCaptureEpoch);
+                    epoch = Interlocked.Read(ref _tauCaptureEpoch);
                     generation = Interlocked.Read(ref _tauDatabaseGeneration);
                 }
             }
@@ -184,19 +215,29 @@ namespace Telegram.Services
                 if (Interlocked.Exchange(ref completed, 1) != 0) return;
                 try
                 {
+                    var captures = result is Messages page && !deleteMessages && !deleteHistory
+                        ? page.MessagesValue.Where(m => m.ChatId == chatId).Select(CaptureTauMessage)
+                            .Where(c => c.HasValue).Select(c => c!.Value).ToArray()
+                        : Array.Empty<TauMessageCapture>();
                     lock (_tauDatabaseSync)
                     {
-                        if (generation == Interlocked.Read(ref _tauDatabaseGeneration)
-                            && ReferenceEquals(_tauDatabase, database) && _tauGhostRunning)
+                        if (generation == Interlocked.Read(ref _tauDatabaseGeneration) && _tauGhostRunning)
                         {
                             if (result is Error) _tauDeletes.Cancel(token);
-                            else if (result is Ok && function is DeleteMessages)
-                                database.HardDeleteMessages(chatId, messageIds);
-                            else if (result is Ok && function is DeleteChatHistory)
-                                database.HardDeleteChatHistory(chatId, historyCutoff);
-                            else if (result is Messages page && function is GetChatHistory)
-                                foreach (var message in page.MessagesValue)
-                                    if (message.ChatId == chatId) CaptureTauMessage(database, message, epoch);
+                            else if (result is Ok && deleteMessages)
+                                EnqueueTauDatabase(true, database => database.HardDeleteMessages(chatId, messageIds));
+                            else if (result is Ok && deleteHistory)
+                            {
+                                var cutoff = _tauDeletes.CompleteChatHistory(token,
+                                    TryGetChat(chatId, out var chat) ? chat.LastMessage?.Id ?? 0 : 0);
+                                // The FIFO query observes precisely the DB work captured before Ok. Later updates
+                                // carry this cutoff reference, so they see the resolved bound without waiting here.
+                                if (cutoff != null) EnqueueTauDatabase(true, database =>
+                                    database.HardDeleteChatHistory(chatId,
+                                        cutoff.ResolveDatabaseMaximum(database.GetLastMessageId(chatId))));
+                            }
+                            else if (epoch == _tauCaptureEpoch)
+                                foreach (var capture in captures) EnqueueTauMessage(capture);
                         }
                     }
                 }
@@ -207,8 +248,7 @@ namespace Telegram.Services
             catch (Exception error)
             {
                 Debug.WriteLine(error);
-                try { _tauDeletes.Cancel(token); }
-                catch (Exception trackerError) { RecordTauDatabaseError(trackerError); }
+                lock (_tauDatabaseSync) _tauDeletes.Cancel(token);
                 Complete(new Error(500, "Regram request dispatch failed"));
             }
             return true;
@@ -220,6 +260,17 @@ namespace Telegram.Services
                 or UpdateMessageContent or UpdateDeleteMessages)) return;
             try
             {
+                var capture = update switch
+                {
+                    UpdateNewMessage received => CaptureTauMessage(received.Message),
+                    UpdateMessageSendSucceeded sent => CaptureTauMessage(sent.Message),
+                    _ => null
+                };
+                var settings = TauSettings.Current;
+                TauMessageCapture? edit = update is UpdateMessageContent editedContent && IsTauDatabaseChat(editedContent.ChatId)
+                    && IsTauDatabaseContent(editedContent.NewContent) && settings.DangerousFeaturesAllowed
+                    && (settings.SaveDeletedMessages || settings.SaveEditHistory)
+                    ? CreateEditCapture(editedContent) : null;
                 lock (_tauDatabaseSync)
                 {
                     if (update is UpdateOption { Name: "my_id", Value: OptionValueInteger user })
@@ -227,49 +278,82 @@ namespace Telegram.Services
                         if (_tauDatabaseUserId != user.Value)
                         {
                             Interlocked.Increment(ref _tauDatabaseGeneration);
-                            ResetTauDatabase();
+                            _tauDeletes.Clear();
+                            _tauMessageMedia.Clear();
                             Interlocked.Exchange(ref _tauDatabaseUserId, user.Value);
+                            _tauDatabaseWork.Enqueue(ResetTauDatabase, RecordTauDatabaseError);
                         }
                         return;
                     }
-                    if (update is UpdateDeleteMessages { FromCache: true } or UpdateDeleteMessages { IsPermanent: false }) return;
-                    var database = GetTauDatabase(cleanup: update is UpdateDeleteMessages);
-                    if (database == null) return;
-                    if (_tauDatabaseFaultedGeneration == _tauDatabaseGeneration)
+                    if (!_tauGhostRunning || _tauDatabaseUserId <= 0) return;
+                    if (update is UpdateDeleteMessages { FromCache: true } or UpdateDeleteMessages { IsPermanent: false })
                     {
-                        if (update is UpdateDeleteMessages uncertain)
-                            database.HardDeleteMessages(uncertain.ChatId, uncertain.MessageIds.ToArray());
-                        return;
+                        var ignored = (UpdateDeleteMessages)update;
+                        foreach (var id in ignored.MessageIds) _tauDeletes.ObserveMessage(ignored.ChatId, id);
+                        return; // Observe a flight's high-water mark, but never consume intent on cache eviction.
                     }
                     switch (update)
                     {
                         case UpdateNewMessage received:
-                            CaptureTauMessage(database, received.Message);
+                            _tauDeletes.ObserveMessage(received.Message.ChatId, received.Message.Id);
+                            if (capture.HasValue) EnqueueTauMessage(capture.Value);
                             break;
                         case UpdateMessageSendSucceeded sent:
-                            database.HardDeleteMessages(sent.Message.ChatId, new[] { sent.OldMessageId });
-                            CaptureTauMessage(database, sent.Message);
+                            _tauDeletes.ObserveMessage(sent.Message.ChatId, sent.Message.Id);
+                            var sentChat = sent.Message.ChatId;
+                            var oldId = sent.OldMessageId;
+                            EnqueueTauDatabase(true, database => database.HardDeleteMessages(sentChat, new[] { oldId }));
+                            _tauMessageMedia.Remove((sentChat, oldId));
+                            if (capture.HasValue) EnqueueTauMessage(capture.Value);
                             break;
                         case UpdateMessageContent edited when IsTauDatabaseChat(edited.ChatId):
+                            var editChat = edited.ChatId;
+                            var editId = edited.MessageId;
                             if (!IsTauDatabaseContent(edited.NewContent))
                             {
-                                database.HardDeleteMessages(edited.ChatId, new[] { edited.MessageId });
+                                _tauMessageMedia.Remove((editChat, editId));
+                                EnqueueTauDatabase(true, database => database.HardDeleteMessages(editChat, new[] { editId }));
                                 break;
                             }
-                            var (content, _) = TauContent(edited.ChatId, edited.MessageId, edited.NewContent);
-                            database.RecordEditAndReplace(content, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                            if (!edit.HasValue) break;
+                            var (content, media) = edit.Value;
+                            if (media == null) _tauMessageMedia.Remove((editChat, editId));
+                            else _tauMessageMedia[(editChat, editId)] = media;
+                            var editedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                            EnqueueTauDatabase(false, database => database.RecordEditAndReplace(content, editedAt));
                             break;
                         case UpdateDeleteMessages deleted:
-                            database.ApplyDeleteUpdate(deleted.ChatId, deleted.MessageIds.ToArray(), deleted.FromCache, deleted.IsPermanent,
-                                _tauDeletes, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), json =>
+                            var chatId = deleted.ChatId;
+                            var ids = deleted.MessageIds.ToArray();
+                            var decisions = ids.Select(id => _tauDeletes.CaptureDecision(chatId, id)).ToArray();
+                            // Also invalidate old history while a grace cutoff is awaiting its queued DB maximum.
+                            Interlocked.Increment(ref _tauCaptureEpoch);
+                            var completed = new Dictionary<int, (string RemoteId, string Path)>();
+                            foreach (var id in ids)
+                            {
+                                if (_tauMessageMedia.TryGetValue((chatId, id), out var metadata)
+                                    && _files.TryGetValue(metadata.FileId, out var file) && file.Local.IsDownloadingCompleted
+                                    && !string.IsNullOrEmpty(file.Remote.UniqueId))
+                                    completed[metadata.FileId] = (file.Remote.UniqueId, file.Local.Path);
+                                _tauMessageMedia.Remove((chatId, id));
+                            }
+                            var eligiblePeer = IsTauDatabaseChat(chatId);
+                            var deletedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                            EnqueueTauDatabase(true, database =>
+                            {
+                                if (_tauDatabaseFaultedGeneration == Interlocked.Read(ref _tauDatabaseGeneration))
                                 {
-                                    var media = JsonSerializer.Deserialize(json, RegramDatabaseJsonContext.Default.TauMediaMetadata);
-                                    // File IDs can be reused after a restart. Confirm stable remote identity before copying.
-                                    // Resolve only the requested message file; never scan all snapshots on UpdateFile.
-                                    return media != null && !string.IsNullOrEmpty(media.RemoteId)
-                                        && _files.TryGetValue(media.FileId, out var file) && file.Remote.UniqueId == media.RemoteId
-                                        && file.Local.IsDownloadingCompleted ? database.CopyCompletedMedia(file.Local.Path) : null;
-                                }, IsTauDatabaseChat(deleted.ChatId));
+                                    database.HardDeleteMessages(chatId, ids);
+                                    return;
+                                }
+                                database.ApplyDeleteDecisions(chatId, decisions, deletedAt, json =>
+                                {
+                                    var metadata = JsonSerializer.Deserialize(json, RegramDatabaseJsonContext.Default.TauMediaMetadata);
+                                    return metadata != null && !string.IsNullOrEmpty(metadata.RemoteId)
+                                        && completed.TryGetValue(metadata.FileId, out var file) && file.RemoteId == metadata.RemoteId
+                                        ? database.CopyCompletedMedia(file.Path) : null;
+                                }, eligiblePeer);
+                            });
                             break;
                     }
                 }
@@ -277,13 +361,21 @@ namespace Telegram.Services
             catch (Exception error) { RecordTauDatabaseError(error); }
         }
 
-        // P4.2 reads through these gated facades; the raw account store is never exposed.
+        private static TauMessageCapture CreateEditCapture(UpdateMessageContent update)
+        {
+            var (snapshot, media) = TauContent(update.ChatId, update.MessageId, update.NewContent);
+            return new(snapshot, media);
+        }
+
+        // P4.2 reads through these gated facades; waits never own the client's memory lock.
         public IReadOnlyList<TauSavedMessage> GetTauDeletedMessages(long chatId, int limit = 200, long? beforeMessageId = null)
         {
             try
             {
-                lock (_tauDatabaseSync) return IsTauDatabaseChat(chatId)
-                    ? GetTauDatabase()?.GetDeletedMessages(chatId, limit, beforeMessageId) ?? Array.Empty<TauSavedMessage>()
+                long generation, userId;
+                lock (_tauDatabaseSync) { generation = _tauDatabaseGeneration; userId = _tauDatabaseUserId; }
+                return IsTauDatabaseChat(chatId) ? _tauDatabaseWork.Read(() =>
+                    GetTauDatabase(expectedGeneration: generation, expectedUserId: userId)?.GetDeletedMessages(chatId, limit, beforeMessageId) ?? Array.Empty<TauSavedMessage>())
                     : Array.Empty<TauSavedMessage>();
             }
             catch (Exception error) { RecordTauDatabaseError(error); return Array.Empty<TauSavedMessage>(); }
@@ -292,21 +384,29 @@ namespace Telegram.Services
         {
             try
             {
-                lock (_tauDatabaseSync) return IsTauDatabaseChat(chatId)
-                    ? GetTauDatabase()?.GetEditHistory(chatId, messageId) ?? Array.Empty<TauEditVersion>()
+                long generation, userId;
+                lock (_tauDatabaseSync) { generation = _tauDatabaseGeneration; userId = _tauDatabaseUserId; }
+                return IsTauDatabaseChat(chatId) ? _tauDatabaseWork.Read(() =>
+                    GetTauDatabase(expectedGeneration: generation, expectedUserId: userId)?.GetEditHistory(chatId, messageId) ?? Array.Empty<TauEditVersion>())
                     : Array.Empty<TauEditVersion>();
             }
             catch (Exception error) { RecordTauDatabaseError(error); return Array.Empty<TauEditVersion>(); }
         }
         public void ClearTauDeletedMessages(long chatId)
         {
-            try { lock (_tauDatabaseSync) GetTauDatabase(cleanup: true)?.ClearDeletedMessages(chatId); }
-            catch (Exception error) { RecordTauDatabaseError(error); }
+            lock (_tauDatabaseSync)
+            {
+                Interlocked.Increment(ref _tauCaptureEpoch);
+                EnqueueTauDatabase(true, database => database.ClearDeletedMessages(chatId));
+            }
         }
         public void ClearAllTauDeletedMessages()
         {
-            try { lock (_tauDatabaseSync) GetTauDatabase(cleanup: true)?.ClearAllDeletedMessages(); }
-            catch (Exception error) { RecordTauDatabaseError(error); }
+            lock (_tauDatabaseSync)
+            {
+                Interlocked.Increment(ref _tauCaptureEpoch);
+                EnqueueTauDatabase(true, database => database.ClearAllDeletedMessages());
+            }
         }
     }
 }

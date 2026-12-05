@@ -398,6 +398,226 @@ namespace Regram.Tests
             Assert.Equal(3, Assert.Single(client.GetTauDeletedMessages(10)).MessageId);
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void HistoryFlightCoversIdsUnknownToBothDatabaseAndChatAtSend(bool newMessageDelivered)
+        {
+            var client = Client();
+            client.Incoming(new UpdateNewMessage { Message = Message() });
+            Assert.Equal(1, client.DatabaseForTests.GetLastMessageId(10));
+            Assert.Null(client.CachedChat.LastMessage);
+            client.Dispatch(new DeleteChatHistory { ChatId = 10 }, null);
+            // TDLib already knew 50 internally, but neither C# cache did when Send was called.
+            if (newMessageDelivered) client.Incoming(new UpdateNewMessage { Message = Message(50) });
+            else client.DatabaseForTests.UpsertMessageSnapshot(Snapshot(50));
+            client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = new[] { 50L }, IsPermanent = true });
+            Assert.Empty(client.GetTauDeletedMessages(10));
+            Assert.Equal(1, client.DatabaseForTests.GetLastMessageId(10));
+            client.Transport.Respond(new Ok());
+            // The delete update alone must also raise maxSeenDuringFlight for the Ok grace period.
+            client.Incoming(new UpdateNewMessage { Message = Message(50) });
+            client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = new[] { 50L }, IsPermanent = true });
+            Assert.Empty(client.GetTauDeletedMessages(10));
+            Assert.Equal(0, client.DatabaseForTests.GetLastMessageId(10));
+            client.Incoming(new UpdateNewMessage { Message = Message(51) });
+            client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = new[] { 51L }, IsPermanent = true });
+            Assert.Equal(51, Assert.Single(client.GetTauDeletedMessages(10)).MessageId);
+        }
+
+        [Fact]
+        public void FailedHistoryFlightCancelsInsteadOfBecomingGraceIntent()
+        {
+            var client = Client();
+            client.Dispatch(new DeleteChatHistory { ChatId = 10 }, null);
+            client.Incoming(new UpdateNewMessage { Message = Message(50) });
+            client.Transport.Respond(new Error(400, "failed history deletion"));
+            client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = new[] { 50L }, IsPermanent = true });
+            Assert.Equal(50, Assert.Single(client.GetTauDeletedMessages(10)).MessageId);
+        }
+
+        [Theory]
+        [InlineData(true, true)]
+        [InlineData(false, false)]
+        public void HistoryFlightObservesIgnoredDeleteUpdatesWithoutConsumingIntent(bool fromCache, bool permanent)
+        {
+            var client = Client();
+            client.Dispatch(new DeleteChatHistory { ChatId = 10 }, null);
+            client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = new[] { 70L }, FromCache = fromCache, IsPermanent = permanent });
+            client.Transport.Respond(new Ok());
+            client.Incoming(new UpdateNewMessage { Message = Message(70) });
+            client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = new[] { 70L }, IsPermanent = true });
+            Assert.Empty(client.GetTauDeletedMessages(10));
+            Assert.Equal(0, client.DatabaseForTests.GetLastMessageId(10));
+        }
+
+        [Fact]
+        public void HistoryFlightDoesNotExpireAndGraceHasAFrozenBoundAndExpiry()
+        {
+            long now = 0;
+            var tracker = new PendingDeleteTracker(ttlMilliseconds: 30, clock: () => now);
+            var token = tracker.RegisterChatHistoryInFlight(10);
+            now = 100;
+            Assert.True(tracker.Consume(10, 50));
+            tracker.ObserveMessage(10, 60);
+            var cutoff = tracker.CompleteChatHistory(token, 70);
+            Assert.Equal(70, cutoff.Maximum);
+            cutoff.ResolveDatabaseMaximum(80);
+            Assert.True(tracker.Consume(10, 80));
+            Assert.False(tracker.Consume(10, 81));
+            now = 130;
+            Assert.False(tracker.Consume(10, 80));
+            var cancelled = tracker.RegisterChatHistoryInFlight(10);
+            tracker.Cancel(cancelled);
+            Assert.False(tracker.Consume(10, 1));
+        }
+
+        [Fact]
+        public async Task HistoryOkResolvesPersistedDbMaximumBeforeQueuedGraceDeletesWithoutBlockingResponse()
+        {
+            var client = Client();
+            client.DatabaseForTests.UpsertMessageSnapshot(Snapshot(90));
+            using var entered = new ManualResetEventSlim(); using var release = new ManualResetEventSlim();
+            client.QueueDatabaseWork(() => { entered.Set(); release.Wait(); });
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(5)));
+            try
+            {
+                await Task.Run(() =>
+                {
+                    client.Dispatch(new DeleteChatHistory { ChatId = 10 }, null);
+                    client.Transport.Respond(new Ok());
+                    client.Incoming(new UpdateNewMessage { Message = Message(90) }); // Queued behind Ok, still inside grace.
+                    client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = new[] { 90L }, IsPermanent = true });
+                    client.Incoming(new UpdateNewMessage { Message = Message(100) });
+                    client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = new[] { 100L }, IsPermanent = true });
+                }).WaitAsync(TimeSpan.FromSeconds(2));
+            }
+            finally { release.Set(); }
+            Assert.Equal(100, Assert.Single(client.GetTauDeletedMessages(10)).MessageId);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task DisabledCaptureAndCleanupNeverCreateMissingDatabaseOrSqliteWorker(bool declinedConsent)
+        {
+            TauSettings.TryUpdate(_ => declinedConsent ? new()
+            {
+                Consent = new(TauSettings.CurrentConsentVersion, ConsentDecision.Disabled, DateTimeOffset.UtcNow),
+                SaveDeletedMessagesRaw = true, SaveEditHistoryRaw = true
+            } : Enabled with { SaveDeletedMessagesRaw = false, SaveEditHistoryRaw = false });
+            var client = Client();
+            using var entered = new ManualResetEventSlim(); using var release = new ManualResetEventSlim();
+            client.QueueDatabaseWork(() => { entered.Set(); release.Wait(); });
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(5)));
+            var calls = Task.Run(() =>
+            {
+                client.Incoming(new UpdateNewMessage { Message = Message() });
+                client.Incoming(new UpdateMessageContent { ChatId = 10, MessageId = 1,
+                    NewContent = new MessageText { Text = new() { Text = "edit" } } });
+                client.Incoming(new UpdateMessageSendSucceeded { OldMessageId = -1, Message = Message(2) });
+                client.Dispatch(new DeleteMessages { ChatId = 10, MessageIds = new[] { 1L } }, null);
+                client.Transport.Respond(new Ok());
+                client.Dispatch(new DeleteChatHistory { ChatId = 10 }, null);
+                client.Transport.Respond(new Ok());
+                client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = new[] { 1L, 2L }, IsPermanent = true });
+                client.ClearTauDeletedMessages(10); client.ClearAllTauDeletedMessages();
+            });
+            try { await calls.WaitAsync(TimeSpan.FromSeconds(2)); }
+            finally { release.Set(); await calls; }
+            client.FlushDatabase();
+            Assert.False(client.HasDatabaseForTests);
+            Assert.False(IOFile.Exists(RegramDatabase.GetDatabaseFilePath(Path.Combine(_root, "Regram"), "u7")));
+            Assert.False(Directory.Exists(Path.Combine(_root, "Regram")));
+            Assert.Empty(client.GetTauDeletedMessages(10)); Assert.Empty(client.GetTauEditHistory(10, 1));
+        }
+
+        [Fact]
+        public void DisabledCleanupCanEraseExistingClosedDatabaseWithoutCreatingAnotherAccountDatabase()
+        {
+            var db = Open("u7"); db.UpsertMessageSnapshot(Snapshot(90)); db.Dispose();
+            TauSettings.TryUpdate(_ => new());
+            var client = Client();
+            client.Dispatch(new DeleteChatHistory { ChatId = 10 }, null);
+            client.Transport.Respond(new Ok());
+            client.FlushDatabase();
+            Assert.True(client.HasDatabaseForTests);
+            Assert.Equal(0, client.DatabaseForTests.GetLastMessageId(10));
+            client.Incoming(new UpdateOption { Name = "my_id", Value = new OptionValueInteger { Value = 8 } });
+            client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = new[] { 90L }, IsPermanent = true });
+            client.FlushDatabase();
+            Assert.False(client.HasDatabaseForTests);
+            Assert.False(IOFile.Exists(RegramDatabase.GetDatabaseFilePath(Path.Combine(_root, "Regram"), "u8")));
+        }
+
+        [Fact]
+        public async Task StalledSqliteCannotBlockAnyCaptureSendOrCompletionAndDtosAreImmutable()
+        {
+            var client = Client(); var db = client.DatabaseForTests;
+            db.UpsertMessageSnapshot(Snapshot() with { MediaMetadataJson = "{}" });
+            using var entered = new ManualResetEventSlim(); using var release = new ManualResetEventSlim();
+            var blocked = Task.Run(() => db.MarkMessagesDeleted(10, new[] { 1L }, 1,
+                _ => { entered.Set(); release.Wait(); return null; }));
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(5)));
+            var capture = Task.Run(() =>
+            {
+                var text = new FormattedText { Text = "captured" };
+                var message = Message(20, content: new MessageText { Text = text });
+                client.Incoming(new UpdateNewMessage { Message = message });
+                message.Id = 999; text.Text = "mutated";
+                client.Incoming(new UpdateMessageSendSucceeded { OldMessageId = -1, Message = Message(21) });
+                client.Incoming(new UpdateMessageContent { ChatId = 10, MessageId = 21,
+                    NewContent = new MessageText { Text = new() { Text = "edit" } } });
+                var ids = new[] { 20L, 21L };
+                client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = ids, IsPermanent = true });
+                ids[0] = 999;
+                var completions = 0;
+                foreach (var request in new Function[] { new GetChatHistory { ChatId = 10 },
+                    new DeleteMessages { ChatId = 11, MessageIds = new[] { 1L } }, new DeleteChatHistory { ChatId = 11 } })
+                {
+                    Assert.True(client.Dispatch(request, _ => completions++));
+                    if (request is GetChatHistory)
+                    {
+                        var history = Message(22);
+                        client.Transport.Respond(new Messages { MessagesValue = new[] { history } });
+                        history.Content = new MessageText { Text = new() { Text = "mutated history" } };
+                        client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = new[] { 22L }, IsPermanent = true });
+                    }
+                    else client.Transport.Respond(new Ok());
+                }
+                Assert.Equal(3, completions);
+            });
+            try { await capture.WaitAsync(TimeSpan.FromSeconds(2)); }
+            finally { release.Set(); await Task.WhenAll(blocked, capture); }
+            var saved = client.GetTauDeletedMessages(10);
+            Assert.Equal("captured", saved.Single(m => m.MessageId == 20).Text);
+            Assert.Equal("edit", saved.Single(m => m.MessageId == 21).Text);
+            Assert.Equal("hello", saved.Single(m => m.MessageId == 22).Text);
+        }
+
+        [Fact]
+        public void MediaCopyHasSizeCapAndRunsOutsideSqliteTransaction()
+        {
+            var db = Open(); var source = Media();
+            using (var large = new FileStream(Path.Combine(Cache, "large"), FileMode.Create))
+                large.SetLength(RegramDatabase.MaxSavedMediaBytes + 1);
+            Assert.Null(db.CopyCompletedMedia(Path.Combine(Cache, "large")));
+            Assert.False(Directory.Exists(db.SavedMediaDirectory));
+            db.UpsertMessageSnapshot(Snapshot() with { MediaMetadataJson = "{}" });
+            db.MarkMessagesDeleted(10, new[] { 1L }, 1, _ =>
+            {
+                SQLitePCL.raw.sqlite3_open(db.DatabasePath, out var other);
+                try
+                {
+                    Assert.Equal(SQLitePCL.raw.SQLITE_OK, SQLitePCL.raw.sqlite3_exec(other, "BEGIN IMMEDIATE"));
+                    SQLitePCL.raw.sqlite3_exec(other, "ROLLBACK");
+                }
+                finally { SQLitePCL.raw.sqlite3_close(other); }
+                return db.CopyCompletedMedia(source);
+            });
+            Assert.NotNull(Assert.Single(db.GetDeletedMessages(10)).SavedMediaPath);
+        }
+
         [Fact]
         public void AdapterSkipsTemporarySnapshotsAndSendSuccessUsesRealIdForEditsAndDeletion()
         {
@@ -442,11 +662,14 @@ namespace Regram.Tests
             };
             var completions = 0;
             var original = new Ok();
-            Assert.False(client.Dispatch(request, result => { Assert.Same(original, result); completions++; }));
-            Assert.IsAssignableFrom<IOException>(client.LastTauDatabaseError);
+            Assert.True(client.Dispatch(request, result => { Assert.Same(original, result); completions++; }));
             Assert.Equal(1, client.Transport.SendCount);
             client.Transport.Respond(original);
             Assert.Equal(1, completions);
+            // Opening is deferred; a history response must contain a message to need the store.
+            if (kind == "history") client.Incoming(new UpdateNewMessage { Message = Message() });
+            client.FlushDatabase();
+            Assert.IsAssignableFrom<IOException>(client.LastTauDatabaseError);
         }
 
         [Fact]
@@ -464,7 +687,7 @@ namespace Regram.Tests
         }
 
         [Fact]
-        public void AdapterSqliteBusyResponseCannotReplaceTdlibResult()
+        public async Task AdapterSqliteBusyResponseCannotReplaceTdlibResult()
         {
             var client = Client(); client.Incoming(new UpdateNewMessage { Message = Message() });
             Telegram.Td.Api.Object completed = null;
@@ -473,8 +696,10 @@ namespace Regram.Tests
             try
             {
                 Assert.Equal(SQLitePCL.raw.SQLITE_OK, SQLitePCL.raw.sqlite3_exec(other, "BEGIN IMMEDIATE"));
-                var original = new Ok(); client.Transport.Respond(original);
+                var original = new Ok();
+                await Task.Run(() => client.Transport.Respond(original)).WaitAsync(TimeSpan.FromSeconds(2));
                 Assert.Same(original, completed);
+                client.FlushDatabase();
                 Assert.IsType<IOException>(client.LastTauDatabaseError);
                 Assert.Contains("SQLite error 5", client.LastTauDatabaseError.Message);
             }
@@ -543,6 +768,7 @@ namespace Regram.Tests
             SaveDeleted();
             client.Incoming(new UpdateNewMessage { Message = Message(2) });
             client.ClearAllTauDeletedMessages();
+            client.FlushDatabase();
             Assert.Empty(Directory.GetFiles(db.SavedMediaDirectory)); Assert.Equal(2, db.GetLastMessageId(10));
             db.PurgeAllData();
             Assert.Equal(0, db.GetLastMessageId(10)); Assert.Empty(db.GetEditHistory(10, 2));
@@ -602,7 +828,10 @@ namespace Regram.Tests
             client.Transport.Respond(new Ok());
             Assert.Empty(client.GetTauDeletedMessages(10));
             client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = new[] { 3L }, IsPermanent = true });
-            Assert.Equal(3, Assert.Single(client.GetTauDeletedMessages(10)).MessageId);
+            Assert.Empty(client.GetTauDeletedMessages(10)); // Arrival during the flight belongs to the clear.
+            client.Incoming(new UpdateNewMessage { Message = Message(4) });
+            client.Incoming(new UpdateDeleteMessages { ChatId = 10, MessageIds = new[] { 4L }, IsPermanent = true });
+            Assert.Equal(4, Assert.Single(client.GetTauDeletedMessages(10)).MessageId);
         }
 
         [Fact]
@@ -664,9 +893,12 @@ namespace Telegram.Services
         private readonly Dictionary<int, TestMediaFile> _files = new();
         private readonly string _testLocalPath;
         public Chat CachedChat { get; } = new() { Type = new ChatTypePrivate() };
-        public RegramDatabase DatabaseForTests { get { lock (_tauDatabaseSync) return GetTauDatabase(cleanup: true); } }
+        public RegramDatabase DatabaseForTests => _tauDatabaseWork.Read(() => GetTauDatabase(cleanup: true));
+        public bool HasDatabaseForTests => _tauDatabaseWork.Read(() => _tauDatabase != null);
+        public void FlushDatabase() => _tauDatabaseWork.Read(() => 0);
+        public void QueueDatabaseWork(Action work) => _tauDatabaseWork.Enqueue(work, RecordTauDatabaseError);
         public void StopUnderGhostLock() { lock (_tauGhostSync) { _tauGhostRunning = false; StopTauDatabase(); } }
-        public void DrainDatabase() { lock (_tauDatabaseSync) ResetTauDatabase(); }
+        public void DrainDatabase() => _tauDatabaseWork.Read(() => { ResetTauDatabase(); return 0; });
         private string TauLocalPath => _testLocalPath;
         public TestTransport Transport => _client;
         public ClientService(string root) { _testLocalPath = root; InitializeTauDatabase(); }

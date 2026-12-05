@@ -39,6 +39,7 @@ namespace Telegram.Tau.Database
         private bool _opened;
         private bool _deletedSavingWasAllowed = true;
         public const int MaxNonDeletedMessagesPerChat = 500;
+        public const long MaxSavedMediaBytes = 16 * 1024 * 1024;
         public Exception? LastStorageError { get; private set; }
         private const string Columns = "chat_id,message_id,sender_id,sender_kind,date,text,entities_json,content_type,media_metadata_json,saved_media_path,reply_to_message_id,is_deleted,deleted_at,updated_at";
 
@@ -54,6 +55,13 @@ namespace Telegram.Tau.Database
             return (testDc ? "test_u" : "u") + userId.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
+        public static string GetDatabaseFilePath(string rootDir, string accountKey)
+        {
+            if (string.IsNullOrEmpty(accountKey) || accountKey.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_'))
+                throw new ArgumentException("Invalid account key", nameof(accountKey));
+            return Path.Combine(Path.GetFullPath(rootDir), $"db_{accountKey}.sqlite");
+        }
+
 #if WINDOWS_UWP
         public RegramDatabase(string accountKey, string? mediaSourceRoot = null)
             : this(Path.Combine(Telegram.AppPaths.LocalPath, "Regram"), accountKey, null, mediaSourceRoot) { }
@@ -62,11 +70,9 @@ namespace Telegram.Tau.Database
         public RegramDatabase(string rootDir, string accountKey, Func<TauSettingsSnapshot>? settings = null,
             string? mediaSourceRoot = null)
         {
-            if (string.IsNullOrEmpty(accountKey) || accountKey.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '_'))
-                throw new ArgumentException("Invalid account key", nameof(accountKey));
+            DatabasePath = GetDatabaseFilePath(rootDir, accountKey);
             rootDir = Path.GetFullPath(rootDir);
             Directory.CreateDirectory(rootDir);
-            DatabasePath = Path.Combine(rootDir, $"db_{accountKey}.sqlite");
             SavedMediaDirectory = Path.Combine(rootDir, "SavedMedia", accountKey);
             _sourceRoot = mediaSourceRoot == null ? null : Path.GetFullPath(mediaSourceRoot);
             _settings = settings ?? (() => TauSettings.Current);
@@ -146,26 +152,37 @@ namespace Telegram.Tau.Database
             var copies = new List<string>();
             try
             {
+                var prepared = new List<(long Id, string? Saved)>();
+                foreach (var id in messageIds.Distinct())
+                {
+                    var message = Find(chatId, id);
+                    if (message == null || message.IsDeleted) continue;
+                    var saved = message.SavedMediaPath;
+                    if (saved != null && (!IsOwnedMedia(saved) || !File.Exists(saved))) saved = null;
+                    // Copy bounded media on the worker BEFORE opening the SQLite transaction.
+                    if (saved == null && mediaCopyFunc != null && message.MediaMetadataJson != null)
+                    {
+                        try { saved = mediaCopyFunc(message.MediaMetadataJson); }
+                        catch (IOException) { }
+                        catch (UnauthorizedAccessException) { }
+                        if (saved != null && (!IsOwnedMedia(saved) || !File.Exists(saved))) saved = null;
+                        if (saved != null) copies.Add(saved);
+                    }
+                    prepared.Add((id, saved));
+                }
+                if (!DeletesAllowed())
+                {
+                    foreach (var path in copies) DeleteOwnedMedia(path);
+                    // This batch already observed a deletion. A mid-copy opt-out must not leave
+                    // its content as live snapshots that could later be retained again.
+                    DeleteWhere("chat_id=? AND message_id=?", prepared.Select(m => new object?[] { chatId, m.Id }));
+                    return 0;
+                }
                 Transaction(() =>
                 {
-                    foreach (var id in messageIds)
-                    {
-                        var message = Find(chatId, id);
-                        if (message == null || message.IsDeleted) continue;
-                        var saved = message.SavedMediaPath;
-                        if (saved != null && (!IsOwnedMedia(saved) || !File.Exists(saved))) saved = null;
-                        // The callback receives immutable media metadata, never a caller-controlled destination.
-                        if (saved == null && mediaCopyFunc != null && message.MediaMetadataJson != null)
-                        {
-                            try { saved = mediaCopyFunc(message.MediaMetadataJson); }
-                            catch (IOException) { }
-                            catch (UnauthorizedAccessException) { }
-                            if (saved != null && (!IsOwnedMedia(saved) || !File.Exists(saved))) saved = null;
-                            if (saved != null) copies.Add(saved);
-                        }
+                    foreach (var (id, saved) in prepared)
                         Execute("UPDATE messages SET is_deleted=1,deleted_at=?,saved_media_path=? WHERE chat_id=? AND message_id=?",
                             deletedAtUnix, saved, chatId, id);
-                    }
                 });
             }
             catch { foreach (var path in copies) DeleteOwnedMedia(path); throw; }
@@ -174,12 +191,19 @@ namespace Telegram.Tau.Database
 
         /// <summary>Cache eviction never consumes intent. Own deletion is erased even when recording is disabled.</summary>
         public void ApplyDeleteUpdate(long chatId, IReadOnlyList<long> messageIds, bool fromCache, bool isPermanent,
-            PendingDeleteTracker tracker, long deletedAtUnix, Func<string, string?>? mediaCopyFunc = null, bool eligiblePeer = true) => Run(() =>
+            PendingDeleteTracker tracker, long deletedAtUnix, Func<string, string?>? mediaCopyFunc = null, bool eligiblePeer = true)
         {
-            if (fromCache || !isPermanent) return 0;
+            if (fromCache || !isPermanent) return;
+            ApplyDeleteDecisions(chatId, messageIds.Select(id => tracker.CaptureDecision(chatId, id)).ToArray(),
+                deletedAtUnix, mediaCopyFunc, eligiblePeer);
+        }
+
+        public void ApplyDeleteDecisions(long chatId, IReadOnlyList<PendingDeleteTracker.DeleteDecision> decisions,
+            long deletedAtUnix, Func<string, string?>? mediaCopyFunc = null, bool eligiblePeer = true) => Run(() =>
+        {
             var own = new List<long>();
             var peer = new List<long>();
-            foreach (var id in messageIds) (tracker.Consume(chatId, id) ? own : peer).Add(id);
+            foreach (var decision in decisions) (decision.IsOwn ? own : peer).Add(decision.MessageId);
             if (own.Count != 0) Interlocked.Increment(ref _captureEpoch);
             DeleteWhere("chat_id=? AND message_id=?", own.Select(id => new object?[] { chatId, id }));
             if (eligiblePeer) MarkMessagesDeleted(chatId, peer, deletedAtUnix, mediaCopyFunc);
@@ -273,13 +297,25 @@ namespace Telegram.Tau.Database
             {
                 var source = Path.GetFullPath(sourcePath);
                 if (!ContainedFile(_sourceRoot, source) || !File.Exists(source)) return null;
+                using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read);
+                if (input.Length > MaxSavedMediaBytes) return null;
                 Directory.CreateDirectory(SavedMediaDirectory);
                 var destination = Path.Combine(SavedMediaDirectory, Guid.NewGuid().ToString("N") + ".media");
                 if (!IsOwnedMedia(destination)) return null;
                 temp = destination + ".tmp";
-                using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read))
                 using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                { input.CopyTo(output); output.Flush(true); }
+                {
+                    var buffer = new byte[81920];
+                    long copied = 0;
+                    int count;
+                    while ((count = input.Read(buffer, 0, (int)Math.Min(buffer.Length, MaxSavedMediaBytes - copied + 1))) != 0)
+                    {
+                        copied += count;
+                        if (copied > MaxSavedMediaBytes) return null;
+                        output.Write(buffer, 0, count);
+                    }
+                    output.Flush(true);
+                }
                 File.Move(temp, destination); // Same-directory atomic rename; never overwrite another message.
                 return destination;
             }
