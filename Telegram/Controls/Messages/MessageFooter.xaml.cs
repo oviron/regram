@@ -428,6 +428,8 @@ namespace Telegram.Controls.Messages
             {
                 _editedLabel = string.Empty;
             }
+
+            _editedLabel = Tau.UI.TauDeletedMessageHelper.DecorateEditedLabel(message, _editedLabel); // Regram
         }
 
         public void UpdateMessageIsPinned(MessageViewModel message)
@@ -578,6 +580,7 @@ namespace Telegram.Controls.Messages
                 text += Environment.NewLine + Formatter.ForwardDate(message.ForwardInfo.Date);
             }
 
+            text = Tau.UI.TauDeletedMessageHelper.DecorateTooltip(message, text); // Regram
             tooltip.Content = text;
         }
 

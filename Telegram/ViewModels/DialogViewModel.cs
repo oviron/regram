@@ -1028,6 +1028,7 @@ namespace Telegram.ViewModels
                         messages.MessagesValue = await AddHeaderAsync(messages.MessagesValue, fromMessage?.Get());
                     }
 
+                    messages.MessagesValue = await Tau.UI.TauDeletedMessageHelper.MergeAsync(this, chat, messages.MessagesValue, direction == PanelScrollingDirection.Forward ? fromMessageId : null, direction == PanelScrollingDirection.Backward ? fromMessageId : null, endReached && direction == PanelScrollingDirection.Backward && !crossesUpgrade); // Regram
                     tsc.SetResult(new MessageCollection(this, Items.Keys, messages.MessagesValue, endReached, Type));
                 }
                 else
@@ -1745,6 +1746,7 @@ namespace Telegram.ViewModels
 
             if (response is Messages messages)
             {
+                messages.MessagesValue = await Tau.UI.TauDeletedMessageHelper.MergeAsync(this, chat, messages.MessagesValue); // Regram
                 var firstVisibleIndex = -1;
                 var firstVisibleItem = default(Message);
 

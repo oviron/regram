@@ -987,6 +987,7 @@ namespace Telegram.ViewModels
             if (IsHistoryChat(update.ChatId) && !update.FromCache)
             {
                 var table = update.MessageIds.ToHashSet();
+                var tauKept = Tau.UI.TauDeletedMessageHelper.GetKept(this, update); // Regram
 
                 BeginOnUIThread(() =>
                 {
@@ -996,6 +997,7 @@ namespace Telegram.ViewModels
                     for (int i = 0; i < Items.Count; i++)
                     {
                         var message = Items[i];
+                        if (message.ChatId == update.ChatId && Tau.UI.TauDeletedMessageHelper.TryKeepAlbum(message, table, tauKept)) { (toBeUpdated ??= new()).Add(message); Handle(message, bubble => bubble.UpdateMessage(message), service => service.UpdateMessage(message)); continue; } // Regram
                         if (message.ChatId == update.ChatId && message.MediaAlbumId != 0 && message.Content is MessageAlbum album)
                         {
                             var deleted = 0;
@@ -1033,6 +1035,8 @@ namespace Telegram.ViewModels
                                 continue;
                             }
                         }
+
+                        if (message.ChatId == update.ChatId && Tau.UI.TauDeletedMessageHelper.TryKeep(message, tauKept)) { Handle(message, bubble => bubble.UpdateMessage(message), service => service.UpdateMessage(message)); continue; } // Regram
 
                         if (message.ChatId == update.ChatId && table.Contains(message.Id))
                         {

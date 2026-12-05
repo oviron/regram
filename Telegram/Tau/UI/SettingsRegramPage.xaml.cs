@@ -41,8 +41,9 @@ namespace Telegram.Tau.UI
             GhostReadOnReply.Content = TauStrings.Get("GhostReadOnReplyTitle");
             GhostScheduleSend.Content = TauStrings.Get("GhostScheduleSendTitle");
             GhostAutoOffline.Content = TauStrings.Get("GhostAutoOfflineTitle");
-            DeletedMessages.Content = TauStrings.Get("DeletedMessagesTitle");
-            EditHistory.Content = TauStrings.Get("EditHistoryTitle");
+            DeletedMessages.Content = TauStrings.Get("SaveDeletedMessagesTitle");
+            EditHistory.Content = TauStrings.Get("SaveEditHistoryTitle");
+            ClearAllDeleted.Content = TauStrings.Get("ClearAllDeletedTitle");
             ContentProtection.Content = TauStrings.Get("ContentProtectionTitle");
             ViewOnce.Content = TauStrings.Get("ViewOnceTitle");
 
@@ -78,8 +79,9 @@ namespace Telegram.Tau.UI
                 new SettingsSearchPage(page, TauStrings.Get("GhostReadOnReplyTitle")),
                 new SettingsSearchPage(page, TauStrings.Get("GhostScheduleSendTitle")),
                 new SettingsSearchPage(page, TauStrings.Get("GhostAutoOfflineTitle")),
-                new SettingsSearchPage(page, TauStrings.Get("DeletedMessagesTitle")),
-                new SettingsSearchPage(page, TauStrings.Get("EditHistoryTitle")),
+                new SettingsSearchPage(page, TauStrings.Get("SaveDeletedMessagesTitle")),
+                new SettingsSearchPage(page, TauStrings.Get("SaveEditHistoryTitle")),
+                new SettingsSearchPage(page, TauStrings.Get("ClearAllDeletedTitle")),
                 new SettingsSearchPage(page, TauStrings.Get("ContentProtectionTitle")),
                 new SettingsSearchPage(page, TauStrings.Get("ViewOnceTitle"))
             });

@@ -178,4 +178,40 @@
   <data name="GhostToastOff" xml:space="preserve">
     <value>Ghost Mode is off</value>
   </data>
+  <data name="SaveDeletedMessagesTitle" xml:space="preserve">
+    <value>Save Deleted Messages</value>
+  </data>
+  <data name="SaveEditHistoryTitle" xml:space="preserve">
+    <value>Save Edit History</value>
+  </data>
+  <data name="ClearAllDeletedTitle" xml:space="preserve">
+    <value>Clear All Deleted Messages</value>
+  </data>
+  <data name="ClearAllDeletedConfirm" xml:space="preserve">
+    <value>Remove every saved deleted message of this account from this device? This cannot be undone.</value>
+  </data>
+  <data name="ClearDeletedTitle" xml:space="preserve">
+    <value>Clear Deleted Messages</value>
+  </data>
+  <data name="ClearDeletedConfirm" xml:space="preserve">
+    <value>Click Again to Clear</value>
+  </data>
+  <data name="DeletedMessagesEmpty" xml:space="preserve">
+    <value>No deleted messages are saved for this chat.</value>
+  </data>
+  <data name="DeletedAtFormat" xml:space="preserve">
+    <value>Deleted {0}</value>
+  </data>
+  <data name="EditedAtFormat" xml:space="preserve">
+    <value>Edited {0}</value>
+  </data>
+  <data name="EditHistoryCurrent" xml:space="preserve">
+    <value>Current version</value>
+  </data>
+  <data name="EditHistoryVersionFormat" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="DeletedMediaSaved" xml:space="preserve">
+    <value>(saved copy)</value>
+  </data>
 </root>

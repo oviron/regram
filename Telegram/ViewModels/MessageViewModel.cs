@@ -530,7 +530,11 @@ namespace Telegram.ViewModels
             RestrictionInfo = message.RestrictionInfo;
             SummaryLanguageCode = message.SummaryLanguageCode;
             AutoDeleteIn = message.AutoDeleteIn;
+            TauDeletedAt = Tau.UI.TauDeletedMessageHelper.GetDeletedAt(message); // Regram
         }
+
+        public long TauDeletedAt { get; set; } // Regram
+        public bool IsTauDeleted => TauDeletedAt != 0; // Regram
 
         public Object GetSender()
         {

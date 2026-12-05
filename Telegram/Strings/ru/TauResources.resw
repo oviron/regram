@@ -178,4 +178,40 @@
   <data name="GhostToastOff" xml:space="preserve">
     <value>Режим призрака выключен</value>
   </data>
+  <data name="SaveDeletedMessagesTitle" xml:space="preserve">
+    <value>Сохранять удалённые сообщения</value>
+  </data>
+  <data name="SaveEditHistoryTitle" xml:space="preserve">
+    <value>Сохранять историю правок</value>
+  </data>
+  <data name="ClearAllDeletedTitle" xml:space="preserve">
+    <value>Очистить все удалённые сообщения</value>
+  </data>
+  <data name="ClearAllDeletedConfirm" xml:space="preserve">
+    <value>Удалить с этого устройства все сохранённые удалённые сообщения этого аккаунта? Это действие нельзя отменить.</value>
+  </data>
+  <data name="ClearDeletedTitle" xml:space="preserve">
+    <value>Очистить удалённые сообщения</value>
+  </data>
+  <data name="ClearDeletedConfirm" xml:space="preserve">
+    <value>Нажмите ещё раз для очистки</value>
+  </data>
+  <data name="DeletedMessagesEmpty" xml:space="preserve">
+    <value>Для этого чата нет сохранённых удалённых сообщений.</value>
+  </data>
+  <data name="DeletedAtFormat" xml:space="preserve">
+    <value>Удалено {0}</value>
+  </data>
+  <data name="EditedAtFormat" xml:space="preserve">
+    <value>Изменено {0}</value>
+  </data>
+  <data name="EditHistoryCurrent" xml:space="preserve">
+    <value>Текущая версия</value>
+  </data>
+  <data name="EditHistoryVersionFormat" xml:space="preserve">
+    <value>Версия {0}</value>
+  </data>
+  <data name="DeletedMediaSaved" xml:space="preserve">
+    <value>(копия сохранена)</value>
+  </data>
 </root>
