@@ -464,6 +464,8 @@ namespace Telegram.Views
         {
             this.BeginOnUIThread(() =>
             {
+                UpdateGhostToggle();
+
                 if (Stories == null)
                 {
                     return;
@@ -2925,6 +2927,43 @@ namespace Telegram.Views
         private void Lock_Click(object sender, RoutedEventArgs e)
         {
             ViewModel.Passcode.Lock(false);
+        }
+
+        // Regram: Ghost Mode quick toggle. Ctrl+Shift+G is a XAML accelerator on the button rather
+        // than a ShortcutCommand, so it is gone with the button whenever consent is missing.
+        private void GhostToggle_Click(object sender, RoutedEventArgs e)
+        {
+            Tau.UI.SettingsRegramViewModel.ToggleGhost(_clientService, ViewModel.Aggregator);
+        }
+
+        private void GhostToggle_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+        {
+            args.Handled = true;
+
+            if (Tau.UI.SettingsRegramViewModel.ToggleGhost(_clientService, ViewModel.Aggregator) is bool enabled)
+            {
+                ToastPopup.Show(XamlRoot, Tau.Core.TauStrings.Get(enabled ? "GhostToastOn" : "GhostToastOff"));
+            }
+        }
+
+        private void UpdateGhostToggle()
+        {
+            var enabled = Tau.UI.SettingsRegramViewModel.IsGhostEnabled(_clientService);
+            var text = Tau.Core.TauStrings.Get(enabled ? "GhostToggleOn" : "GhostToggleOff");
+
+            GhostToggle.Visibility = Tau.Core.TauSettings.DangerousFeaturesAllowed ? Visibility.Visible : Visibility.Collapsed;
+            GhostToggle.Glyph = enabled ? "\uED1A" : "\uE890";
+            ToolTipService.SetToolTip(GhostToggle, text);
+            AutomationProperties.SetName(GhostToggle, text);
+
+            if (enabled && BootStrapper.Current.Resources.TryGetValue("AccentFillColorDefaultBrush", out var accent) && accent is Brush brush)
+            {
+                GhostToggle.Foreground = brush;
+            }
+            else
+            {
+                GhostToggle.ClearValue(ForegroundProperty);
+            }
         }
 
         private void Settings_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)

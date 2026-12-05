@@ -130,4 +130,52 @@
   <data name="SecretChatsViewOnceWarning" xml:space="preserve">
     <value>Warning: this also applies to secret chats. The sender explicitly chose end-to-end encrypted, self-destructing media and expects it to disappear after viewing. Keeping it breaks that expectation and the sender's privacy, and further increases the risk of account restriction. Enable this only if you fully understand and accept these consequences.</value>
   </data>
+  <data name="GhostModeFooter" xml:space="preserve">
+    <value>Ghost Mode settings apply to the current account only.</value>
+  </data>
+  <data name="GhostHideOnlineTitle" xml:space="preserve">
+    <value>Hide Online Status</value>
+  </data>
+  <data name="GhostHideReadReceiptsTitle" xml:space="preserve">
+    <value>Don't Send Read Receipts</value>
+  </data>
+  <data name="GhostHideTypingTitle" xml:space="preserve">
+    <value>Don't Send Typing Status</value>
+  </data>
+  <data name="GhostHideContentOpenedTitle" xml:space="preserve">
+    <value>Don't Mark Voice, Video and View-Once Messages as Opened</value>
+  </data>
+  <data name="GhostHideStoriesTitle" xml:space="preserve">
+    <value>Don't Mark Stories as Viewed</value>
+  </data>
+  <data name="GhostHideChannelViewsTitle" xml:space="preserve">
+    <value>Don't Count Channel Post Views</value>
+  </data>
+  <data name="GhostReadOnReplyTitle" xml:space="preserve">
+    <value>Mark as Read When Replying</value>
+  </data>
+  <data name="GhostScheduleSendTitle" xml:space="preserve">
+    <value>Send as Scheduled Message (+12 s)</value>
+  </data>
+  <data name="GhostAutoOfflineTitle" xml:space="preserve">
+    <value>Go Offline After Sending</value>
+  </data>
+  <data name="GhostAutoOfflineNever" xml:space="preserve">
+    <value>Never</value>
+  </data>
+  <data name="GhostSecondsFormat" xml:space="preserve">
+    <value>{0} s</value>
+  </data>
+  <data name="GhostToggleOn" xml:space="preserve">
+    <value>Ghost Mode: On (Ctrl+Shift+G)</value>
+  </data>
+  <data name="GhostToggleOff" xml:space="preserve">
+    <value>Ghost Mode: Off (Ctrl+Shift+G)</value>
+  </data>
+  <data name="GhostToastOn" xml:space="preserve">
+    <value>Ghost Mode is on</value>
+  </data>
+  <data name="GhostToastOff" xml:space="preserve">
+    <value>Ghost Mode is off</value>
+  </data>
 </root>

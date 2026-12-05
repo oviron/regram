@@ -42,6 +42,22 @@ namespace Telegram.Tau.Core
             ["ContentProtectionTitle"] = "Bypass Content Protection",
             ["ViewOnceTitle"] = "Keep View-Once Media",
             ["SecretChatsViewOnceWarning"] = "Warning: this also applies to secret chats. The sender explicitly chose end-to-end encrypted, self-destructing media and expects it to disappear after viewing. Keeping it breaks that expectation and the sender's privacy, and further increases the risk of account restriction. Enable this only if you fully understand and accept these consequences.",
+            ["GhostModeFooter"] = "Ghost Mode settings apply to the current account only.",
+            ["GhostHideOnlineTitle"] = "Hide Online Status",
+            ["GhostHideReadReceiptsTitle"] = "Don't Send Read Receipts",
+            ["GhostHideTypingTitle"] = "Don't Send Typing Status",
+            ["GhostHideContentOpenedTitle"] = "Don't Mark Voice, Video and View-Once Messages as Opened",
+            ["GhostHideStoriesTitle"] = "Don't Mark Stories as Viewed",
+            ["GhostHideChannelViewsTitle"] = "Don't Count Channel Post Views",
+            ["GhostReadOnReplyTitle"] = "Mark as Read When Replying",
+            ["GhostScheduleSendTitle"] = "Send as Scheduled Message (+12 s)",
+            ["GhostAutoOfflineTitle"] = "Go Offline After Sending",
+            ["GhostAutoOfflineNever"] = "Never",
+            ["GhostSecondsFormat"] = "{0} s",
+            ["GhostToggleOn"] = "Ghost Mode: On (Ctrl+Shift+G)",
+            ["GhostToggleOff"] = "Ghost Mode: Off (Ctrl+Shift+G)",
+            ["GhostToastOn"] = "Ghost Mode is on",
+            ["GhostToastOff"] = "Ghost Mode is off",
         };
 
 #if WINDOWS_UWP

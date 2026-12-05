@@ -30,7 +30,17 @@ namespace Telegram.Tau.UI
             OledMode.Content = TauStrings.Get("OledModeTitle");
 
             DangerousSection.Header = TauStrings.Get("SettingsDangerousSection");
+            DangerousSection.Footer = TauStrings.Get("GhostModeFooter");
             GhostMode.Content = TauStrings.Get("GhostModeTitle");
+            GhostHideOnline.Content = TauStrings.Get("GhostHideOnlineTitle");
+            GhostHideReadReceipts.Content = TauStrings.Get("GhostHideReadReceiptsTitle");
+            GhostHideTyping.Content = TauStrings.Get("GhostHideTypingTitle");
+            GhostHideContentOpened.Content = TauStrings.Get("GhostHideContentOpenedTitle");
+            GhostHideStories.Content = TauStrings.Get("GhostHideStoriesTitle");
+            GhostHideChannelViews.Content = TauStrings.Get("GhostHideChannelViewsTitle");
+            GhostReadOnReply.Content = TauStrings.Get("GhostReadOnReplyTitle");
+            GhostScheduleSend.Content = TauStrings.Get("GhostScheduleSendTitle");
+            GhostAutoOffline.Content = TauStrings.Get("GhostAutoOfflineTitle");
             DeletedMessages.Content = TauStrings.Get("DeletedMessagesTitle");
             EditHistory.Content = TauStrings.Get("EditHistoryTitle");
             ContentProtection.Content = TauStrings.Get("ContentProtectionTitle");
@@ -59,6 +69,15 @@ namespace Telegram.Tau.UI
                 new SettingsSearchPage(page, TauStrings.Get("SettingsDangerousSection")),
                 new SettingsSearchPage(page, TauStrings.Get("SettingsReconsider")),
                 new SettingsSearchPage(page, TauStrings.Get("GhostModeTitle")),
+                new SettingsSearchPage(page, TauStrings.Get("GhostHideOnlineTitle")),
+                new SettingsSearchPage(page, TauStrings.Get("GhostHideReadReceiptsTitle")),
+                new SettingsSearchPage(page, TauStrings.Get("GhostHideTypingTitle")),
+                new SettingsSearchPage(page, TauStrings.Get("GhostHideContentOpenedTitle")),
+                new SettingsSearchPage(page, TauStrings.Get("GhostHideStoriesTitle")),
+                new SettingsSearchPage(page, TauStrings.Get("GhostHideChannelViewsTitle")),
+                new SettingsSearchPage(page, TauStrings.Get("GhostReadOnReplyTitle")),
+                new SettingsSearchPage(page, TauStrings.Get("GhostScheduleSendTitle")),
+                new SettingsSearchPage(page, TauStrings.Get("GhostAutoOfflineTitle")),
                 new SettingsSearchPage(page, TauStrings.Get("DeletedMessagesTitle")),
                 new SettingsSearchPage(page, TauStrings.Get("EditHistoryTitle")),
                 new SettingsSearchPage(page, TauStrings.Get("ContentProtectionTitle")),
