@@ -357,6 +357,7 @@ namespace Telegram.Controls.Chats
 
             var dark = ActualTheme == ElementTheme.Dark;
             var variant = dark ? _dark : _light;
+            if (Telegram.Tau.Themes.TauOledService.TrySuppressWallpaper(out Background oled)) variant = new Variant(null, oled, 0); // Regram
 
             if (variant.Background == null)
             {

@@ -55,6 +55,7 @@ namespace Telegram.Views.Settings
             }
 
             BackgroundControl.Update(ViewModel.ClientService, ViewModel.Aggregator);
+            List.IsEnabled = Telegram.Tau.Themes.TauOledService.CanChangeTheme; // Regram
 
             _background ??= new MessageBubbleBackgroundCoordinator(Bubbles, ViewModel.Window);
             _background.Attach(Message2);

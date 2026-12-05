@@ -889,7 +889,13 @@ namespace Telegram.Navigation
 
         partial void SetBackdropMaterial(WindowPresenter content)
         {
+            if (Telegram.Tau.Themes.TauOledService.TrySuppressBackdrop(content)) return; // Regram
             Microsoft.UI.Xaml.Controls.BackdropMaterial.SetApplyToRootOrPageBackground(content, true);
+        }
+
+        internal void UpdateBackdropMaterial() // Regram: re-applied when OLED mode toggles
+        {
+            if (_contentMaterial && _content != null) SetBackdropMaterial(_content);
         }
 
         /// <summary>
