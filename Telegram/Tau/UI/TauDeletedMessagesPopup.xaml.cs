@@ -62,12 +62,12 @@ namespace Telegram.Tau.UI
 
             foreach (var item in saved)
             {
-                var sender = GetSenderName(clientService, item);
-                var header = sender + " · " + TauDeletedMessageHelper.FormatDateTime(item.Date)
+                var senderLabel = GetSenderName(clientService, item);
+                var header = senderLabel + " · " + TauDeletedMessageHelper.FormatDateTime(item.Date)
                     + " · " + TauStrings.Format("DeletedAtFormat", TauDeletedMessageHelper.FormatDateTime(item.DeletedAt ?? 0));
                 var text = TauDeletedMessageHelper.BuildText(item.Text, null, item.ContentType, item.MediaMetadataJson, item.SavedMediaPath).Text;
 
-                entries.Add(new Entry(header, text, sender + "\n" + text));
+                entries.Add(new Entry(header, text, senderLabel + "\n" + text));
             }
 
             _entries = entries;

@@ -138,13 +138,28 @@ namespace Telegram.Tau.UI
                 }
 
                 var injected = new List<Message>();
+                var cursor = upperExclusive;
 
-                foreach (var item in clientService.GetTauDeletedMessages(chat.Id, limit, upperExclusive))
+                while (true)
                 {
-                    if (item.MessageId > lowerExclusive && !ids.Contains(item.MessageId))
+                    var saved = clientService.GetTauDeletedMessages(chat.Id, limit, cursor);
+
+                    foreach (var item in saved)
                     {
-                        injected.Add(Reconstruct(clientService, chat, item));
+                        if (item.MessageId > lowerExclusive && !ids.Contains(item.MessageId))
+                        {
+                            injected.Add(Reconstruct(clientService, chat, item));
+                        }
                     }
+
+                    // The start of the history owns everything below it, so a full read goes on
+                    // past the limit. A first load stops at its one page, the rest come with paging.
+                    if (limit != 2000 || saved.Count < limit || saved[^1].MessageId <= lowerExclusive)
+                    {
+                        break;
+                    }
+
+                    cursor = saved[^1].MessageId;
                 }
 
                 if (injected.Count == 0)
@@ -262,6 +277,38 @@ namespace Telegram.Tau.UI
             if (viewModel?.Items == null)
             {
                 return;
+            }
+
+            // An album keeps its live items: only the deleted ones are taken out of it.
+            foreach (var item in viewModel.Items.Where(x => !x.IsTauDeleted && x.Content is MessageAlbum).ToList())
+            {
+                var album = item.Content as MessageAlbum;
+                var removed = false;
+
+                for (int k = album.Messages.Count - 1; k >= 0; k--)
+                {
+                    if (album.Messages[k].IsTauDeleted)
+                    {
+                        album.Messages.RemoveAt(k);
+                        removed = true;
+                    }
+                }
+
+                if (!removed)
+                {
+                    continue;
+                }
+                else if (album.Messages.Count == 0)
+                {
+                    item.TauDeletedAt = 1;
+                }
+                else
+                {
+                    // As the upstream handling of an album that lost some of its items.
+                    album.Invalidate();
+                    item.UpdateAlbum(album.Messages[0]);
+                    viewModel.Handle(new UpdateMessageContent(item.ChatId, item.Id, album));
+                }
             }
 
             // Removing an item can take a separator next to it along, so no index is reused.
