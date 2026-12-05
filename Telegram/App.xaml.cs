@@ -71,6 +71,7 @@ namespace Telegram
         public App()
         {
             AppSettings.Initialize();
+            Tau.Core.TauSettings.Initialize(); // Regram
 #if !NET9_0_OR_GREATER
             Native.GarbageCollectionMonitor.Initialize(GC.Collect, AppSettings.Diagnostics.DisableXamlGcCollect, AppSettings.Diagnostics.DisableMemoryPressure);
 #endif

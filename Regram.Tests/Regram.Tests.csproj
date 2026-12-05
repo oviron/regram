@@ -5,6 +5,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,6 +18,7 @@
     <PackageReference Include="SQLitePCLRaw.bundle_winsqlite3" Version="2.1.11" />
   </ItemGroup>
 
-  <!-- Link future pure C# sources from Telegram/Tau/Core directly with Compile Include.
-       Do not reference Telegram.Modern.csproj: tests must not build UWP/XAML. -->
+  <ItemGroup>
+    <Compile Include="..\Telegram\Tau\Core\TauSettings*.cs" />
+  </ItemGroup>
 </Project>
