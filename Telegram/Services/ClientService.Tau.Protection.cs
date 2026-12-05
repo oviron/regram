@@ -188,12 +188,12 @@ namespace Telegram.Services
             }
             if (update is UpdateNewMessage received) CaptureTauProtectionMessage(received.Message);
             else if (update is UpdateFile file) OnTauProtectionFile(file.File);
-            else if (update is UpdateMessageContentOpened opened) _ = GetTauKeptMedia(opened.ChatId, opened.MessageId);
+            else if (update is UpdateMessageContentOpened opened) EnqueueTauKeptMedia(opened.ChatId, opened.MessageId);
             else if (update is UpdateMessageContent edited)
             {
                 // Resolve by message identity, even after TDLib has deleted its file and ID.
                 if (edited.NewContent is MessageExpiredPhoto or MessageExpiredVideo or MessageExpiredVoiceNote or MessageExpiredVideoNote)
-                    _ = GetTauKeptMedia(edited.ChatId, edited.MessageId);
+                    EnqueueTauKeptMedia(edited.ChatId, edited.MessageId);
                 else
                 {
                     lock (_tauProtectionSync)
@@ -292,7 +292,7 @@ namespace Telegram.Services
                     var secret = TauSecretChat(open.ChatId);
                     // Unknown chat type fails closed for retention and for the outgoing receipt.
                     if (secret != null && !ViewOnceKeeper.CanRetain(snapshot, secret)) return false;
-                    _ = ReadTauKeptMedia(open.ChatId, open.MessageId, generation);
+                    EnqueueTauKeptMedia(open.ChatId, open.MessageId, generation);
                     CompleteTau(handler, new Ok());
                     return true;
                 }
@@ -328,14 +328,32 @@ namespace Telegram.Services
                         && _tauOrdinaryMessages.Contains((open.ChatId, open.MessageId));
                 }
                 if (ordinary) { Send(open, Complete); return; }
-                _ = ReadTauKeptMedia(open.ChatId, open.MessageId, generation);
+                EnqueueTauKeptMedia(open.ChatId, open.MessageId, generation);
                 if (result is Error error) RecordTauProtectionError(new IOException(error.Message));
             }
             catch (Exception error) { RecordTauProtectionError(error); }
             Complete(new Ok());
         }
 
-        /// <summary>P5.2 gallery/save-as facade; no TDLib file ID or suggested filename is needed.</summary>
+        // Receive/Send paths only enqueue. Own the fallback metadata before deletion can untrack it.
+        private void EnqueueTauKeptMedia(long chatId, long messageId, long? expectedGeneration = null)
+        {
+            lock (_tauProtectionSync)
+            {
+                var generation = _tauProtectionGeneration;
+                if (!_tauProtectionRunning || (expectedGeneration.HasValue && expectedGeneration.Value != generation)) return;
+                TauCopyItem? pending = null;
+                if (_tauViewOnce.TryGetValue((chatId, messageId), out var tracked))
+                {
+                    pending = tracked.Item;
+                    if (_tauProtectionFiles.TryGetValue(tracked.FileId, out var file))
+                        pending = pending with { LocalPath = file.Path, IsDownloadingCompleted = true, Size = file.Size };
+                }
+                _tauKeeperQueue.Enqueue(() => ResolveTauKeptMediaCore(chatId, messageId, generation, pending), RecordTauProtectionError);
+            }
+        }
+
+        /// <summary>P5.2 gallery/save-as query; waits for FIFO/disk work. Never call from TDLib receive or Send/OpenMessageContent.</summary>
         public (KeptMediaEntry Entry, string Path)? GetTauKeptMedia(long chatId, long messageId)
         {
             long generation;

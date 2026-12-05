@@ -434,7 +434,8 @@ namespace Regram.Tests
                 "voice" => new Telegram.Td.Api.MessageExpiredVoiceNote(),
                 _ => new Telegram.Td.Api.MessageExpiredVideoNote()
             }));
-            // The update must finish preserving BEFORE TDLib is allowed to remove its source.
+            // Ingress only queues preservation; the worker must finish before the source is removed.
+            client.DrainKeeperForTest();
             System.IO.File.Delete(file.Local.Path);
             var kept = Assert.NotNull(client.GetTauKeptMedia(10, 1));
             Assert.Equal("complete bytes", System.IO.File.ReadAllText(kept.Path));
@@ -451,6 +452,7 @@ namespace Regram.Tests
             client.DrainKeeperForTest(); Assert.NotNull(client.LastTauProtectionError);
             System.IO.File.WriteAllText(source, "complete bytes");
             client.Incoming(new Telegram.Td.Api.UpdateMessageContentOpened(10, 1));
+            client.DrainKeeperForTest();
             System.IO.File.Delete(source);
             Assert.NotNull(client.GetTauKeptMedia(10, 1));
         }
@@ -463,13 +465,14 @@ namespace Regram.Tests
             client.Incoming(new Telegram.Td.Api.UpdateNewMessage { Message = Message(TauCopyKind.Photo, chat: 11) });
             client.DrainKeeperForTest(); Configure(false, keeper, secret);
             client.Incoming(new Telegram.Td.Api.UpdateMessageContentOpened(11, 1));
+            client.DrainKeeperForTest();
             System.IO.File.Delete(Path.Combine(_root, "download-1"));
             Assert.Equal(keeper && secret, client.GetTauKeptMedia(11, 1).HasValue);
         }
 
         [Theory]
         [InlineData(false)] [InlineData(true)]
-        public async Task CommitFileReturnsWhileCopyIsBlockedAndOpenWaitsWithoutTrackingLock(bool openedUpdate)
+        public async Task CommitFileAndOpenReturnWhileCopyIsBlockedWithoutTrackingLock(bool openedUpdate)
         {
             var client = Client(); var message = Message(TauCopyKind.Photo);
             ((Telegram.Td.Api.MessagePhoto)message.Content).Photo.Sizes[0].Photo.Local.IsDownloadingCompleted = false;
@@ -513,14 +516,103 @@ namespace Regram.Tests
                     else Assert.IsType<Telegram.Td.Api.Ok>(await client.SendAsync(new Telegram.Td.Api.OpenMessageContent(10, 1)));
                 });
                 Assert.True(opening.Wait(TimeSpan.FromSeconds(5)));
-                await Task.WhenAny(open, Task.Delay(150));
-                Assert.False(open.IsCompleted);
+                await open.WaitAsync(TimeSpan.FromSeconds(5));
                 Assert.True(client.CanEnterProtectionLockForTest());
             }
             finally { release.Set(); await Task.WhenAll(commit, open).WaitAsync(TimeSpan.FromSeconds(10)); }
+            client.DrainKeeperForTest();
             System.IO.File.Delete(completedFile.Local.Path);
             Assert.NotNull(client.GetTauKeptMedia(10, 1));
             Assert.Empty(client.Requests);
+        }
+
+        [Theory]
+        [InlineData("opened", false)] [InlineData("opened", true)]
+        [InlineData("photo", false)] [InlineData("photo", true)]
+        [InlineData("video", false)] [InlineData("video", true)]
+        [InlineData("voice", false)] [InlineData("voice", true)]
+        [InlineData("videoNote", false)] [InlineData("videoNote", true)]
+        [InlineData("send", false)] [InlineData("send", true)]
+        [InlineData("sendAsync", false)] [InlineData("sendAsync", true)]
+        [InlineData("metadata", false)] [InlineData("metadata", true)]
+        public async Task KeeperIngressReturnsWhileQueueIsStalledAndPreservesFallbackInFifoOrder(string ingress, bool cachedFile)
+        {
+            Configure(false, false);
+            var client = Client(); var message = Message(TauCopyKind.Photo);
+            var file = ((Telegram.Td.Api.MessagePhoto)message.Content).Photo.Sizes[0].Photo;
+            if (cachedFile) file.Local.IsDownloadingCompleted = false;
+            if (ingress != "metadata") client.Incoming(new Telegram.Td.Api.UpdateNewMessage { Message = message });
+            if (cachedFile) client.ParserFile(MediaFile());
+            client.DrainKeeperForTest(); // No earlier copy can satisfy the preservation assertion.
+            Configure(false, true);
+            var store = new ViewOnceKeeper(Path.Combine(_root, "Regram", "Kept"), 0, () => TauSettings.Current, "7:production");
+            client.InstallKeeperForTest(store);
+            using var paused = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            var order = new List<string>();
+            (KeptMediaEntry Entry, string Path)? kept = null;
+            client.EnqueueKeeperForTest(() =>
+            {
+                order.Add("busy"); paused.Set();
+                if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException("Queue not released");
+                order.Add("released");
+            });
+            Task dispatch = Task.CompletedTask;
+            int callbacks = 0;
+            try
+            {
+                Assert.True(paused.Wait(TimeSpan.FromSeconds(5)));
+                client.Response = _ => message;
+                dispatch = Task.Factory.StartNew(async () =>
+                {
+                    if (ingress == "opened") client.Incoming(new Telegram.Td.Api.UpdateMessageContentOpened(10, 1));
+                    else if (ingress == "send") client.Send(new Telegram.Td.Api.OpenMessageContent(10, 1), result =>
+                    {
+                        Assert.IsType<Telegram.Td.Api.Ok>(result); callbacks++;
+                    });
+                    else if (ingress is "sendAsync" or "metadata")
+                    {
+                        Assert.IsType<Telegram.Td.Api.Ok>(await client.SendAsync(new Telegram.Td.Api.OpenMessageContent(10, 1)));
+                        callbacks++;
+                    }
+                    else client.Incoming(new Telegram.Td.Api.UpdateMessageContent(10, 1, ingress switch
+                    {
+                        "photo" => new Telegram.Td.Api.MessageExpiredPhoto(),
+                        "video" => new Telegram.Td.Api.MessageExpiredVideo(),
+                        "voice" => new Telegram.Td.Api.MessageExpiredVoiceNote(),
+                        _ => new Telegram.Td.Api.MessageExpiredVideoNote()
+                    }));
+                }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap();
+                await dispatch.WaitAsync(TimeSpan.FromSeconds(5));
+                Assert.False(release.IsSet);
+                Assert.Equal(new[] { "busy" }, order);
+                Assert.Null(store.Resolve(10, 1));
+                Assert.True(client.CanEnterProtectionLockForTest());
+                // Later receive updates may delete tracking before this queued retry can run.
+                file.Local.Path = "mutated TDLib object";
+                client.Incoming(new Telegram.Td.Api.UpdateDeleteMessages { ChatId = 10, MessageIds = new long[] { 1 } });
+                client.EnqueueKeeperForTest(() =>
+                {
+                    // This checkpoint follows preservation in the same FIFO. A query facade
+                    // must not be used here: it could hide a missing retry by preserving itself.
+                    kept = store.Resolve(10, 1);
+                    order.Add(kept.HasValue ? "preserved" : "missing");
+                    System.IO.File.Delete(Path.Combine(_root, "download-1"));
+                });
+            }
+            finally
+            {
+                release.Set();
+                await dispatch.WaitAsync(TimeSpan.FromSeconds(10));
+                client.DrainKeeperForTest();
+            }
+            Assert.Equal(new[] { "busy", "released", "preserved" }, order);
+            Assert.NotNull(kept);
+            Assert.Equal("complete bytes", System.IO.File.ReadAllText(kept.Value.Path));
+            Assert.Null(client.LastTauProtectionError);
+            Assert.Equal(ingress is "send" or "sendAsync" or "metadata" ? 1 : 0, callbacks);
+            if (ingress == "metadata") Assert.IsType<Telegram.Td.Api.GetMessage>(Assert.Single(client.Requests));
+            else Assert.Empty(client.Requests);
         }
 
         [Theory]
@@ -648,6 +740,7 @@ namespace Regram.Tests
             var client = Client(); var message = Message(TauCopyKind.Photo);
             System.IO.File.Delete(Path.Combine(_root, "download-1")); client.Incoming(new Telegram.Td.Api.UpdateNewMessage { Message = message });
             Assert.IsType<Telegram.Td.Api.Ok>(await client.SendAsync(new Telegram.Td.Api.OpenMessageContent(10, 1)));
+            client.DrainKeeperForTest();
             Assert.NotNull(client.LastTauProtectionError); Assert.Empty(client.Requests);
         }
 
