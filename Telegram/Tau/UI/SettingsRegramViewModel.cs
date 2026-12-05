@@ -203,18 +203,26 @@ namespace Telegram.Tau.UI
             return options;
         }
 
-        private string _deletedMessagesStatus;
-        public string DeletedMessagesStatus
+        // Raw intent, like the Ghost rows: the whole section is hidden without consent.
+        public bool SaveDeletedMessages
         {
-            get => _deletedMessagesStatus;
-            set => Set(ref _deletedMessagesStatus, value);
+            get => TauSettings.Current.SaveDeletedMessagesRaw;
+            set => Update(settings => settings with { SaveDeletedMessagesRaw = value });
         }
 
-        private string _editHistoryStatus;
-        public string EditHistoryStatus
+        public bool SaveEditHistory
         {
-            get => _editHistoryStatus;
-            set => Set(ref _editHistoryStatus, value);
+            get => TauSettings.Current.SaveEditHistoryRaw;
+            set => Update(settings => settings with { SaveEditHistoryRaw = value });
+        }
+
+        public async void ClearAllDeletedMessages()
+        {
+            var confirm = await ShowPopupAsync(TauStrings.Get("ClearAllDeletedConfirm"), TauStrings.Get("ClearAllDeletedTitle"), Strings.OK, Strings.Cancel, destructive: true);
+            if (confirm == Telegram.Controls.ModalPopupResult.Primary && ClientService is ClientService clientService)
+            {
+                clientService.ClearAllTauDeletedMessages();
+            }
         }
 
         private string _contentProtectionStatus;
@@ -252,8 +260,7 @@ namespace Telegram.Tau.UI
             CorruptVisibility = settings.CorruptSettingsDetected ? Visibility.Visible : Visibility.Collapsed;
 
             RaiseGhostChanged();
-            DeletedMessagesStatus = Status(settings.SaveDeletedMessages);
-            EditHistoryStatus = Status(settings.SaveEditHistory);
+            RaiseStorageChanged();
             ContentProtectionStatus = Status(settings.BypassContentProtection);
             ViewOnceStatus = Status(settings.IgnoreViewOnceMedia);
         }
@@ -279,6 +286,12 @@ namespace Telegram.Tau.UI
             ClientService.Options.Online = true;
         }
 
+        private void RaiseStorageChanged()
+        {
+            RaisePropertyChanged(nameof(SaveDeletedMessages));
+            RaisePropertyChanged(nameof(SaveEditHistory));
+        }
+
         private void RaiseGhostChanged()
         {
             RaisePropertyChanged(nameof(GhostEnabled));
@@ -301,7 +314,11 @@ namespace Telegram.Tau.UI
         public void Handle(TauSettingsChanged update)
         {
             // The header toggle or Ctrl+Shift+G may change Ghost Mode while this page is open.
-            BeginOnUIThread(RaiseGhostChanged);
+            BeginOnUIThread(() =>
+            {
+                RaiseGhostChanged();
+                RaiseStorageChanged();
+            });
         }
 
         public static long GhostKey(IClientService clientService) => (long)clientService.Session.Id;

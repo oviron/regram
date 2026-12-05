@@ -1,0 +1,18 @@
+<controls:ModalPopup x:Class="Telegram.Tau.UI.TauEditHistoryPopup"
+                     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:controls="using:Telegram.Controls"
+                     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                     mc:Ignorable="d"
+                     DefaultButton="Primary"
+                     IsLightDismissEnabled="True">
+
+    <ScrollViewer x:Name="ScrollingHost"
+                  MaxHeight="480"
+                  VerticalScrollBarVisibility="Auto"
+                  VerticalScrollMode="Auto">
+        <StackPanel x:Name="Versions"
+                    Spacing="12" />
+    </ScrollViewer>
+</controls:ModalPopup>

@@ -3173,6 +3173,8 @@ namespace Telegram.Views
                 flyout.CreateFlyoutItem(_forumViewModel.CreateTopic, Strings.CreateTopic, Icons.Compose);
             }
 
+            Tau.UI.TauDeletedMessageHelper.AddDeletedMessagesItem(flyout, ViewModel); // Regram
+
             if (flyout.Items.Count > 0)
             {
                 ShowMenuAt(flyout, sender, sidebar);
@@ -3756,6 +3758,8 @@ namespace Telegram.Views
                     return;
                 }
             }
+
+            if (message.IsTauDeleted) { await Tau.UI.TauDeletedMessageHelper.ShowDeletedMenuAsync(flyout, ViewModel, message, sender, args); return; } // Regram
 
             var properties = await message.ClientService.SendAsync(new GetMessageProperties(message.ChatId, message.Id)) as MessageProperties;
             if (properties == null)
@@ -4410,6 +4414,7 @@ namespace Telegram.Views
                 };
             }
 
+            await Tau.UI.TauDeletedMessageHelper.AddEditHistoryItemAsync(flyout, ViewModel, message); // Regram
             flyout.ShowAt(sender, args, selectionEnd - selectionStart > 0 ? FlyoutShowMode.Transient : FlyoutShowMode.Auto);
         }
 

@@ -256,6 +256,7 @@ namespace Telegram.Controls.Messages
 
         public void Recycle()
         {
+            Opacity = 1.0; // Regram
             Message.Clear();
             Footer.UpdateMessage(null);
             //Media.Child = null;
@@ -290,6 +291,7 @@ namespace Telegram.Controls.Messages
         public void UpdateMessage(MessageViewModel message)
         {
             _message = message;
+            Opacity = message?.IsTauDeleted == true ? Tau.UI.TauDeletedMessageHelper.DeletedOpacity : 1.0; // Regram
 
             if (!_templateApplied)
             {

@@ -103,12 +103,17 @@
                         </controls:SettingsButton.Badge>
                     </controls:SettingsButton>
 
-                    <controls:SettingsButton x:Name="DeletedMessages"
-                                             Badge="{x:Bind ViewModel.DeletedMessagesStatus, Mode=OneWay}"
+                    <CheckBox x:Name="DeletedMessages"
+                              IsChecked="{x:Bind ViewModel.SaveDeletedMessages, Mode=TwoWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+
+                    <CheckBox x:Name="EditHistory"
+                              IsChecked="{x:Bind ViewModel.SaveEditHistory, Mode=TwoWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+
+                    <controls:SettingsButton x:Name="ClearAllDeleted"
+                                             Click="{x:Bind ViewModel.ClearAllDeletedMessages}"
                                              Glyph="&#xE74D;" />
-                    <controls:SettingsButton x:Name="EditHistory"
-                                             Badge="{x:Bind ViewModel.EditHistoryStatus, Mode=OneWay}"
-                                             Glyph="&#xE70F;" />
                     <controls:SettingsButton x:Name="ContentProtection"
                                              Badge="{x:Bind ViewModel.ContentProtectionStatus, Mode=OneWay}"
                                              Glyph="&#xE72E;" />
