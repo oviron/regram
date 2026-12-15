@@ -1,5 +1,6 @@
 // Copyright Regram contributors. Distributed under the GNU GPL v3.0.
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -12,6 +13,7 @@ using Windows.UI;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media;
+using AppAcrylicBrush = Microsoft.UI.Xaml.Media.AcrylicBrush;
 #if WINUI3
 using AcrylicBrush = Microsoft.UI.Xaml.Media.AcrylicBrush;
 #else
@@ -104,6 +106,18 @@ namespace Telegram.Tau.Themes
             ("AcrylicBackgroundFillColorDefaultBrush", SurfacePrimary),
             ("AcrylicInAppFillColorDefaultBrush", SurfacePrimary),
         };
+
+        // App.xaml owns these MUX brushes separately from the brushes rebuilt by Theme.Update.
+        private static readonly string[] AppAcrylicKeys =
+        {
+            "MenuFlyoutPresenterInAppBackground",
+            "AcrylicToastFillColorBaseBrush",
+            "PageSubHeaderBackgroundBrush2",
+        };
+
+        // Keep each window's XAML objects on their UI thread until OLED is switched off.
+        [ThreadStatic]
+        private static Dictionary<AppAcrylicBrush, (Color Tint, Color Fallback, double Opacity, double? Luminosity)>? _appAcrylics;
 
         private static readonly bool ForegroundAccessible =
             TauOledState.MeetsWcagAA(Foreground, Background)
@@ -348,10 +362,59 @@ namespace Telegram.Tau.Themes
             }
         }
 
-        /// <summary>Recolours the dark dictionary Theme has just written. A no-op otherwise.</summary>
+        private static void SyncAppAcrylics(bool oled)
+        {
+            if (!oled)
+            {
+                if (_appAcrylics != null)
+                {
+                    foreach (var (brush, saved) in _appAcrylics)
+                    {
+                        brush.TintColor = saved.Tint;
+                        brush.FallbackColor = saved.Fallback;
+                        brush.TintOpacity = saved.Opacity;
+                        brush.TintLuminosityOpacity = saved.Luminosity;
+                    }
+
+                    _appAcrylics = null;
+                }
+                return;
+            }
+
+            // OLED forces dark, which App.xaml names Default. Leave Light untouched.
+            var themes = Application.Current?.Resources?.ThemeDictionaries;
+            if (themes == null || !themes.TryGetValue("Default", out var value) || value is not ResourceDictionary dark)
+            {
+                return;
+            }
+
+            _appAcrylics ??= new();
+            foreach (var key in AppAcrylicKeys)
+            {
+                if (dark.TryGetValue(key, out var item) && item is AppAcrylicBrush brush)
+                {
+                    // Repeated theme updates must preserve the first pre-OLED values.
+                    _appAcrylics.TryAdd(brush, (brush.TintColor, brush.FallbackColor,
+                        brush.TintOpacity, brush.TintLuminosityOpacity));
+                    brush.TintColor = Colors.Black;
+                    brush.FallbackColor = Colors.Black;
+                    brush.TintOpacity = 1.0;
+                    brush.TintLuminosityOpacity = 1.0;
+                }
+            }
+        }
+
+        /// <summary>Syncs App.xaml and recolours the dark dictionary Theme has just written.</summary>
         public static void Apply(TelegramTheme requested, ResourceDictionary target)
         {
-            if (requested != TelegramTheme.Dark || !IsEnabled)
+            if (requested != TelegramTheme.Dark)
+            {
+                return;
+            }
+
+            var oled = IsEnabled;
+            SyncAppAcrylics(oled);
+            if (!oled)
             {
                 return;
             }
@@ -426,6 +489,7 @@ namespace Telegram.Tau.Themes
             {
                 // At cold start Theme.Apply runs before App.xaml finishes merging our dictionary.
                 SyncFluentSurfaces(true);
+                SyncAppAcrylics(true);
                 Microsoft.UI.Xaml.Controls.BackdropMaterial.SetApplyToRootOrPageBackground(root, false);
                 root.Background = new SolidColorBrush(ToColor(Background));
                 Suppressed.AddOrUpdate(root, Marker);

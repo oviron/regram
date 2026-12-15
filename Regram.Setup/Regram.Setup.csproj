@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishSelfContained>true</PublishSelfContained>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="Exists('..\assets\regram.ico')">
+    <ApplicationIcon>..\assets\regram.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(BundlePath)' != '' and Exists('$(BundlePath)')">
+    <EmbeddedResource Include="$(BundlePath)" LogicalName="Regram.msixbundle" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(CertPath)' != '' and Exists('$(CertPath)')">
+    <EmbeddedResource Include="$(CertPath)" LogicalName="Regram.cer" />
+  </ItemGroup>
+</Project>
