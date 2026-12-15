@@ -1,3 +1,4 @@
+using Telegram.Tau.Core;
 //
 // Copyright (c) Fela Ameghino 2015-2026
 //
@@ -705,7 +706,7 @@ namespace Telegram.Services
             set
             {
                 AppSettings.VolumeLevel = value;
-                Run(player => player.Volume = value);
+                Run(player => player.Volume = TauVolumeHelper.ToPerceptualGain(value)); // Regram
             }
         }
 
