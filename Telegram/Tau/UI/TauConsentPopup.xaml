@@ -5,12 +5,28 @@
                      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                      mc:Ignorable="d"
+                     CornerRadius="8"
+                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                      DefaultButton="Primary"
                      IsLightDismissEnabled="False"
                      IsDismissButtonVisible="False"
                      SecondaryButtonStyle="{StaticResource DangerButtonStyle}">
 
-    <TextBlock x:Name="Body"
-               TextWrapping="Wrap"
-               Style="{StaticResource BodyTextBlockStyle}" />
+    <!-- The template's title is one line, which cuts the longer translations off. -->
+    <controls:ModalPopup.TitleTemplate>
+        <DataTemplate>
+            <TextBlock Text="{Binding}"
+                       TextWrapping="Wrap"
+                       MaxLines="0"
+                       FontSize="20"
+                       FontWeight="SemiBold"
+                       Margin="0,0,24,0" />
+        </DataTemplate>
+    </controls:ModalPopup.TitleTemplate>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <TextBlock x:Name="Body"
+                   TextWrapping="Wrap"
+                   Style="{StaticResource BodyTextBlockStyle}" />
+    </ScrollViewer>
 </controls:ModalPopup>
