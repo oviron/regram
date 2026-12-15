@@ -570,6 +570,8 @@
             </LinearGradientBrush>
 
             <ResourceDictionary.MergedDictionaries>
+                <!-- Regram -->
+                <ResourceDictionary Source="ms-appx:///Tau/Themes/TauFluentTheme.xaml" />
                 <common:Theme />
                 <ResourceDictionary Source="ms-appx:///Themes/CommonStyles.xaml" />
                 <ResourceDictionary Source="ms-appx:///Themes/Accent.xaml" />
@@ -580,7 +582,6 @@
                 <ResourceDictionary Source="ms-appx:///Themes/BadgeButton_themeresources.xaml" />
                 <ResourceDictionary Source="ms-appx:///Themes/TextBox_themeresources.xaml" />
                 <themes:Messages />
-                <ResourceDictionary Source="ms-appx:///Tau/Themes/TauFluentTheme.xaml" /> <!-- // Regram -->
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>
