@@ -1,68 +1,143 @@
-<p align="center">
-<a href="https://apps.microsoft.com/detail/9n97zckpd60q">
-<img src="/Telegram/Assets/Logos/StoreLogo.scale-200.png" width="96" height="96" alt="Unigram logo">
-</a>
+<div align="center">
+
+<img src="assets/icon-1024.png" alt="Regram" width="128" height="128">
+
+# Regram
+
+**Native Windows 11 Telegram client with Fluent Design 2, Ghost Mode, saved deleted messages, and edit history.**
+
+**English** · [Русский](README.ru.md)
+
+<p>
+  <a href="https://github.com/oviron/regram/releases/latest"><img src="https://img.shields.io/github/v/release/oviron/regram?include_prereleases&style=flat-square&color=4C8AD9&logo=github" alt="Latest Release"></a>
+  <a href="https://github.com/oviron/regram/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/oviron/regram/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="CI Status"></a>
+  <a href="https://github.com/oviron/regram/releases/latest"><img src="https://img.shields.io/badge/platform-Windows%2011%20%7C%20.NET%2011-1A2028?style=flat-square&logo=windows11" alt="Platform"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/oviron/regram?style=flat-square&color=2B6CB0" alt="GPL-3.0 License"></a>
 </p>
 
-<h1 align="center">Unigram</h1>
-
-<p align="center">
-  <b>Telegram, built for Windows.</b>
-  <br>
-  Native, fast, and designed to feel right at home on Windows 10 and 11.
+<p>
+  <a href="#features">Features</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#install--auto-updates">Install</a> ·
+  <a href="#risks--privacy">Risks & Privacy</a> ·
+  <a href="#how-the-fork-is-organized">Architecture</a> ·
+  <a href="#building-from-source">Build</a>
 </p>
 
-<p align="center">
-  <a href="https://apps.microsoft.com/detail/9n97zckpd60q">
-    <img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Get it from Microsoft">
-  </a>
-</p>
+<br>
 
-<p align="center">
-  <a href="https://github.com/TelegramMessenger/Unigram/releases"><img src="https://img.shields.io/github/v/release/TelegramMessenger/Unigram?label=release&color=2AABEE" alt="Latest release"></a>
-  <a href="https://t.me/unigram"><img src="https://img.shields.io/badge/news-t.me%2Funigram-2AABEE?logo=telegram" alt="Unigram News"></a>
-  <a href="https://translations.telegram.org/en/Unigram"><img src="https://img.shields.io/badge/languages-30%2B-2AABEE" alt="30+ languages"></a>
-</p>
+<img src="docs/screenshots/regram-hero-dark.png" alt="Regram — Fluent 2 Cool Slate UI on Windows 11" width="840">
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="/Screenshots/Screen.dark.png">
-    <img src="/Screenshots/Screen.light.png" alt="Unigram showing the chat list and a group chat">
-  </picture>
-</p>
+</div>
 
-## Why Unigram
+---
 
-Unigram brings Telegram to Windows with a native experience, without compromising on the features you already know and use.
+Regram is an unofficial, native Telegram client for Windows 11 built on [TelegramMessenger/Unigram](https://github.com/TelegramMessenger/Unigram) (`Telegram.Modern.slnx`: `.NET 11 + CsWinRT + UWP XAML + TDLib`) and inspired by [oviron/taugram](https://github.com/oviron/taugram) and AyuGram. No Electron, no Qt, no embedded browser — pure native Windows 11 Fluent Design 2 with **MicaAlt**, a unified **44 px** titlebar, and a **Cool Slate** dark palette.
 
-- 🪟 **Made for Windows.** A familiar Fluent design, light and dark themes that follow your system, native notifications, and seamless sharing with other apps.
-- ⚡ **Native performance.** Built specifically for Windows, not wrapped in a web browser. Fast, responsive, and right at home on your desktop.
-- 💬 **Everything you expect from Telegram.** Chats, channels, stories, folders, secret chats, polls, stickers, and much more.
-- 📞 **Stay connected.** Make voice and video calls, join group video chats, and watch live streams.
-- 👥 **All your accounts in one place.** Add multiple Telegram accounts and switch between them whenever you need.
-- ⌨️ **Work faster with your keyboard.** A wide range of keyboard shortcuts makes navigating Unigram a breeze. [See the full list](Documentation/Shortcuts.md).
-- 🌍 **Your language, your way.** Available in over 30 languages, with support for all language packs on the Telegram translations platform.
-- 🔒 **Your privacy matters.** Unigram doesn't collect any user data. Telegram's [Privacy Policy](https://telegram.org/privacy) applies.
+Regram installs side-by-side with the official Store Unigram using its own package identity (`38833FF26BA1D.Regram`) and an isolated local database. It is not affiliated with Telegram.
 
-## Stay in the loop
+## Features
 
-Follow Unigram's development and join the community:
+### Everyday
 
-- [Unigram News](https://t.me/unigram) — Release announcements, updates, and changelogs. You can also find every release on [GitHub](https://github.com/TelegramMessenger/Unigram/releases).
-- [Unigram Insiders](https://t.me/unigraminsiders) — Join the conversation with the developers and other Unigram users.
+Available out of the box without enabling risky switches.
 
-## Help with translations
+| Feature | What it does |
+|---|---|
+| **Windows 11 Fluent 2 UI** | Unified `44 px` MicaAlt titlebar, Cool Slate elevated cards (`#1A2028` / `#212832` / `#171D24`), icon-first folder rail with 3 px accent bars, and `Segoe UI Variable` typography. |
+| **OLED True Black mode** | Pure `#000000` backgrounds with Mica/Acrylic disabled. Locks theme overrides while active and restores Cool Slate when turned off. |
+| **GitHub auto-updater** | Checks `oviron/regram` releases on GitHub, verifies `SHA256SUMS` before launching `.msixbundle`/`.msix` installers, and can be triggered manually from **Settings → Regram**. |
+| **ID & data center** | User, group, and channel profiles show Bot API IDs and DC numbers with click-to-copy. |
+| **Seconds in timestamps** | Message timestamps display `HH:mm:ss`. |
+| **Hide stories** | Hides the story strip from the chat list. |
+| **More accounts** | Raises the local multi-account limit beyond 6 accounts. |
+| **Perceptual volume curve** | Applies a cubic (`x³`) perceptual gain curve to media playback for smooth low-volume control. |
 
-Unigram is available in over 30 languages, and there's always room for improvement. Help refine an existing translation or bring Unigram to a new language through the [Telegram translations platform](https://translations.telegram.org/en/Unigram).
+### Dangerous
 
-## Contributing
+Hidden behind a first-launch 10-second consent dialog (`DangerousFeaturesAllowed`). See [Risks & Privacy](#risks--privacy).
 
-Found a bug, have an idea, or want to suggest an improvement? Head over to the [Bugs and Suggestions Platform](https://bugs.telegram.org/?tag_ids=47&type=issues&sort=time).
+| Feature | What it does |
+|---|---|
+| **Ghost mode** | Stops sending read receipts, online status, typing indicators, voice/video note played states, and channel view counts. Includes a titlebar **Ghost** pill and `Ctrl+Shift+G` shortcut, plus optional `ReadOnReply` and scheduled send. |
+| **Saved deleted messages** | Sidecar SQLite (`RegramDatabase` in WAL mode) preserves messages deleted by others across restarts, showing a subtle `deleted` badge and a dedicated deleted-messages viewer. |
+| **Edit history** | Stores up to 50 previous versions of edited messages, accessible from the message context menu. |
+| **Content protection bypass** | Lets you copy text/media and forward messages as clean copies (without "Forwarded from") from restricted chats. |
+| **View-once retention (`Kept`)** | Saves view-once photos and videos locally before expiration without marking them opened (with a triple safety gate for secret chats). |
 
-If you'd like to contribute code, please take a moment to read the [contributing guidelines](/CONTRIBUTING.md) and [build instructions](Documentation/Build-instructions.md) before opening a pull request.
+### Planned
 
-## Windows 10 N
+- **ChatLock** (DPAPI + Windows Hello per-chat lock with search/notification leak protection).
+- **Color & bubble radius editor** + custom Regram app icons.
+- **Local MCP server** (`127.0.0.1` loopback with Bearer auth) for AI assistants.
+- **Additional Taugram parity** (translators, regex filters, JSON message inspector).
 
-Windows 10 N editions require the Media Feature Pack to run Unigram.
+See [docs/regram/ROADMAP.md](docs/regram/ROADMAP.md) for the full roadmap (in Russian).
 
-To install it, open `Settings > Apps and Features > Add a feature`, find and select `Media Feature Pack`, and install it. Restart Windows once the installation is complete.
+## Screenshots
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/regram-hero-dark.png" alt="Regram Main Window" width="420">
+      <br><sub><b>Main window</b> — Unified 44 px titlebar, Ghost pill, Cool Slate cards &amp; <code>deleted</code> badge</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/regram-settings-dark.png" alt="Settings -> Regram" width="420">
+      <br><sub><b>Settings → Regram</b> — Ghost Mode, Deleted Messages, OLED &amp; GitHub Auto-Updates</sub>
+    </td>
+  </tr>
+</table>
+</div>
+
+## Install & Auto-Updates
+
+1. Download the latest `.msixbundle` (and `SHA256SUMS`) from [GitHub Releases](https://github.com/oviron/regram/releases/latest).
+2. Verify the download checksum in PowerShell:
+   ```powershell
+   Get-FileHash .\Regram-*.msixbundle -Algorithm SHA256
+   ```
+3. Install the `.msixbundle` (requires Developer Mode or trusting the release signing certificate if self-signed). Regram installs alongside official Unigram without overwriting its data.
+4. Once installed, Regram automatically checks `oviron/regram` on GitHub every 6 hours (configurable in **Settings → Regram → Updates**) and verifies `SHA256SUMS` before launching updates.
+
+## Risks & Privacy
+
+- **Telegram ToS:** Dangerous features violate the [Telegram API Terms of Service](https://core.telegram.org/api/terms) and may lead to account restrictions or bans. Use them at your own risk.
+- **Explicit 10-second consent:** Dangerous features stay hidden and inactive until you explicitly confirm the risk dialog (the **Enable** button unlocks after a 10-second countdown, and closing the dialog without choosing cancels). You can revoke all dangerous features anytime in **Settings → Regram**.
+- **Zero telemetry:** Regram removes upstream crash/analytics keys and official Telegram cloud update channels, talking only to Telegram MTProto (via TDLib) and `api.github.com/repos/oviron/regram/releases/latest` (which can be disabled in Settings).
+
+## How the Fork Is Organized
+
+Regram keeps its diff from upstream Unigram minimal so upstream merges remain clean:
+
+- Regram code lives in `Telegram/Tau/` (`Core/`, `Database/`, `Themes/`, `UI/`) and partial extensions (`ClientService.Tau.cs`, `Session.Tau.cs`).
+- Upstream file edits are limited to single-line hooks marked with `// Regram`.
+- Regram strings live in `Telegram/Strings/{en,ru}/TauResources.resw`.
+- TDLib adjustments (if needed) live in `Libraries/tdjson/regram.patch`.
+- Fast logic unit tests live in `Regram.Tests/` (`387` tests, running in seconds without UWP/XAML).
+
+## Building from Source
+
+Full Windows 11 isolated toolchain instructions are in [docs/regram/SETUP.md](docs/regram/SETUP.md).
+
+1. Install **Visual Studio 2026** (`.NET desktop`, `C++ desktop`, `UWP`, Windows 11 SDK `10.0.26100.0`), CMake, PHP, and Rust (`rustup`).
+2. Clone with submodules:
+   ```powershell
+   git clone --recursive https://github.com/oviron/regram.git
+   ```
+3. Copy `Telegram\Constants.Secret.cs.template` to `Telegram\Constants.Secret.cs` and insert your `ApiId` and `ApiHash` from [my.telegram.org/apps](https://my.telegram.org/apps).
+4. Bootstrap native dependencies (TDLib, `vcpkg`, `wallet-engine`) and build:
+   ```powershell
+   .\Bootstrap.ps1 -Arch x64 -Target uwp
+   .\bin\build.ps1 -SkipNatives
+   ```
+5. Run unit tests:
+   ```powershell
+   dotnet test Regram.Tests
+   ```
+
+## License
+
+Regram is licensed under the **GNU General Public License v3.0** — see [LICENSE](LICENSE).  
+Built on [Unigram](https://github.com/TelegramMessenger/Unigram) by Fela Ameghino and contributors.

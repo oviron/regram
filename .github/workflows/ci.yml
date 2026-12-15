@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'README.md'
+      - 'README.ru.md'
+      - 'docs/**'
+      - 'assets/**'
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - 'README.md'
+      - 'README.ru.md'
+      - 'docs/**'
+      - 'assets/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests-and-static:
+    name: Regram.Tests & Static Checks
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      - name: Run Regram.Tests
+        run: dotnet test Regram.Tests --configuration Release
+
+      - name: Validate XAML XML, localization parity, and secret hygiene
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          # 1. Ensure Constants.Secret.cs is never tracked
+          $trackedSecret = git ls-files Telegram/Constants.Secret.cs
+          if ($trackedSecret) {
+            throw "Telegram/Constants.Secret.cs must never be committed!"
+          }
+
+          # 2. Validate XML syntax of all Regram XAML and RESW files
+          $xmlFiles = @(Get-ChildItem Telegram/Tau -Recurse -Filter *.xaml) + @(Get-ChildItem Telegram/Strings -Recurse -Filter TauResources.resw)
+          foreach ($f in $xmlFiles) {
+            [void][xml](Get-Content $f.FullName -Raw -Encoding UTF8)
+          }
+          Write-Host "Validated $($xmlFiles.Count) XML/XAML/RESW files."
+
+          # 3. Check en/ru TauResources.resw key parity
+          [xml]$en = Get-Content Telegram/Strings/en/TauResources.resw -Raw -Encoding UTF8
+          [xml]$ru = Get-Content Telegram/Strings/ru/TauResources.resw -Raw -Encoding UTF8
+          $enKeys = @($en.root.data | ForEach-Object { $_.name } | Sort-Object -Unique)
+          $ruKeys = @($ru.root.data | ForEach-Object { $_.name } | Sort-Object -Unique)
+          $missingRu = $enKeys | Where-Object { $_ -notin $ruKeys }
+          $missingEn = $ruKeys | Where-Object { $_ -notin $enKeys }
+          if ($missingRu.Count -gt 0 -or $missingEn.Count -gt 0) {
+            throw "TauResources.resw parity mismatch! Missing in ru: [$($missingRu -join ', ')], missing in en: [$($missingEn -join ', ')]"
+          }
+          Write-Host "TauResources.resw key parity OK ($($enKeys.Count) keys)."

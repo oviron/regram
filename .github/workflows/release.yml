@@ -1,0 +1,97 @@
+name: Release Regram
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (e.g. v0.1.0)
+        required: false
+        type: string
+      publish_release:
+        description: Publish .msixbundle to GitHub Releases
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-msix:
+    name: Build x64 MSIX Bundle
+    runs-on: windows-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      - name: Run Regram.Tests
+        run: dotnet test Regram.Tests --configuration Release
+
+      - name: Prepare Constants.Secret.cs
+        shell: pwsh
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          $template = Get-Content Telegram/Constants.Secret.cs.template -Raw -Encoding UTF8
+          $apiId = if ($env:TELEGRAM_API_ID) { $env:TELEGRAM_API_ID } else { "1" }
+          $apiHash = if ($env:TELEGRAM_API_HASH) { $env:TELEGRAM_API_HASH } else { "00000000000000000000000000000000" }
+          $template = $template -replace 'public const int ApiId = .*?;', "public const int ApiId = $apiId;"
+          $template = $template -replace 'public const string ApiHash = .*?;', "public const string ApiHash = `"$apiHash`";"
+          Set-Content Telegram/Constants.Secret.cs -Value $template -Encoding UTF8
+
+      - name: Bootstrap native dependencies (x64 UWP)
+        shell: pwsh
+        run: |
+          .\Bootstrap.ps1 -Arch x64 -Target uwp
+
+      - name: Build signed NativeAOT MSIX bundle (Alternative identity)
+        shell: pwsh
+        run: |
+          .\Build.Modern.ps1 -Platform x64 -Configuration Release -Identity Alternative
+
+      - name: Collect artifacts and SHA256SUMS
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $bundles = Get-ChildItem Telegram.Msix.Modern/AppPackages -Recurse -Include *.msixbundle,*.msix -File
+          foreach ($b in $bundles) {
+            Copy-Item $b.FullName -Destination dist/
+          }
+          Push-Location dist
+          Get-FileHash * -Algorithm SHA256 | ForEach-Object {
+            "$($_.Hash.ToLowerInvariant())  $(Split-Path $_.Path -Leaf)"
+          } | Set-Content SHA256SUMS -Encoding UTF8
+          Pop-Location
+          Get-ChildItem dist
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: regram-win-x64
+          path: dist/*
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          prerelease: ${{ contains(github.ref_name, 'preview') || contains(inputs.tag, 'preview') }}
+          files: dist/*
+          generate_release_notes: true
