@@ -75,6 +75,7 @@ namespace Telegram.Tau.Core
             ["GhostAutoOfflineTitle"] = "Go Offline After Sending",
             ["GhostAutoOfflineNever"] = "Never",
             ["GhostSecondsFormat"] = "{0} s",
+            ["GhostPillLabel"] = "Ghost",
             ["GhostToggleOn"] = "Ghost Mode: On (Ctrl+Shift+G)",
             ["GhostToggleOff"] = "Ghost Mode: Off (Ctrl+Shift+G)",
             ["GhostToastOn"] = "Ghost Mode is on",
