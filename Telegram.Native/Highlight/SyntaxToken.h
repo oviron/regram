@@ -1,7 +1,8 @@
 ﻿#pragma once
 
 #include "Highlight/SyntaxToken.g.h"
-#include "SyntaxHighlighter.h"
+
+#include <prisma.h>
 
 #include <winrt/Windows.Foundation.Collections.h>
 
@@ -12,8 +13,7 @@ namespace winrt::Telegram::Native::Highlight::implementation
 {
     struct SyntaxToken : SyntaxTokenT<SyntaxToken, winrt::Telegram::Native::Highlight::Token>
     {
-        SyntaxToken(const Syntax& syntax);
-        SyntaxToken(const std::string& type, const std::string& alias, TokenList&& children);
+        SyntaxToken(hstring type, hstring alias, IVector<winrt::Telegram::Native::Highlight::Token> children);
 
         hstring Type();
         hstring Alias();
@@ -31,17 +31,15 @@ namespace winrt::Telegram::Native::Highlight::implementation
         static winrt::Telegram::Native::Highlight::SyntaxToken Tokenize(hstring language, hstring coddiri);
         static IAsyncOperation<winrt::Telegram::Native::Highlight::SyntaxToken> TokenizeAsync(hstring language, hstring coddiri);
 
-        static IVector<winrt::Telegram::Native::Highlight::Token> Wrap(TokenList::ConstIterator begin, TokenList::ConstIterator end);
-        static void Initialize();
-
     private:
         hstring m_type;
         hstring m_alias;
         IVector<winrt::Telegram::Native::Highlight::Token> m_children;
 
-        static bool m_initialize;
-        static std::mutex m_initializeLock;
-        static std::shared_ptr<SyntaxHighlighter> m_highlighter;
+        // Null when the grammars cannot be read. Kept for the process.
+        static const prisma_highlighter* Highlighter();
+
+        static IVector<winrt::Telegram::Native::Highlight::Token> Wrap(const prisma_token* tokens, size_t begin, size_t end, std::string_view text);
     };
 }
 

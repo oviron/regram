@@ -18,7 +18,7 @@ namespace Telegram.Controls
 {
     public sealed partial class TabbedPageHeader : UserControl
     {
-        private readonly GestureRecognizer _recognizer;
+        private GestureRecognizer _recognizer;
         private object _sender;
 
         public TabbedPageHeader()
@@ -29,12 +29,21 @@ namespace Telegram.Controls
             LayoutRoot.Background = new SolidColorBrush(Colors.Transparent);
 #endif
 
-            _recognizer = new GestureRecognizer();
-            _recognizer.GestureSettings = GestureSettings.HoldWithMouse;
-            _recognizer.Holding += OnHolding;
-
             InitializeHolding(BackButton);
             InitializeHolding(ForwardButton);
+
+            Unloaded += OnUnloaded;
+        }
+
+        // The recognizer is no XAML object, so the garbage collector can't see through its
+        // reference to the handler: left subscribed, it keeps this and the whole page alive.
+        private void OnUnloaded(object sender, RoutedEventArgs e)
+        {
+            if (_recognizer != null)
+            {
+                _recognizer.Holding -= OnHolding;
+                _recognizer = null;
+            }
         }
 
         private void OnHolding(GestureRecognizer sender, HoldingEventArgs args)
@@ -66,6 +75,13 @@ namespace Telegram.Controls
 
         private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
         {
+            if (_recognizer == null)
+            {
+                _recognizer = new GestureRecognizer();
+                _recognizer.GestureSettings = GestureSettings.HoldWithMouse;
+                _recognizer.Holding += OnHolding;
+            }
+
             _sender = sender;
             _recognizer.TryProcessDownEvent(e.GetCurrentPoint(this));
         }
@@ -73,19 +89,19 @@ namespace Telegram.Controls
         private void OnPointerMoved(object sender, PointerRoutedEventArgs e)
         {
             _sender = sender;
-            _recognizer.TryProcessMoveEvents(e.GetIntermediatePoints(this));
+            _recognizer?.TryProcessMoveEvents(e.GetIntermediatePoints(this));
         }
 
         private void OnPointerCanceled(object sender, PointerRoutedEventArgs e)
         {
             _sender = sender;
-            _recognizer.TryCompleteGesture();
+            _recognizer?.TryCompleteGesture();
         }
 
         private void OnPointerReleased(object sender, PointerRoutedEventArgs e)
         {
             _sender = sender;
-            _recognizer.TryProcessUpEvent(e.GetCurrentPoint(this));
+            _recognizer?.TryProcessUpEvent(e.GetCurrentPoint(this));
         }
 
         public bool CanGoBack

@@ -971,6 +971,11 @@ namespace Telegram.Controls.Stories
         private VoipGroupCall _call;
         public VoipGroupCall GroupCall => _call;
 
+        /// <summary>
+        /// Raised when <see cref="GroupCall"/> becomes available after the story was shown without it.
+        /// </summary>
+        public event EventHandler GroupCallLoaded;
+
         private ObservableCollection<GroupCallMessage> _messages;
         private SortedObservableCollection<GroupCallMessage> _pinnedMessages;
         private Dictionary<MessageSender, int> _topDonors;
@@ -1039,6 +1044,30 @@ namespace Telegram.Controls.Stories
                 UpdateProgress(StoryContentPhotoTimer.Duration);
 
                 MessagesRoot.Visibility = Visibility.Collapsed;
+
+                if (story.Content is StoryContentLive)
+                {
+                    WaitForGroupCall(story);
+                }
+            }
+        }
+
+        private async void WaitForGroupCall(StoryViewModel story)
+        {
+            // The call is the last thing a live story loads.
+            await story.LoadAsync();
+
+            if (_unloaded || !_open || _call != null || _viewModel?.SelectedItem != story)
+            {
+                return;
+            }
+
+            if (story.Content is StoryContentLive live && story.ClientService.TryGetGroupCall(live.GroupCallId, out _))
+            {
+                Activate(story);
+                UpdateSubtitle(story);
+
+                GroupCallLoaded?.Invoke(this, EventArgs.Empty);
             }
         }
 
@@ -2042,14 +2071,6 @@ namespace Telegram.Controls.Stories
         // How far below the top of the story an open caption stops, scrolling past that.
         private const double CaptionExpandedInset = 64;
 
-        // What a quote or a code block takes from the width of its text: the 3 px bar of
-        // BlockQuote's template and the 8 + 24 horizontal padding MessageTextBlock gives it.
-        private const double CaptionBlockChrome = 3 + 8 + 24;
-
-        // DirectWrite measures the cut and XAML draws it, and the two round differently: a
-        // token that fits to the pixel in one can wrap in the other.
-        private const double CaptionTokenSlack = 2;
-
         private FormattedText _captionSource;
         private StyledText _captionText;
         private IClientService _captionClientService;
@@ -2069,7 +2090,7 @@ namespace Telegram.Controls.Stories
 
             _captionWidth = width;
 
-            var trimmed = TrimCaption(_captionText, width, CaptionMaxLines);
+            var trimmed = MessageTextBlock.Trim(_captionText, width, CaptionMaxLines, true);
             _captionTrimmed = trimmed != null;
 
             if (trimmed != null)
@@ -2080,117 +2101,6 @@ namespace Telegram.Controls.Stories
             {
                 CaptionCollapsed.SetText(_captionClientService, _captionText);
             }
-        }
-
-        // The caption cut to maxLines lines, the last of them ending in "… Show more", or null
-        // when it fits. Every line of text costs one wherever it is, a quote's included; a code
-        // block's language header is not a line. The block the cut falls in keeps its box, and
-        // the token goes inside it, at the end of that block's last visible line.
-        private static FormattedText TrimCaption(StyledText styled, double width, int maxLines)
-        {
-            var scale = BootStrapper.Current.TextScaleFactor;
-            var messageSize = AppSettings.Appearance.MessageFontSize * scale;
-            var quoteSize = AppSettings.Appearance.CaptionFontSize * scale;
-
-            var paragraphs = styled.Paragraphs;
-            var remaining = maxLines;
-
-            for (int i = 0; i < paragraphs.Count; i++)
-            {
-                var paragraph = paragraphs[i];
-                var size = paragraph.Type is TextParagraphTypeQuote ? quoteSize : messageSize;
-                var layoutWidth = paragraph.Type != null ? width - CaptionBlockChrome : width;
-                var rtl = paragraph.Direction == TextDirectionality.RightToLeft;
-
-                TextFormat format = null;
-                var lines = 1;
-
-                if (paragraph.Length > 0)
-                {
-                    format = Direct2D.Current.CreateTextFormat2(paragraph.Text, paragraph.Parts ?? TextStyleRun.NoParts, size, layoutWidth);
-                    lines = Math.Max(1, format.LineMetrics(0, paragraph.Length, size, layoutWidth, rtl, true).Length);
-                }
-
-                if (lines < remaining || (lines == remaining && i == paragraphs.Count - 1))
-                {
-                    remaining -= lines;
-                    continue;
-                }
-
-                var monospace = paragraph.Type is TextParagraphTypeMonospace;
-                var reserve = MeasureCaptionToken(size, monospace) + CaptionTokenSlack;
-
-                var cut = format?.TrimLine(size, layoutWidth, rtl, remaining - 1, reserve) ?? 0;
-                if (cut < 0)
-                {
-                    cut = paragraph.Length;
-                }
-
-                while (cut > 0 && char.IsWhiteSpace(paragraph.Text[cut - 1]))
-                {
-                    cut--;
-                }
-
-                return AppendCaptionToken(styled.Substring(0, paragraph.Offset + cut), cut == 0);
-            }
-
-            return null;
-        }
-
-        private static FormattedText AppendCaptionToken(FormattedText text, bool emptyLine)
-        {
-            var ellipsis = emptyLine ? string.Empty : "… ";
-            var token = ellipsis + Strings.ShowMore;
-            var end = text.Text.Length;
-
-            var entities = new MutableVector<TextEntity>(text.Entities.Count + 1);
-
-            foreach (var entity in text.Entities)
-            {
-                // The quote or code block the cut ends in has to hold the token, or the token
-                // would be a paragraph of its own under the box.
-                if (entity.Offset + entity.Length == end && entity.Type is TextEntityTypeBlockQuote or TextEntityTypeExpandableBlockQuote or TextEntityTypePre or TextEntityTypePreCode)
-                {
-                    entities.Add(new TextEntity(entity.Offset, entity.Length + token.Length, entity.Type));
-                }
-                else
-                {
-                    entities.Add(entity);
-                }
-            }
-
-            entities.Add(new TextEntity(end + ellipsis.Length, Strings.ShowMore.Length, new TextEntityTypeBold()));
-
-            return new FormattedText(text.Text + token, entities);
-        }
-
-        private static double MeasureCaptionToken(double fontSize, bool monospace)
-        {
-            var ellipsis = "… ";
-            var token = ellipsis + Strings.ShowMore;
-
-            var parts = new List<TextStylePart>(2)
-            {
-                new TextStylePart
-                {
-                    Offset = ellipsis.Length,
-                    Length = Strings.ShowMore.Length,
-                    Type = monospace ? TextStyle.Bold | TextStyle.Monospace : TextStyle.Bold
-                }
-            };
-
-            if (monospace)
-            {
-                parts.Add(new TextStylePart
-                {
-                    Offset = 0,
-                    Length = ellipsis.Length,
-                    Type = TextStyle.Monospace
-                });
-            }
-
-            var format = Direct2D.Current.CreateTextFormat2(token, parts, fontSize, 100000);
-            return format.ContentWidths(fontSize, 100000, false).Y;
         }
 
         private void UpdateCaptionMaxHeight()

@@ -16,100 +16,103 @@
 #include "WidgetWalletCall.g.cpp"
 #endif
 
-#include <cmath>
-
 namespace winrt::Telegram::Native::Widgets::implementation
 {
-    twidget::WidgetTheme WidgetTheme::ToHost() const
+    TgwBytes EngineText::Text(hstring const& value)
     {
-        twidget::WidgetTheme theme;
-        theme.colorScheme = to_string(m_colorScheme);
+        auto const& text = m_strings.emplace_back(to_string(value));
+        return { reinterpret_cast<const uint8_t*>(text.data()), text.size() };
+    }
 
-        for (auto const& pair : m_params)
+    TgwBytes EngineText::Optional(hstring const& value)
+    {
+        return value.empty() ? TgwBytes{} : Text(value);
+    }
+
+    void EngineText::Map(Windows::Foundation::Collections::IMap<hstring, hstring> const& map, const TgwPair*& pairs, size_t& count)
+    {
+        auto& list = m_pairs.emplace_back();
+        for (auto const& pair : map)
         {
-            theme.params.emplace(to_string(pair.Key()), to_string(pair.Value()));
+            list.push_back({ Text(pair.Key()), Text(pair.Value()) });
         }
 
-        auto text = [](hstring const& value) { return value.empty() ? std::optional<std::string>() : to_string(value); };
-        auto number = [](double value) { return std::isnan(value) ? std::optional<double>() : value; };
+        pairs = list.data();
+        count = list.size();
+    }
 
-        theme.button.bg = text(m_buttonBackground);
-        theme.button.text = text(m_buttonForeground);
-        theme.button.radius = text(m_buttonRadius);
-        theme.button.font = text(m_buttonFont);
-        theme.button.padding = text(m_buttonPadding);
-        theme.button.height = text(m_buttonHeight);
-        theme.button.pressedOpacity = number(m_buttonPressedOpacity);
-        theme.button.disabledOpacity = number(m_buttonDisabledOpacity);
-        theme.text.fontSize = number(m_textFontSize);
-        theme.text.lineHeight = number(m_textLineHeight);
-        theme.text.padding = text(m_textPadding);
+    TgwTheme WidgetTheme::ToEngine(EngineText& text) const
+    {
+        TgwTheme theme{};
+        theme.dark = m_colorScheme == L"dark";
+        text.Map(m_params, theme.params, theme.param_count);
+        theme.button_background = text.Optional(m_buttonBackground);
+        theme.button_text = text.Optional(m_buttonForeground);
+        theme.button_radius = text.Optional(m_buttonRadius);
+        theme.button_font = text.Optional(m_buttonFont);
+        theme.button_padding = text.Optional(m_buttonPadding);
+        theme.button_height = text.Optional(m_buttonHeight);
+        theme.button_pressed_opacity = m_buttonPressedOpacity;
+        theme.button_disabled_opacity = m_buttonDisabledOpacity;
+        theme.text_font_size = m_textFontSize;
+        theme.text_line_height = m_textLineHeight;
+        theme.text_padding = text.Optional(m_textPadding);
         return theme;
     }
 
-    twidget::WidgetData WidgetOptions::ToData() const
+    TgwOptions WidgetOptions::ToEngine(EngineText& text) const
     {
-        return implementation::ToData(m_chatData, m_publicData);
-    }
-
-    twidget::WidgetContext WidgetOptions::ToContext() const
-    {
-        auto text = [](hstring const& value) { return value.empty() ? std::optional<std::string>() : to_string(value); };
-
-        twidget::WidgetContext context;
-        context.isCopy = m_isCopy;
-        context.canQuery = m_canQuery;
-        context.backgroundQuery = m_backgroundQuery;
-        context.chatType = to_string(m_chatType);
-        context.wallet = m_wallet;
-
-        if (m_viewerId > 0)
-        {
-            twidget::WidgetViewer viewer;
-            viewer.id = m_viewerId;
-            viewer.firstName = text(m_viewerFirstName);
-            viewer.lastName = text(m_viewerLastName);
-            viewer.username = text(m_viewerUsername);
-            viewer.isPremium = m_viewerIsPremium;
-            context.viewer = std::move(viewer);
-        }
-
-        return context;
-    }
-
-    WidgetWalletCall::WidgetWalletCall(twidget::WalletCall const& call, WidgetResponder::Respond respond)
-        : m_method(call.method == twidget::WalletCall::Method::SignData ? Telegram::Native::Widgets::WidgetWalletMethod::SignData : Telegram::Native::Widgets::WidgetWalletMethod::SendTransaction)
-        , m_json(to_hstring(call.method == twidget::WalletCall::Method::SignData ? call.payload.toJson().dump() : call.transaction.toJson().dump()))
-        , m_data(to_hstring(call.data))
-        , m_responder(std::move(respond))
-    {
+        TgwOptions options{};
+        options.width = m_width;
+        options.dpr = m_dpr;
+        options.locale = text.Optional(m_locale);
+        options.stopped_label = text.Optional(m_stoppedLabel);
+        text.Map(m_local, options.local_storage, options.local_storage_count);
+        text.Map(m_session, options.session_storage, options.session_storage_count);
+        // "" is how the bot clears a field, and none for the widget either way.
+        options.chat_data = text.Optional(m_chatData);
+        options.public_data = text.Optional(m_publicData);
+        options.safe_area = implementation::ToEngine(m_contentSafeArea);
+        options.is_copy = m_isCopy;
+        options.can_query = m_canQuery;
+        options.background_query = m_backgroundQuery;
+        options.has_wallet = m_wallet;
+        options.chat_type = text.Text(m_chatType);
+        options.viewer_id = m_viewerId;
+        options.viewer_first_name = text.Optional(m_viewerFirstName);
+        options.viewer_last_name = text.Optional(m_viewerLastName);
+        options.viewer_username = text.Optional(m_viewerUsername);
+        options.viewer_is_premium = m_viewerIsPremium;
+        return options;
     }
 
     void WidgetResponder::Complete(hstring const& result)
     {
-        twidget::WidgetRequestOutcome outcome;
-        if (!result.empty())
+        if (result.empty())
         {
-            outcome.answer.result = to_string(result);
+            Settle(TGW_ANSWERED);
         }
-
-        Settle(outcome);
+        else
+        {
+            auto text = to_string(result);
+            Settle(TGW_ANSWERED, &text);
+        }
     }
 
     void WidgetResponder::Fail(Telegram::Native::Widgets::WidgetRequestFailure failure)
     {
-        // The glue turns Rejected and BadRequest into FAILED for a plain request.
+        // The engine turns Rejected and BadRequest into FAILED for a plain request.
         switch (failure)
         {
-        case Telegram::Native::Widgets::WidgetRequestFailure::Timeout: Settle({ twidget::WidgetRequestFailure::Timeout, {} }); break;
-        case Telegram::Native::Widgets::WidgetRequestFailure::RateLimited: Settle({ twidget::WidgetRequestFailure::RateLimited, {} }); break;
-        case Telegram::Native::Widgets::WidgetRequestFailure::Rejected: Settle({ twidget::WidgetRequestFailure::Rejected, {} }); break;
-        case Telegram::Native::Widgets::WidgetRequestFailure::BadRequest: Settle({ twidget::WidgetRequestFailure::BadRequest, {} }); break;
-        default: Settle({ twidget::WidgetRequestFailure::Failed, {} }); break;
+        case Telegram::Native::Widgets::WidgetRequestFailure::Timeout: Settle(TGW_TIMEOUT); break;
+        case Telegram::Native::Widgets::WidgetRequestFailure::RateLimited: Settle(TGW_RATE_LIMITED); break;
+        case Telegram::Native::Widgets::WidgetRequestFailure::Rejected: Settle(TGW_REJECTED); break;
+        case Telegram::Native::Widgets::WidgetRequestFailure::BadRequest: Settle(TGW_BAD_REQUEST); break;
+        default: Settle(TGW_FAILED); break;
         }
     }
 
-    void WidgetResponder::Settle(const twidget::WidgetRequestOutcome& outcome)
+    void WidgetResponder::Settle(int32_t failure, const std::string* result)
     {
         Respond respond;
         {
@@ -120,31 +123,11 @@ namespace winrt::Telegram::Native::Widgets::implementation
 
         if (respond)
         {
-            respond(outcome);
+            respond(failure, result);
         }
     }
 
-    twidget::WidgetData ToData(hstring const& chatData, hstring const& publicData)
-    {
-        // "" is how the bot clears a field, and none for the widget either way.
-        twidget::WidgetData data;
-        if (!chatData.empty()) data.chatData = to_string(chatData);
-        if (!publicData.empty()) data.publicData = to_string(publicData);
-        return data;
-    }
-
-    twidget::StorageArea ToStorageArea(Windows::Foundation::Collections::IMap<hstring, hstring> const& map)
-    {
-        twidget::StorageArea area;
-        for (auto const& pair : map)
-        {
-            area.emplace(to_string(pair.Key()), to_string(pair.Value()));
-        }
-
-        return area;
-    }
-
-    twidget::WidgetContentSafeArea ToContentSafeArea(Telegram::Native::Widgets::WidgetContentSafeArea const& area)
+    TgwSafeArea ToEngine(Telegram::Native::Widgets::WidgetContentSafeArea const& area)
     {
         return { area.Top, area.Right, area.Bottom, area.Left, area.CornerLeft, area.CornerRight };
     }

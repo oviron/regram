@@ -81,6 +81,23 @@
                                    VerticalAlignment="Top"
                                    Margin="4" />
 
+                        <Border x:Name="GramOnlyRoot"
+                                x:Load="False"
+                                Width="20"
+                                Height="20"
+                                CornerRadius="10"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Top"
+                                Margin="4">
+                            <TextBlock Text="&#xF7A9;"
+                                       Foreground="#FFFFFF"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       FontFamily="{StaticResource EmojiThemeFontFamilyWithSymbols}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Margin="0,1,0,2" />
+                        </Border>
+
                         <controls:AnimatedImage x:Name="Animated"
                                                 Width="88"
                                                 Height="88"

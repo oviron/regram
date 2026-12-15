@@ -56,6 +56,7 @@ namespace Telegram.ViewModels.Stories
             : this(clientService, settingsService, aggregator, clientService.GetChat(selectedItem.PosterChatId), stories)
         {
             SelectedItem = selectedItem;
+            IsFromList = true;
         }
 
         /// <summary>
@@ -104,6 +105,12 @@ namespace Telegram.ViewModels.Stories
         public bool HasUnread => _activeStories is { Stories.Count: > 0 } activeStories && activeStories.Stories[^1].StoryId > activeStories.MaxReadStoryId;
 
         public bool IsMyStory { get; }
+
+        /// <summary>
+        /// Whether this viewer was opened over another list's stories, such as a profile grid,
+        /// rather than over a chat's active stories or a single story.
+        /// </summary>
+        public bool IsFromList { get; }
 
         public ObservableCollection<StoryViewModel> Items { get; }
 

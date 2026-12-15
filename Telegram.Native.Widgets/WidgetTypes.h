@@ -6,12 +6,28 @@
 #include "WidgetRequest.g.h"
 #include "WidgetWalletCall.g.h"
 
-#include "twidget/widget_host.h"
+#include "telegram_widgets.h"
 
+#include <deque>
 #include <limits>
 
 namespace winrt::Telegram::Native::Widgets::implementation
 {
+    // The UTF-8 of what is passed to the engine, for the length of a call.
+    class EngineText
+    {
+    public:
+        TgwBytes Text(hstring const& value);
+        // Null for an empty string.
+        TgwBytes Optional(hstring const& value);
+        void Map(Windows::Foundation::Collections::IMap<hstring, hstring> const& map, const TgwPair*& pairs, size_t& count);
+
+    private:
+        // Deques, whose elements stay where they are.
+        std::deque<std::string> m_strings;
+        std::deque<std::vector<TgwPair>> m_pairs;
+    };
+
     struct WidgetTheme : WidgetThemeT<WidgetTheme>
     {
         WidgetTheme() = default;
@@ -43,7 +59,7 @@ namespace winrt::Telegram::Native::Widgets::implementation
         hstring TextPadding() const { return m_textPadding; }
         void TextPadding(hstring const& value) { m_textPadding = value; }
 
-        twidget::WidgetTheme ToHost() const;
+        TgwTheme ToEngine(EngineText& text) const;
 
     private:
         hstring m_colorScheme{ L"light" };
@@ -105,8 +121,8 @@ namespace winrt::Telegram::Native::Widgets::implementation
         bool Wallet() const { return m_wallet; }
         void Wallet(bool value) { m_wallet = value; }
 
-        twidget::WidgetData ToData() const;
-        twidget::WidgetContext ToContext() const;
+        // All but the HTML and the theme.
+        TgwOptions ToEngine(EngineText& text) const;
 
     private:
         double m_width = 0;
@@ -148,7 +164,8 @@ namespace winrt::Telegram::Native::Widgets::implementation
     // The outcome of a request or a wallet call, delivered once.
     struct WidgetResponder
     {
-        using Respond = std::function<void(const twidget::WidgetRequestOutcome&)>;
+        // A TgwFailure, and the result or null for none.
+        using Respond = std::function<void(int32_t failure, const std::string* result)>;
 
         explicit WidgetResponder(Respond respond)
             : m_respond(std::move(respond))
@@ -156,13 +173,13 @@ namespace winrt::Telegram::Native::Widgets::implementation
         }
 
         // A call dropped without an outcome would leave the widget busy for good.
-        ~WidgetResponder() { Settle({ twidget::WidgetRequestFailure::Failed, {} }); }
+        ~WidgetResponder() { Settle(TGW_FAILED); }
 
         void Complete(hstring const& result);
         void Fail(Telegram::Native::Widgets::WidgetRequestFailure failure);
 
     private:
-        void Settle(const twidget::WidgetRequestOutcome& outcome);
+        void Settle(int32_t failure, const std::string* result = nullptr);
 
         std::mutex m_lock;
         Respond m_respond;
@@ -188,7 +205,10 @@ namespace winrt::Telegram::Native::Widgets::implementation
 
     struct WidgetWalletCall : WidgetWalletCallT<WidgetWalletCall>
     {
-        WidgetWalletCall(twidget::WalletCall const& call, WidgetResponder::Respond respond);
+        WidgetWalletCall(Telegram::Native::Widgets::WidgetWalletMethod method, hstring json, hstring data, WidgetResponder::Respond respond)
+            : m_method(method), m_json(std::move(json)), m_data(std::move(data)), m_responder(std::move(respond))
+        {
+        }
 
         Telegram::Native::Widgets::WidgetWalletMethod Method() const { return m_method; }
         hstring Json() const { return m_json; }
@@ -203,9 +223,7 @@ namespace winrt::Telegram::Native::Widgets::implementation
         WidgetResponder m_responder;
     };
 
-    twidget::WidgetData ToData(hstring const& chatData, hstring const& publicData);
-    twidget::StorageArea ToStorageArea(Windows::Foundation::Collections::IMap<hstring, hstring> const& map);
-    twidget::WidgetContentSafeArea ToContentSafeArea(Telegram::Native::Widgets::WidgetContentSafeArea const& area);
+    TgwSafeArea ToEngine(Telegram::Native::Widgets::WidgetContentSafeArea const& area);
 }
 
 namespace winrt::Telegram::Native::Widgets::factory_implementation

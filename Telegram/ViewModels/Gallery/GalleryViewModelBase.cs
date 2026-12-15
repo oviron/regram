@@ -34,8 +34,9 @@ namespace Telegram.ViewModels.Gallery
 
         // How many items exist before Items[0] on the server: what turns the index of an item
         // into its absolute position. A source sets it once it knows where its first item sits;
-        // LoadMore keeps it in step with whatever gets prepended.
-        protected int _offset;
+        // LoadMore keeps it in step with whatever gets prepended. Null hides the position, for a
+        // source that can't tell yet.
+        protected int? _offset = 0;
 
         private bool _hasPrevious = true;
         private bool _hasNext = true;
@@ -50,7 +51,8 @@ namespace Telegram.ViewModels.Gallery
 
         public bool HasProtectedContent => _hasProtectedContent;
 
-        public int Position => _offset + SelectedIndex + 1;
+        // Zero when unknown.
+        public int Position => _offset is int offset ? offset + SelectedIndex + 1 : 0;
 
         public int SelectedIndex
         {

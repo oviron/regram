@@ -22,6 +22,7 @@
         <ResourceDictionary Source="ms-appx:///Controls/Cells/SharedAudioCell.xaml" />
         <ResourceDictionary Source="ms-appx:///Controls/Cells/SharedFileCell.xaml" />
         <ResourceDictionary Source="ms-appx:///Controls/Cells/SharedLinkCell.xaml" />
+        <ResourceDictionary Source="ms-appx:///Controls/Cells/NewsMessageCell.xaml" />
         <ResourceDictionary Source="ms-appx:///Controls/Cells/SharedMediaCell.xaml" />
         <ResourceDictionary Source="ms-appx:///Controls/Cells/SharedVoiceCell.xaml" />
         <ResourceDictionary Source="ms-appx:///Controls/Cells/ProfileCell.xaml" />
@@ -69,6 +70,7 @@
         <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageHeaderMessageTopicContent.xaml" />
         <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessagePhotoContent.xaml" />
         <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageSuggestBirthdateContent.xaml" />
+        <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageChatAddedToCommunityContent.xaml" />
         <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageTonWalletTransferContent.xaml" />
         <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageUnsupportedContent.xaml" />
         <ResourceDictionary Source="ms-appx:///Controls/Messages/Service/MessageUpgradedGiftContent.xaml" />
@@ -160,13 +162,15 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="local:CodeTextBoxCell">
-                    <Grid x:Name="RootGrid"
-                          Background="{TemplateBinding Background}"
-                          BorderBrush="{TemplateBinding BorderBrush}"
-                          BorderThickness="{TemplateBinding BorderThickness}"
-                          CornerRadius="{TemplateBinding CornerRadius}">
+                    <Grid>
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
+                                <VisualStateGroup.Transitions>
+                                    <VisualTransition To="Error"
+                                                      GeneratedDuration="0:0:0.15" />
+                                    <VisualTransition From="Error"
+                                                      GeneratedDuration="0:0:0.2" />
+                                </VisualStateGroup.Transitions>
                                 <VisualState x:Name="Normal" />
                                 <VisualState x:Name="Focused">
                                     <VisualState.Setters>
@@ -179,23 +183,37 @@
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Error">
-                                    <VisualState.Setters>
-                                        <Setter Target="RootGrid.BorderBrush"
-                                                Value="{ThemeResource SystemFillColorCriticalBrush}" />
-                                        <Setter Target="RootGrid.BorderThickness"
-                                                Value="2" />
-                                    </VisualState.Setters>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="ErrorBorder"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         To="1"
+                                                         Duration="0" />
+                                    </Storyboard>
                                 </VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
-                        <TextBlock x:Name="ExitPresenter"
-                                   TextAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   IsTextScaleFactorEnabled="False" />
-                        <TextBlock x:Name="Presenter"
-                                   TextAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   IsTextScaleFactorEnabled="False" />
+                        <Grid x:Name="RootGrid"
+                              Background="{TemplateBinding Background}"
+                              BorderBrush="{TemplateBinding BorderBrush}"
+                              BorderThickness="{TemplateBinding BorderThickness}"
+                              CornerRadius="{TemplateBinding CornerRadius}">
+                            <TextBlock x:Name="ExitPresenter"
+                                       TextAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       IsTextScaleFactorEnabled="False" />
+                            <TextBlock x:Name="Presenter"
+                                       TextAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       IsTextScaleFactorEnabled="False" />
+                        </Grid>
+                        <!-- Beside RootGrid, not its border: the red fades over whichever border the
+                             next state sets, and RootGrid's clip for the digits would cut it. -->
+                        <Border x:Name="ErrorBorder"
+                                BorderBrush="{ThemeResource SystemFillColorCriticalBrush}"
+                                BorderThickness="2"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                IsHitTestVisible="False"
+                                Opacity="0" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -525,12 +543,6 @@
     </Style>
     <Style TargetType="RichEditBox"
            BasedOn="{StaticResource DefaultRichEditBoxStyle}" />
-    <Style TargetType="local:FormattedTextBox"
-           BasedOn="{StaticResource DefaultRichEditBoxStyle}" />
-    <!-- CaptionTextBox is only created from code, so this is also what gives it XAML type info:
-         without it, a Style targeting FormattedTextBox is rejected for it as a RichEditBox. -->
-    <Style TargetType="local:CaptionTextBox"
-           BasedOn="{StaticResource DefaultRichEditBoxStyle}" />
     <Style TargetType="local:SettingsComboBox"
            BasedOn="{StaticResource DefaultComboBoxStyle}" />
     <Style TargetType="local:ButtonEx"
@@ -561,6 +573,38 @@
                               VerticalAlignment="Top"
                               Fill="{TemplateBinding Background}" />
                     </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="local:CommunityCards">
+        <Setter Property="Foreground"
+                Value="{ThemeResource SystemControlForegroundBaseHighBrush}" />
+        <Setter Property="IsHitTestVisible"
+                Value="False" />
+        <Setter Property="IsTabStop"
+                Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:CommunityCards">
+                    <!-- 216 units is the avatar's side. The cards are a 108 × 192 drawing whose
+                         right edge sits 29 units inside the avatar's left edge. -->
+                    <Viewbox>
+                        <Canvas Width="216"
+                                Height="216">
+                            <Path Data="M68.36,174.14L67.95,174.02C66.18,173.46 64.32,172.57 61.33,170.32C60.56,169.74 59.4,168.16 57.84,165.58L57.74,165.34L25.6,93.17C18.08,76.27 24.77,56.65 40.53,47.71L40.76,47.58C39.66,53.9 39.72,60.54 41.14,67.21L59.72,154.62C61.26,161.89 64.27,168.48 68.36,174.14Z"
+                                  Fill="{TemplateBinding Foreground}"
+                                  Opacity="0.08"
+                                  Canvas.Left="-79"
+                                  Canvas.Top="14" />
+                            <Path Data="M80.71,13.31C75.04,23.26 71.8,34.77 71.8,47.04L71.8,140.96C71.8,155.33 76.24,168.67 83.83,179.67C75.39,173.43 69.11,164.2 66.76,153.12L48.18,65.71C43.22,42.38 57.52,19.42 80.34,13.4L80.71,13.31Z"
+                                  Fill="{TemplateBinding Foreground}"
+                                  Opacity="0.1552"
+                                  Canvas.Left="-79"
+                                  Canvas.Top="14" />
+                        </Canvas>
+                    </Viewbox>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -2931,6 +2975,56 @@
         </Setter>
     </Style>
 
+    <Style TargetType="local:TopicIcon">
+        <Setter Property="Foreground"
+                Value="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+        <Setter Property="ReplacementColor"
+                Value="{ThemeResource SystemControlForegroundBaseMediumBrush}" />
+        <Setter Property="IsTabStop"
+                Value="False" />
+        <Setter Property="Width"
+                Value="20" />
+        <Setter Property="Height"
+                Value="20" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="local:TopicIcon">
+                    <Grid>
+                        <local:CustomEmojiIcon x:Name="Animated"
+                                               x:Load="False"
+                                               ReplacementColor="{TemplateBinding ReplacementColor}"
+                                               IsViewportAware="{TemplateBinding IsViewportAware}" />
+                        <Grid x:Name="IconRoot"
+                              x:Load="False">
+                            <Path x:Name="IconPath"
+                                  Data="M18 10C18 5.58172 14.4183 2 10 2C5.58172 2 2 5.58172 2 10L2.00738 10.3463L2.03275 10.7283C2.12433 11.7422 2.4066 12.7186 2.86169 13.6153L2.925 13.735L2.01493 17.3787L2.00114 17.4624L2.00131 17.5438C2.02622 17.8369 2.31127 18.0625 2.62109 17.9851L6.266 17.075L6.38669 17.1393C7.49591 17.7018 8.72679 18 10 18C14.4183 18 18 14.4183 18 10Z" />
+                            <TextBlock x:Name="IconText"
+                                       TextAlignment="Center"
+                                       Foreground="#FFFFFF"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       HorizontalAlignment="Left"
+                                       Margin="2,2,0,0"
+                                       Width="16" />
+                        </Grid>
+                        <FontIcon x:Name="General"
+                                  x:Load="False"
+                                  Glyph="&#xE9FB;"
+                                  FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                  Foreground="{TemplateBinding Foreground}"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  FontSize="16" />
+                        <Path x:Name="AllTopics"
+                              x:Load="False"
+                              Fill="{TemplateBinding Foreground}"
+                              Data="M15.8014 6.62988C17.1487 7.82084 17.9997 9.56039 17.9997 11.5C17.9997 12.651 17.7001 13.7334 17.1745 14.6719L17.9704 16.7539C18.2636 17.5213 17.5574 18.2958 16.7663 18.0742L14.2789 17.377C13.4358 17.7763 12.493 18 11.4997 18C9.52888 17.9999 7.76388 17.1216 6.57192 15.7363C7.19936 15.9068 7.8585 15.9999 8.53774 16C12.6798 16 16.0377 12.6422 16.0377 8.5C16.0377 7.85421 15.9549 7.2278 15.8014 6.62988Z M8.53872 2C12.1283 2.00022 15.0387 4.91029 15.0387 8.5C15.0387 12.0898 12.1283 14.9998 8.53872 15C7.5453 15 6.60259 14.7763 5.75942 14.377L3.27211 15.0742C2.48099 15.2958 1.77472 14.5213 2.06801 13.7539L2.86391 11.6719C2.33825 10.7334 2.03872 9.65101 2.03872 8.5C2.03872 4.91015 4.94887 2 8.53872 2Z" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style TargetType="local:PremiumLock">
         <Setter Property="AutomationProperties.AccessibilityView"
                 Value="Raw" />
@@ -3509,27 +3603,40 @@
                                 <VisualState x:Name="CheckedDisabled" />
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition />
-                        </Grid.ColumnDefinitions>
-                        <Grid Margin="0,-4">
-                            <local:CustomEmojiIcon x:Name="Icon"
-                                                   CleanOnSourceChanged="False" />
-                            <Popup x:Name="Overlay"
-                                   IsHitTestVisible="False"
-                                   Margin="-32"
-                                   Width="96"
-                                   Height="96" />
-                        </Grid>
+                        <Grid HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid Margin="0,-4">
+                                <local:CustomEmojiIcon x:Name="Icon"
+                                                       CleanOnSourceChanged="False" />
+                                <!-- Shown in place of the reaction while none is chosen, where the
+                                     button asks for it -->
+                                <TextBlock x:Name="Glyph"
+                                           Text="&#xE987;"
+                                           Foreground="#FFFFFF"
+                                           FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                           FontSize="{StaticResource GlyphLargeFontSize}"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           AutomationProperties.AccessibilityView="Raw"
+                                           Visibility="Collapsed" />
+                                <Popup x:Name="Overlay"
+                                       IsHitTestVisible="False"
+                                       Margin="-32"
+                                       Width="96"
+                                       Height="96" />
+                            </Grid>
 
-                        <local:AnimatedTextBlock x:Name="Count"
-                                                 Foreground="#FFFFFF"
-                                                 VerticalAlignment="Center"
-                                                 AutomationProperties.AccessibilityView="Raw"
-                                                 IsTabStop="False"
-                                                 Margin="0,1,8,2"
-                                                 Grid.Column="1" />
+                            <local:AnimatedTextBlock x:Name="Count"
+                                                     Foreground="#FFFFFF"
+                                                     VerticalAlignment="Center"
+                                                     AutomationProperties.AccessibilityView="Raw"
+                                                     IsTabStop="False"
+                                                     Margin="0,1,8,2"
+                                                     Grid.Column="1" />
+                        </Grid>
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -4931,6 +5038,8 @@
                 Value="True" />
         <Setter Property="FontFamily"
                 Value="{ThemeResource ContentControlThemeFontFamily}" />
+        <Setter Property="FontWeight"
+                Value="Normal" />
         <Setter Property="MinHeight"
                 Value="0" />
         <Setter Property="MinWidth"
@@ -5037,7 +5146,7 @@
                                           Grid.Column="1"
                                           Margin="{TemplateBinding Padding}"
                                           TextWrapping="NoWrap"
-                                          FontWeight="SemiBold"
+                                          FontWeight="{TemplateBinding FontWeight}"
                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                           ContentTransitions="{TemplateBinding ContentTransitions}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -7379,171 +7488,6 @@
         </Setter>
     </Style>
 
-    <Style x:Key="DefaultChatTextBoxStyle"
-           TargetType="local:FormattedTextBox">
-        <Setter Property="MinWidth"
-                Value="{ThemeResource TextControlThemeMinWidth}" />
-        <Setter Property="MinHeight"
-                Value="{ThemeResource TextControlThemeMinHeight}" />
-        <Setter Property="Foreground"
-                Value="{ThemeResource TextControlForeground}" />
-        <Setter Property="Background"
-                Value="{ThemeResource TextControlBackground}" />
-        <Setter Property="SelectionHighlightColor"
-                Value="{ThemeResource TextControlSelectionHighlightColor}" />
-        <Setter Property="BorderBrush"
-                Value="{ThemeResource TextControlBorderBrush}" />
-        <Setter Property="BorderThickness"
-                Value="{ThemeResource TextControlBorderThemeThickness}" />
-        <Setter Property="FontFamily"
-                Value="{ThemeResource EmojiTextThemeFontFamily}" />
-        <Setter Property="FontSize"
-                Value="{ThemeResource ControlContentThemeFontSize}" />
-        <Setter Property="ScrollViewer.HorizontalScrollMode"
-                Value="Auto" />
-        <Setter Property="ScrollViewer.VerticalScrollMode"
-                Value="Auto" />
-        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility"
-                Value="Auto" />
-        <Setter Property="ScrollViewer.VerticalScrollBarVisibility"
-                Value="Auto" />
-        <Setter Property="ScrollViewer.IsDeferredScrollingEnabled"
-                Value="False" />
-        <Setter Property="TextWrapping"
-                Value="Wrap" />
-        <Setter Property="Padding"
-                Value="48,0,0,0" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="local:FormattedTextBox">
-                    <Grid Padding="{TemplateBinding Padding}">
-                        <VisualStateManager.VisualStateGroups>
-                            <VisualStateGroup x:Name="CommonStates">
-                                <VisualState x:Name="Disabled">
-                                    <Storyboard>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderElement"
-                                                                       Storyboard.TargetProperty="Background">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource TextControlBackgroundDisabled}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderElement"
-                                                                       Storyboard.TargetProperty="BorderBrush">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource TextControlBorderBrushDisabled}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentElement"
-                                                                       Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource TextControlForegroundDisabled}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="PlaceholderTextContentPresenter"
-                                                                       Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource TextControlPlaceholderForegroundDisabled}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="InlinePlaceholderTextContentPresenter"
-                                                                       Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource TextControlPlaceholderForegroundDisabled}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                    </Storyboard>
-                                </VisualState>
-                                <VisualState x:Name="Normal" />
-                                <VisualState x:Name="PointerOver">
-                                    <Storyboard>
-                                        <!--<ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderElement" Storyboard.TargetProperty="BorderBrush">
-                                             <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource SystemControlHighlightChromeAltLowBrush}" />
-                                             </ObjectAnimationUsingKeyFrames>
-                                             <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderElement" Storyboard.TargetProperty="Background">
-                                             <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlBackgroundPointerOver}" />
-                                             </ObjectAnimationUsingKeyFrames>-->
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="PlaceholderTextContentPresenter"
-                                                                       Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource TextControlPlaceholderForegroundPointerOver}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="InlinePlaceholderTextContentPresenter"
-                                                                       Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource TextControlPlaceholderForegroundPointerOver}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentElement"
-                                                                       Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource TextControlForegroundPointerOver}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                    </Storyboard>
-                                </VisualState>
-                                <VisualState x:Name="Focused">
-                                    <Storyboard>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="PlaceholderTextContentPresenter"
-                                                                       Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource TextControlPlaceholderForegroundPointerOver}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="InlinePlaceholderTextContentPresenter"
-                                                                       Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource TextControlPlaceholderForegroundPointerOver}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <!--<ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderElement" Storyboard.TargetProperty="BorderBrush">
-                                             <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TextControlBorderBrushFocused}" />
-                                             </ObjectAnimationUsingKeyFrames>-->
-                                    </Storyboard>
-                                </VisualState>
-                            </VisualStateGroup>
-                        </VisualStateManager.VisualStateGroups>
-                        <Border x:Name="BorderElement"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}" />
-                        <Canvas Margin="0,13,0,15">
-                            <Grid x:Name="Blocks"
-                                  HorizontalAlignment="Stretch" />
-                        </Canvas>
-                        <ScrollViewer x:Name="ContentElement"
-                                      HorizontalScrollMode="{TemplateBinding ScrollViewer.HorizontalScrollMode}"
-                                      HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
-                                      VerticalScrollMode="{TemplateBinding ScrollViewer.VerticalScrollMode}"
-                                      VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
-                                      IsHorizontalRailEnabled="{TemplateBinding ScrollViewer.IsHorizontalRailEnabled}"
-                                      IsVerticalRailEnabled="{TemplateBinding ScrollViewer.IsVerticalRailEnabled}"
-                                      IsDeferredScrollingEnabled="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
-                                      Margin="{TemplateBinding BorderThickness}"
-                                      Padding="0,13,0,15"
-                                      IsTabStop="False"
-                                      ZoomMode="Disabled"
-                                      AutomationProperties.AccessibilityView="Raw"
-                                      VerticalAlignment="Stretch" />
-                        <messages:CustomEmojiCanvas x:Name="CustomEmoji"
-                                                    IsHitTestVisible="False"
-                                                    Margin="-2,11,-2,-2" />
-                        <ContentControl x:Name="PlaceholderTextContentPresenter"
-                                        FontFamily="{ThemeResource EmojiThemeFontFamilyWithSymbols}"
-                                        Foreground="{ThemeResource TextControlPlaceholderForeground}"
-                                        Margin="{TemplateBinding BorderThickness}"
-                                        Padding="0,4,0,6"
-                                        IsTabStop="False"
-                                        Grid.ColumnSpan="2"
-                                        Content="{TemplateBinding PlaceholderText}"
-                                        IsHitTestVisible="False"
-                                        VerticalAlignment="Center" />
-                        <TextBlock x:Name="InlinePlaceholderTextContentPresenter"
-                                   Foreground="{ThemeResource TextControlPlaceholderForeground}"
-                                   Margin="{TemplateBinding BorderThickness}"
-                                   Padding="0,4,0,6"
-                                   Grid.ColumnSpan="2"
-                                   IsHitTestVisible="False"
-                                   VerticalAlignment="Center" />
-                    </Grid>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <Style TargetType="chats:ChatTextBox"
-           BasedOn="{StaticResource DefaultChatTextBoxStyle}" />
-
     <Style TargetType="local:OverlayWindow">
         <Setter Property="Foreground"
                 Value="{ThemeResource SystemControlPageTextBaseHighBrush}" />
@@ -9264,9 +9208,6 @@
                             <ScaleTransform x:Name="ContentBorderScale" />
                         </Grid.RenderTransform>
 
-                        <VisualStateManager.CustomVisualStateManager>
-                            <local:MultipleVisualStateManager />
-                        </VisualStateManager.CustomVisualStateManager>
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
@@ -9288,16 +9229,6 @@
                                             <DiscreteObjectKeyFrame KeyTime="0"
                                                                     Value="{ThemeResource ListViewItemForegroundPointerOver}" />
                                         </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectSquare"
-                                                                       Storyboard.TargetProperty="BorderBrush">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource SystemControlHighlightAltBaseHighBrush}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectCheck"
-                                                                       Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource SystemControlHighlightAltBaseHighBrush}" />
-                                        </ObjectAnimationUsingKeyFrames>
                                     </Storyboard>
                                 </VisualState>
 
@@ -9318,60 +9249,15 @@
                                             <DiscreteObjectKeyFrame KeyTime="0"
                                                                     Value="{ThemeResource ListViewItemForegroundPressed}" />
                                         </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectSquare"
-                                                                       Storyboard.TargetProperty="BorderBrush">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource SystemControlHighlightAltBaseHighBrush}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectCheck"
-                                                                       Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource SystemControlHighlightAltBaseHighBrush}" />
-                                        </ObjectAnimationUsingKeyFrames>
                                     </Storyboard>
                                 </VisualState>
 
-                                <VisualState x:Name="Selected">
-
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="SelectionIndicator"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0:0:0"
-                                                         To="1" />
-                                        <DoubleAnimation Storyboard.TargetName="BorderBackground"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0"
-                                                         To="1" />
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderBackground"
-                                                                       Storyboard.TargetProperty="Fill">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource ListViewItemBackgroundSelected}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
-                                                                       Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource ListViewItemForegroundSelected}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectSquare"
-                                                                       Storyboard.TargetProperty="BorderBrush">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource SystemControlHighlightAltBaseHighBrush}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectCheck"
-                                                                       Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource SystemControlHighlightAltBaseHighBrush}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                    </Storyboard>
-                                </VisualState>
+                                <!-- Being selected is told by the cell, so it changes nothing here. -->
+                                <VisualState x:Name="Selected" />
 
                                 <VisualState x:Name="PointerOverSelected">
 
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="SelectionIndicator"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0:0:0"
-                                                         To="1" />
                                         <DoubleAnimation Storyboard.TargetName="BorderBackground"
                                                          Storyboard.TargetProperty="Opacity"
                                                          Duration="0"
@@ -9379,22 +9265,12 @@
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderBackground"
                                                                        Storyboard.TargetProperty="Fill">
                                             <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource ListViewItemBackgroundSelectedPointerOver}" />
+                                                                    Value="{ThemeResource ListViewItemBackgroundPointerOver}" />
                                         </ObjectAnimationUsingKeyFrames>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
                                                                        Storyboard.TargetProperty="Foreground">
                                             <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource ListViewItemForegroundSelectedPointerOver}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectSquare"
-                                                                       Storyboard.TargetProperty="BorderBrush">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource SystemControlHighlightAltBaseHighBrush}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectCheck"
-                                                                       Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource SystemControlHighlightAltBaseHighBrush}" />
+                                                                    Value="{ThemeResource ListViewItemForegroundPointerOver}" />
                                         </ObjectAnimationUsingKeyFrames>
                                     </Storyboard>
                                 </VisualState>
@@ -9402,10 +9278,6 @@
                                 <VisualState x:Name="PressedSelected">
 
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="SelectionIndicator"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0:0:0"
-                                                         To="1" />
                                         <DoubleAnimation Storyboard.TargetName="BorderBackground"
                                                          Storyboard.TargetProperty="Opacity"
                                                          Duration="0"
@@ -9413,22 +9285,12 @@
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderBackground"
                                                                        Storyboard.TargetProperty="Fill">
                                             <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource ListViewItemBackgroundSelectedPressed}" />
+                                                                    Value="{ThemeResource ListViewItemBackgroundPressed}" />
                                         </ObjectAnimationUsingKeyFrames>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
                                                                        Storyboard.TargetProperty="Foreground">
                                             <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource ListViewItemForegroundSelectedPressed}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectSquare"
-                                                                       Storyboard.TargetProperty="BorderBrush">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource SystemControlHighlightAltBaseHighBrush}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectCheck"
-                                                                       Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource SystemControlHighlightAltBaseHighBrush}" />
+                                                                    Value="{ThemeResource ListViewItemForegroundPressed}" />
                                         </ObjectAnimationUsingKeyFrames>
                                     </Storyboard>
                                 </VisualState>
@@ -9496,36 +9358,7 @@
 
                                 <VisualState x:Name="DraggingTarget" />
 
-                                <VisualState x:Name="MultipleDraggingPrimary">
-
-                                    <Storyboard>
-                                        <!-- These two Opacity animations are required - the FadeInThemeAnimations
-                                             on the same elements animate an internal Opacity. -->
-                                        <DoubleAnimation Storyboard.TargetName="MultiArrangeOverlayText"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0"
-                                                         To="1" />
-                                        <DoubleAnimation Storyboard.TargetName="MultiArrangeOverlayTextBorder"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0"
-                                                         To="1" />
-                                        <DoubleAnimation Storyboard.TargetName="MultiSelectSquare"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0"
-                                                         To="0" />
-                                        <DoubleAnimation Storyboard.TargetName="MultiSelectCheck"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0"
-                                                         To="0" />
-                                        <DoubleAnimation Storyboard.TargetName="ContentBorder"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0"
-                                                         To="{ThemeResource ListViewItemDragThemeOpacity}" />
-                                        <FadeInThemeAnimation TargetName="MultiArrangeOverlayText" />
-                                        <FadeInThemeAnimation TargetName="MultiArrangeOverlayTextBorder" />
-                                        <DragItemThemeAnimation TargetName="ContentBorder" />
-                                    </Storyboard>
-                                </VisualState>
+                                <VisualState x:Name="MultipleDraggingPrimary" />
 
                                 <VisualState x:Name="MultipleDraggingSecondary" />
 
@@ -9559,35 +9392,7 @@
                                     </Storyboard>
                                 </VisualState>
 
-                                <VisualState x:Name="MultipleReorderingPrimary">
-
-                                    <Storyboard>
-                                        <!-- These two Opacity animations are required - the FadeInThemeAnimations
-                                             on the same elements animate an internal Opacity. -->
-                                        <DoubleAnimation Storyboard.TargetName="MultiArrangeOverlayText"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0"
-                                                         To="1" />
-                                        <DoubleAnimation Storyboard.TargetName="MultiArrangeOverlayTextBorder"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0"
-                                                         To="1" />
-                                        <DoubleAnimation Storyboard.TargetName="MultiSelectSquare"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0"
-                                                         To="0" />
-                                        <DoubleAnimation Storyboard.TargetName="MultiSelectCheck"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0"
-                                                         To="0" />
-                                        <DoubleAnimation Storyboard.TargetName="ContentBorder"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0:0:0.240"
-                                                         To="{ThemeResource ListViewItemDragThemeOpacity}" />
-                                        <FadeInThemeAnimation TargetName="MultiArrangeOverlayText" />
-                                        <FadeInThemeAnimation TargetName="MultiArrangeOverlayTextBorder" />
-                                    </Storyboard>
-                                </VisualState>
+                                <VisualState x:Name="MultipleReorderingPrimary" />
 
                                 <VisualState x:Name="ReorderedPlaceholder">
 
@@ -9616,21 +9421,13 @@
                                    Fill="{ThemeResource SystemControlHighlightListAccentLowBrush}"
                                    Opacity="0"
                                    Control.IsTemplateFocusTarget="True" />
-                        <Grid x:Name="ContentPresenterGrid"
-                              Background="Transparent"
-                              Margin="0,0,0,0">
-                            <Grid.RenderTransform>
-                                <TranslateTransform x:Name="ContentPresenterTranslateTransform" />
-                            </Grid.RenderTransform>
-                            <ContentPresenter x:Name="ContentPresenter"
-                                              ContentTransitions="{TemplateBinding ContentTransitions}"
-                                              ContentTemplate="{TemplateBinding ContentTemplate}"
-                                              Content="{TemplateBinding Content}"
-                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                              Margin="{TemplateBinding Padding}" />
-
-                        </Grid>
+                        <ContentPresenter x:Name="ContentPresenter"
+                                          ContentTransitions="{TemplateBinding ContentTransitions}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          Margin="{TemplateBinding Padding}" />
                         <!-- The 'Xg' text simulates the amount of space one line of text will occupy.
                              In the DataPlaceholder state, the Content is not loaded yet so we
                              approximate the size of the item using placeholder text. -->
@@ -9644,64 +9441,6 @@
                         <Rectangle x:Name="PlaceholderRect"
                                    Visibility="Collapsed"
                                    Fill="{ThemeResource ListViewItemPlaceholderBackground}" />
-                        <Grid x:Name="SelectionIndicatorGrid"
-                              HorizontalAlignment="Left"
-                              VerticalAlignment="Center">
-                            <Rectangle x:Name="SelectionIndicator"
-                                       Width="3"
-                                       Height="36"
-                                       Fill="{ThemeResource NavigationViewSelectionIndicatorForeground}"
-                                       Opacity="0"
-                                       RadiusX="1.5"
-                                       RadiusY="1.5" />
-                        </Grid>
-                        <Border x:Name="MultiSelectSquare"
-                                BorderBrush="{ThemeResource SystemControlForegroundBaseMediumHighBrush}"
-                                BorderThickness="2"
-                                Width="20"
-                                Height="20"
-                                Margin="12,0,0,0"
-                                VerticalAlignment="Center"
-                                HorizontalAlignment="Left"
-                                Visibility="Collapsed">
-                            <Border.Clip>
-                                <RectangleGeometry Rect="0,0,20,20">
-                                    <RectangleGeometry.Transform>
-                                        <TranslateTransform x:Name="MultiSelectClipTransform" />
-                                    </RectangleGeometry.Transform>
-                                </RectangleGeometry>
-                            </Border.Clip>
-                            <Border.RenderTransform>
-                                <TranslateTransform x:Name="MultiSelectCheckBoxTransform" />
-                            </Border.RenderTransform>
-                            <FontIcon x:Name="MultiSelectCheck"
-                                      FontFamily="{StaticResource SymbolThemeFontFamily}"
-                                      Glyph="&#xE73E;"
-                                      FontSize="16"
-                                      Foreground="{ThemeResource SystemControlForegroundBaseMediumHighBrush}"
-                                      Visibility="Collapsed"
-                                      Opacity="0" />
-                        </Border>
-                        <Border x:Name="MultiArrangeOverlayTextBorder"
-                                Opacity="0"
-                                IsHitTestVisible="False"
-                                Margin="12,0,0,0"
-                                MinWidth="20"
-                                Height="20"
-                                VerticalAlignment="Center"
-                                HorizontalAlignment="Left"
-                                Background="{ThemeResource SystemControlBackgroundAccentBrush}"
-                                BorderThickness="2"
-                                BorderBrush="{ThemeResource SystemControlBackgroundChromeWhiteBrush}">
-                            <TextBlock x:Name="MultiArrangeOverlayText"
-                                       Text="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.DragItemsCount}"
-                                       Style="{ThemeResource CaptionTextBlockStyle}"
-                                       IsHitTestVisible="False"
-                                       Opacity="0"
-                                       VerticalAlignment="Center"
-                                       HorizontalAlignment="Center"
-                                       AutomationProperties.AccessibilityView="Raw" />
-                        </Border>
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -9763,9 +9502,6 @@
                             <ScaleTransform x:Name="ContentBorderScale" />
                         </Grid.RenderTransform>
 
-                        <VisualStateManager.CustomVisualStateManager>
-                            <local:ChatListVisualStateManager />
-                        </VisualStateManager.CustomVisualStateManager>
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
@@ -9782,20 +9518,19 @@
                                             <DiscreteObjectKeyFrame KeyTime="0"
                                                                     Value="{ThemeResource ListViewItemBackgroundPointerOver}" />
                                         </ObjectAnimationUsingKeyFrames>
+                                        <DoubleAnimation Storyboard.TargetName="MultiSelectBackground"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         Duration="0"
+                                                         To="1" />
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectBackground"
+                                                                       Storyboard.TargetProperty="Fill">
+                                            <DiscreteObjectKeyFrame KeyTime="0"
+                                                                    Value="{ThemeResource ListViewItemBackgroundPointerOver}" />
+                                        </ObjectAnimationUsingKeyFrames>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
                                                                        Storyboard.TargetProperty="Foreground">
                                             <DiscreteObjectKeyFrame KeyTime="0"
                                                                     Value="{ThemeResource ListViewItemForegroundPointerOver}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectSquare"
-                                                                       Storyboard.TargetProperty="BorderBrush">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource SystemControlHighlightAltBaseHighBrush}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectCheck"
-                                                                       Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource SystemControlHighlightAltBaseHighBrush}" />
                                         </ObjectAnimationUsingKeyFrames>
                                     </Storyboard>
                                 </VisualState>
@@ -9812,20 +9547,19 @@
                                             <DiscreteObjectKeyFrame KeyTime="0"
                                                                     Value="{ThemeResource ListViewItemBackgroundPressed}" />
                                         </ObjectAnimationUsingKeyFrames>
+                                        <DoubleAnimation Storyboard.TargetName="MultiSelectBackground"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         Duration="0"
+                                                         To="1" />
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectBackground"
+                                                                       Storyboard.TargetProperty="Fill">
+                                            <DiscreteObjectKeyFrame KeyTime="0"
+                                                                    Value="{ThemeResource ListViewItemBackgroundPressed}" />
+                                        </ObjectAnimationUsingKeyFrames>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
                                                                        Storyboard.TargetProperty="Foreground">
                                             <DiscreteObjectKeyFrame KeyTime="0"
                                                                     Value="{ThemeResource ListViewItemForegroundPressed}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectSquare"
-                                                                       Storyboard.TargetProperty="BorderBrush">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource SystemControlHighlightAltBaseHighBrush}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectCheck"
-                                                                       Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource SystemControlHighlightAltBaseHighBrush}" />
                                         </ObjectAnimationUsingKeyFrames>
                                     </Storyboard>
                                 </VisualState>
@@ -9846,20 +9580,14 @@
                                             <DiscreteObjectKeyFrame KeyTime="0"
                                                                     Value="{ThemeResource ListViewItemBackgroundSelected}" />
                                         </ObjectAnimationUsingKeyFrames>
+                                        <DoubleAnimation Storyboard.TargetName="MultiSelectBackground"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         Duration="0"
+                                                         To="1" />
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
                                                                        Storyboard.TargetProperty="Foreground">
                                             <DiscreteObjectKeyFrame KeyTime="0"
                                                                     Value="{ThemeResource ListViewItemForegroundSelected}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectSquare"
-                                                                       Storyboard.TargetProperty="BorderBrush">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource SystemControlHighlightAltBaseHighBrush}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectCheck"
-                                                                       Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource SystemControlHighlightAltBaseHighBrush}" />
                                         </ObjectAnimationUsingKeyFrames>
                                     </Storyboard>
                                 </VisualState>
@@ -9880,20 +9608,19 @@
                                             <DiscreteObjectKeyFrame KeyTime="0"
                                                                     Value="{ThemeResource ListViewItemBackgroundSelectedPointerOver}" />
                                         </ObjectAnimationUsingKeyFrames>
+                                        <DoubleAnimation Storyboard.TargetName="MultiSelectBackground"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         Duration="0"
+                                                         To="1" />
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectBackground"
+                                                                       Storyboard.TargetProperty="Fill">
+                                            <DiscreteObjectKeyFrame KeyTime="0"
+                                                                    Value="{ThemeResource ListViewItemBackgroundPointerOver}" />
+                                        </ObjectAnimationUsingKeyFrames>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
                                                                        Storyboard.TargetProperty="Foreground">
                                             <DiscreteObjectKeyFrame KeyTime="0"
                                                                     Value="{ThemeResource ListViewItemForegroundSelectedPointerOver}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectSquare"
-                                                                       Storyboard.TargetProperty="BorderBrush">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource SystemControlHighlightAltBaseHighBrush}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectCheck"
-                                                                       Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource SystemControlHighlightAltBaseHighBrush}" />
                                         </ObjectAnimationUsingKeyFrames>
                                     </Storyboard>
                                 </VisualState>
@@ -9914,20 +9641,19 @@
                                             <DiscreteObjectKeyFrame KeyTime="0"
                                                                     Value="{ThemeResource ListViewItemBackgroundSelectedPressed}" />
                                         </ObjectAnimationUsingKeyFrames>
+                                        <DoubleAnimation Storyboard.TargetName="MultiSelectBackground"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         Duration="0"
+                                                         To="1" />
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectBackground"
+                                                                       Storyboard.TargetProperty="Fill">
+                                            <DiscreteObjectKeyFrame KeyTime="0"
+                                                                    Value="{ThemeResource ListViewItemBackgroundPressed}" />
+                                        </ObjectAnimationUsingKeyFrames>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter"
                                                                        Storyboard.TargetProperty="Foreground">
                                             <DiscreteObjectKeyFrame KeyTime="0"
                                                                     Value="{ThemeResource ListViewItemForegroundSelectedPressed}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectSquare"
-                                                                       Storyboard.TargetProperty="BorderBrush">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource SystemControlHighlightAltBaseHighBrush}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectCheck"
-                                                                       Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0"
-                                                                    Value="{ThemeResource SystemControlHighlightAltBaseHighBrush}" />
                                         </ObjectAnimationUsingKeyFrames>
                                     </Storyboard>
                                 </VisualState>
@@ -9952,7 +9678,27 @@
                             <VisualStateGroup x:Name="MultiSelectStates">
                                 <VisualState x:Name="MultiSelectDisabled" />
 
-                                <VisualState x:Name="MultiSelectEnabled" />
+                                <!-- A chat selected among others is told by its check, and not by the look of
+                                     the open chat. BorderBackground is hidden as the states above animate it. -->
+                                <VisualState x:Name="MultiSelectEnabled">
+
+                                    <Storyboard>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BorderBackground"
+                                                                       Storyboard.TargetProperty="Visibility">
+                                            <DiscreteObjectKeyFrame KeyTime="0"
+                                                                    Value="Collapsed" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="MultiSelectBackground"
+                                                                       Storyboard.TargetProperty="Visibility">
+                                            <DiscreteObjectKeyFrame KeyTime="0"
+                                                                    Value="Visible" />
+                                        </ObjectAnimationUsingKeyFrames>
+                                        <DoubleAnimation Storyboard.TargetName="SelectionIndicatorGrid"
+                                                         Storyboard.TargetProperty="Opacity"
+                                                         Duration="0"
+                                                         To="0" />
+                                    </Storyboard>
+                                </VisualState>
                             </VisualStateGroup>
 
                             <VisualStateGroup x:Name="DataVirtualizationStates">
@@ -10005,36 +9751,7 @@
 
                                 <VisualState x:Name="DraggingTarget" />
 
-                                <VisualState x:Name="MultipleDraggingPrimary">
-
-                                    <Storyboard>
-                                        <!-- These two Opacity animations are required - the FadeInThemeAnimations
-                                             on the same elements animate an internal Opacity. -->
-                                        <DoubleAnimation Storyboard.TargetName="MultiArrangeOverlayText"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0"
-                                                         To="1" />
-                                        <DoubleAnimation Storyboard.TargetName="MultiArrangeOverlayTextBorder"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0"
-                                                         To="1" />
-                                        <DoubleAnimation Storyboard.TargetName="MultiSelectSquare"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0"
-                                                         To="0" />
-                                        <DoubleAnimation Storyboard.TargetName="MultiSelectCheck"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0"
-                                                         To="0" />
-                                        <DoubleAnimation Storyboard.TargetName="ContentBorder"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0"
-                                                         To="{ThemeResource ListViewItemDragThemeOpacity}" />
-                                        <FadeInThemeAnimation TargetName="MultiArrangeOverlayText" />
-                                        <FadeInThemeAnimation TargetName="MultiArrangeOverlayTextBorder" />
-                                        <DragItemThemeAnimation TargetName="ContentBorder" />
-                                    </Storyboard>
-                                </VisualState>
+                                <VisualState x:Name="MultipleDraggingPrimary" />
 
                                 <VisualState x:Name="MultipleDraggingSecondary" />
 
@@ -10068,35 +9785,7 @@
                                     </Storyboard>
                                 </VisualState>
 
-                                <VisualState x:Name="MultipleReorderingPrimary">
-
-                                    <Storyboard>
-                                        <!-- These two Opacity animations are required - the FadeInThemeAnimations
-                                             on the same elements animate an internal Opacity. -->
-                                        <DoubleAnimation Storyboard.TargetName="MultiArrangeOverlayText"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0"
-                                                         To="1" />
-                                        <DoubleAnimation Storyboard.TargetName="MultiArrangeOverlayTextBorder"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0"
-                                                         To="1" />
-                                        <DoubleAnimation Storyboard.TargetName="MultiSelectSquare"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0"
-                                                         To="0" />
-                                        <DoubleAnimation Storyboard.TargetName="MultiSelectCheck"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0"
-                                                         To="0" />
-                                        <DoubleAnimation Storyboard.TargetName="ContentBorder"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         Duration="0:0:0.240"
-                                                         To="{ThemeResource ListViewItemDragThemeOpacity}" />
-                                        <FadeInThemeAnimation TargetName="MultiArrangeOverlayText" />
-                                        <FadeInThemeAnimation TargetName="MultiArrangeOverlayTextBorder" />
-                                    </Storyboard>
-                                </VisualState>
+                                <VisualState x:Name="MultipleReorderingPrimary" />
 
                                 <VisualState x:Name="ReorderedPlaceholder">
 
@@ -10125,23 +9814,23 @@
                                    RadiusY="4"
                                    IsHitTestVisible="False"
                                    Fill="{ThemeResource SystemControlHighlightListAccentLowBrush}"
-                                   Opacity="0"
-                                   Control.IsTemplateFocusTarget="True" />
-                        <Grid x:Name="ContentPresenterGrid"
-                              Background="Transparent"
-                              Margin="0,0,0,0">
-                            <Grid.RenderTransform>
-                                <TranslateTransform x:Name="ContentPresenterTranslateTransform" />
-                            </Grid.RenderTransform>
-                            <ContentPresenter x:Name="ContentPresenter"
-                                              ContentTransitions="{TemplateBinding ContentTransitions}"
-                                              ContentTemplate="{TemplateBinding ContentTemplate}"
-                                              Content="{TemplateBinding Content}"
-                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                              Margin="{TemplateBinding Padding}" />
-
-                        </Grid>
+                                   Opacity="0" />
+                        <!-- The fill only shows in high contrast, where a selected chat's title is
+                             drawn in the color meant for a highlighted background. -->
+                        <Rectangle x:Name="MultiSelectBackground"
+                                   Visibility="Collapsed"
+                                   RadiusX="4"
+                                   RadiusY="4"
+                                   IsHitTestVisible="False"
+                                   Fill="{ThemeResource SystemControlHighlightTransparentBrush}"
+                                   Opacity="0" />
+                        <ContentPresenter x:Name="ContentPresenter"
+                                          ContentTransitions="{TemplateBinding ContentTransitions}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          Margin="{TemplateBinding Padding}" />
                         <Ellipse x:Name="PlaceholderRect"
                                  Visibility="Collapsed"
                                  Fill="{ThemeResource NavigationViewItemBackgroundSelected}"
@@ -10191,53 +9880,6 @@
                                        RadiusX="1.5"
                                        RadiusY="1.5" />
                         </Grid>
-                        <Border x:Name="MultiSelectSquare"
-                                BorderBrush="{ThemeResource SystemControlForegroundBaseMediumHighBrush}"
-                                BorderThickness="2"
-                                Width="20"
-                                Height="20"
-                                Margin="12,0,0,0"
-                                VerticalAlignment="Center"
-                                HorizontalAlignment="Left"
-                                Visibility="Collapsed">
-                            <Border.Clip>
-                                <RectangleGeometry Rect="0,0,20,20">
-                                    <RectangleGeometry.Transform>
-                                        <TranslateTransform x:Name="MultiSelectClipTransform" />
-                                    </RectangleGeometry.Transform>
-                                </RectangleGeometry>
-                            </Border.Clip>
-                            <Border.RenderTransform>
-                                <TranslateTransform x:Name="MultiSelectCheckBoxTransform" />
-                            </Border.RenderTransform>
-                            <FontIcon x:Name="MultiSelectCheck"
-                                      FontFamily="{StaticResource SymbolThemeFontFamily}"
-                                      Glyph="&#xE73E;"
-                                      FontSize="16"
-                                      Foreground="{ThemeResource SystemControlForegroundBaseMediumHighBrush}"
-                                      Visibility="Collapsed"
-                                      Opacity="0" />
-                        </Border>
-                        <Border x:Name="MultiArrangeOverlayTextBorder"
-                                Opacity="0"
-                                IsHitTestVisible="False"
-                                Margin="12,0,0,0"
-                                MinWidth="20"
-                                Height="20"
-                                VerticalAlignment="Center"
-                                HorizontalAlignment="Left"
-                                Background="{ThemeResource SystemControlBackgroundAccentBrush}"
-                                BorderThickness="2"
-                                BorderBrush="{ThemeResource SystemControlBackgroundChromeWhiteBrush}">
-                            <TextBlock x:Name="MultiArrangeOverlayText"
-                                       Text="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.DragItemsCount}"
-                                       Style="{ThemeResource CaptionTextBlockStyle}"
-                                       IsHitTestVisible="False"
-                                       Opacity="0"
-                                       VerticalAlignment="Center"
-                                       HorizontalAlignment="Center"
-                                       AutomationProperties.AccessibilityView="Raw" />
-                        </Border>
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -10313,11 +9955,13 @@
                         <TextBlock x:Name="PrevPart"
                                    x:Load="False"
                                    TextAlignment="{TemplateBinding TextAlignment}"
+                                   TextTrimming="CharacterEllipsis"
                                    FontSize="{TemplateBinding FontSize}"
                                    Foreground="{TemplateBinding Foreground}"
                                    Typography.NumeralAlignment="Tabular" />
                         <TextBlock x:Name="NextPart"
                                    TextAlignment="{TemplateBinding TextAlignment}"
+                                   TextTrimming="CharacterEllipsis"
                                    FontSize="{TemplateBinding FontSize}"
                                    Foreground="{TemplateBinding Foreground}"
                                    Typography.NumeralAlignment="Tabular" />

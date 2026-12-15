@@ -87,6 +87,18 @@ namespace Telegram.Controls.Chats
             _collapsed.Collapse();
         }
 
+        /// <summary>
+        /// The chat was left, so whatever comes next, the same chat reopened included, replaces
+        /// the content rather than transitioning from it. The bar stays shown: the next chat
+        /// decides whether it has one.
+        /// </summary>
+        public void Deactivate()
+        {
+            _chatId = 0;
+            _message = null;
+            _loading = false;
+        }
+
         public float AnimatedHeight => _collapsed ? 0 : 48;
 
         public void InitializeParent(ChatView chatView)
@@ -153,9 +165,16 @@ namespace Telegram.Controls.Chats
 
             var title = Strings.PinnedMessage + (value >= 0 && maximum > 1 && value + 1 < maximum ? $" #{value + 1}" : "");
 
-            if (_loading || (_chatId == chat.Id && _message == null))
+            // What the bar shows belongs to another chat, or to a visit of it that has ended:
+            // there is nothing to transition from.
+            if (_chatId != chat.Id)
             {
-                _chatId = chat.Id;
+                Replace(chat, message, known, value, maximum, title);
+                return;
+            }
+
+            if (_loading || _message == null)
+            {
                 _message = message;
 
                 _animate = _loading != (_message == null);
@@ -167,7 +186,7 @@ namespace Telegram.Controls.Chats
                 Line.UpdateIndex(value, maximum, 0);
                 return;
             }
-            else if (_chatId == chat.Id && _message?.Id == message?.Id)
+            else if (_message?.Id == message?.Id)
             {
                 return;
             }
@@ -191,13 +210,11 @@ namespace Telegram.Controls.Chats
 
             _playing = true;
 
-            var cross = _chatId == chat.Id;
             var prev = _message?.Id < message?.Id;
 
-            Line.UpdateIndex(value, maximum, cross ? prev ? 1 : -1 : 0);
+            Line.UpdateIndex(value, maximum, prev ? 1 : -1);
             TitleLabel.Text = title;
 
-            _chatId = chat.Id;
             _message = message;
 
             _loading = known;
@@ -222,18 +239,11 @@ namespace Telegram.Controls.Chats
                 }
             };
 
-            if (cross)
-            {
-                var hide1 = BootStrapper.Current.Compositor.CreateVector3KeyFrameAnimation();
-                hide1.InsertKeyFrame(0, new Vector3(0));
-                hide1.InsertKeyFrame(1, new Vector3(0, prev ? -8 : 8, 0));
+            var hide1 = BootStrapper.Current.Compositor.CreateVector3KeyFrameAnimation();
+            hide1.InsertKeyFrame(0, new Vector3(0));
+            hide1.InsertKeyFrame(1, new Vector3(0, prev ? -8 : 8, 0));
 
-                textVisualHide.StartAnimation("Offset", hide1);
-            }
-            else
-            {
-                textVisualHide.Offset = Vector3.Zero;
-            }
+            textVisualHide.StartAnimation("Offset", hide1);
 
             var hide2 = BootStrapper.Current.Compositor.CreateScalarKeyFrameAnimation();
             hide2.InsertKeyFrame(0, 1);
@@ -245,18 +255,11 @@ namespace Telegram.Controls.Chats
             //referenceShow.IsTabStop = true;
             //referenceHide.IsTabStop = false;
 
-            if (cross)
-            {
-                var show1 = BootStrapper.Current.Compositor.CreateVector3KeyFrameAnimation();
-                show1.InsertKeyFrame(0, new Vector3(0, prev ? 8 : -8, 0));
-                show1.InsertKeyFrame(1, new Vector3(0));
+            var show1 = BootStrapper.Current.Compositor.CreateVector3KeyFrameAnimation();
+            show1.InsertKeyFrame(0, new Vector3(0, prev ? 8 : -8, 0));
+            show1.InsertKeyFrame(1, new Vector3(0));
 
-                textVisualShow.StartAnimation("Offset", show1);
-            }
-            else
-            {
-                textVisualShow.Offset = Vector3.Zero;
-            }
+            textVisualShow.StartAnimation("Offset", show1);
 
             var show2 = BootStrapper.Current.Compositor.CreateScalarKeyFrameAnimation();
             show2.InsertKeyFrame(0, 0);
@@ -264,6 +267,42 @@ namespace Telegram.Controls.Chats
 
             textVisualShow.StartAnimation("Opacity", show2);
             batch.End();
+
+            _textVisual = textVisualShow;
+        }
+
+        private void Replace(Chat chat, MessageViewModel message, bool known, int value, int maximum, string title)
+        {
+            _queue.Clear();
+
+            _chatId = chat.Id;
+            _message = message;
+
+            _animate = false;
+            _loading = known;
+
+            var textVisualShow = _textVisual == _textVisual1 ? _textVisual2 : _textVisual1;
+            var textVisualHide = _textVisual == _textVisual1 ? _textVisual1 : _textVisual2;
+
+            Canvas.SetZIndex(_textVisual == _textVisual1 ? TextLabel2 : TextLabel1, 1);
+            Canvas.SetZIndex(_textVisual == _textVisual1 ? TextLabel1 : TextLabel2, 0);
+
+            // Stopping them completes a cross-fade still in flight, whose batch then finds the
+            // queue empty.
+            textVisualHide.StopAnimation("Offset");
+            textVisualHide.StopAnimation("Opacity");
+            textVisualShow.StopAnimation("Offset");
+            textVisualShow.StopAnimation("Opacity");
+
+            textVisualHide.Opacity = 0;
+            textVisualShow.Opacity = 1;
+            textVisualHide.Offset = Vector3.Zero;
+            textVisualShow.Offset = Vector3.Zero;
+
+            Line.UpdateIndex(value, maximum, 0);
+            TitleLabel.Text = title;
+
+            UpdateMessage(message, message == null, title);
 
             _textVisual = textVisualShow;
         }

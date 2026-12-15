@@ -38,6 +38,7 @@ using Telegram.ViewModels.Delegates;
 using Telegram.ViewModels.Drawers;
 using Telegram.Views.Create;
 using Telegram.Views.Host;
+using Telegram.Views.News;
 using Telegram.Views.Popups;
 using Telegram.Views.Settings;
 using Windows.ApplicationModel.DataTransfer;
@@ -1671,7 +1672,7 @@ namespace Telegram.Views
             }
 
             var minimal = MasterDetail.CurrentState == MasterDetailState.Minimal;
-            var blank = MasterDetail.NavigationService.CurrentPageType == typeof(BlankPage);
+            var blank = MasterDetail.NavigationService.CurrentPageType == typeof(LandingPage);
 
             var detailVisible = playing && (!minimal || !blank);
             var masterVisible = playing && minimal;
@@ -1700,7 +1701,7 @@ namespace Telegram.Views
 
         private void OnCharacterReceived(WindowContext sender, CharacterReceivedRoutedEventArgs args)
         {
-            if (MasterDetail.NavigationService?.CurrentPageType != typeof(BlankPage))
+            if (MasterDetail.NavigationService?.CurrentPageType != typeof(LandingPage))
             {
                 return;
             }
@@ -1712,8 +1713,9 @@ namespace Telegram.Views
             }
 
             // Neither a focus check nor a popup check: the event is raised from the window
-            // root, so a focused TextBox or RichEditBox has already marked it handled, and a
-            // popup that took focus never bubbles here at all.
+            // root, so a focused TextBox has already marked it handled, WindowContext drops what
+            // the message editor leaves unhandled, and a popup that took focus never bubbles here
+            // at all.
             Search_Click(null, null);
             SearchField.Focus(FocusState.Keyboard);
             SearchField.Text = character.ToString();
@@ -1758,6 +1760,12 @@ namespace Telegram.Views
 #endif
         }
 
+        public void SearchChats()
+        {
+            SearchField.Focus(FocusState.Keyboard);
+            Search_Click(null, null);
+        }
+
         public void ProcessKeyboardAccelerators(ShortcutInvokedEventArgs args)
         {
             foreach (var command in args.Shortcut.Commands)
@@ -1766,7 +1774,7 @@ namespace Telegram.Views
                 {
                     if (!MasterDetail.NavigationService.CanGoBack)
                     {
-                        MasterDetail.NavigationService.Navigate(typeof(BlankPage), Guid.NewGuid());
+                        MasterDetail.NavigationService.Navigate(typeof(LandingPage), Guid.NewGuid());
                         MasterDetail.NavigationService.ClearBackStack();
                         MasterDetail.NavigationService.ClearForwardStack();
                         MasterDetail.NavigationService.ClearCache(true);
@@ -1838,9 +1846,7 @@ namespace Telegram.Views
             }
             else if (command is ShortcutCommand.SearchChats)
             {
-                SearchField.Focus(FocusState.Keyboard);
-                Search_Click(null, null);
-
+                SearchChats();
                 args.Handled = true;
             }
             else if (command is ShortcutCommand.Downloads)
@@ -2216,9 +2222,9 @@ namespace Telegram.Views
                 current == typeof(ChatEventLogPage) ||
                 current == typeof(ChatBusinessRepliesPage) ||
                 current == typeof(ChatWelcomeMessagesPage) ||
-                current == typeof(BlankPage);
+                current == typeof(LandingPage);
 
-            if (MasterDetail.CurrentState == MasterDetailState.Minimal && current == typeof(BlankPage))
+            if (MasterDetail.CurrentState == MasterDetailState.Minimal && current == typeof(LandingPage))
             {
                 return BackgroundKind.None;
             }
@@ -2229,7 +2235,7 @@ namespace Telegram.Views
         private void OnNavigated(object sender, NavigatedEventArgs e)
         {
             var animate = MasterDetail.CurrentState != MasterDetailState.Minimal ||
-                (e.SourcePageType != typeof(BlankPage) && e.Content is not BlankPage);
+                (e.SourcePageType != typeof(LandingPage) && e.Content is not LandingPage);
 
             var type = GetDetailBackground(e.SourcePageType);
 
@@ -2244,13 +2250,13 @@ namespace Telegram.Views
             }
             else
             {
-                MasterDetail.AllowCompact = e.SourcePageType != typeof(BlankPage) && _prevIndex == INDEX_CHATS;
+                MasterDetail.AllowCompact = e.SourcePageType != typeof(LandingPage) && _prevIndex == INDEX_CHATS;
             }
 
             _shouldGoBackWithDetail = true;
 
             // Before the selection is cleared below.
-            if (e.SourcePageType == typeof(BlankPage))
+            if (e.SourcePageType == typeof(LandingPage))
             {
                 FocusClosedChat();
             }
@@ -2316,7 +2322,7 @@ namespace Telegram.Views
 
             if (MasterDetail.CurrentState == MasterDetailState.Minimal)
             {
-                visible &= MasterDetail.NavigationService.CurrentPageType == typeof(BlankPage);
+                visible &= MasterDetail.NavigationService?.CurrentPageType == typeof(LandingPage);
             }
 
             ShowHideBackButton(visible);
@@ -2486,7 +2492,7 @@ namespace Telegram.Views
         {
             if (MasterDetail.CurrentState == MasterDetailState.Minimal)
             {
-                return MasterDetail.NavigationService.CurrentPageType == typeof(BlankPage);
+                return MasterDetail.NavigationService.CurrentPageType == typeof(LandingPage);
             }
 
             return true;
@@ -2684,7 +2690,7 @@ namespace Telegram.Views
 
         private void Pivot_SelectionChanged(int index)
         {
-            MasterDetail.AllowCompact = MasterDetail.NavigationService.CurrentPageType != typeof(BlankPage) && index == INDEX_CHATS;
+            MasterDetail.AllowCompact = MasterDetail.NavigationService.CurrentPageType != typeof(LandingPage) && index == INDEX_CHATS;
 
             switch (index)
             {
@@ -2839,7 +2845,7 @@ namespace Telegram.Views
 
         private void Search_LostFocus(object sender, RoutedEventArgs e)
         {
-            MasterDetail.AllowCompact = MasterDetail.NavigationService?.CurrentPageType != typeof(BlankPage)
+            MasterDetail.AllowCompact = MasterDetail.NavigationService?.CurrentPageType != typeof(LandingPage)
                 && _prevIndex == INDEX_CHATS;
 
             SearchReset();
@@ -2987,7 +2993,7 @@ namespace Telegram.Views
                 LoadAtIndex(index);
 
                 if (MasterDetail.CurrentState == MasterDetailState.Minimal &&
-                    MasterDetail.NavigationService.CurrentPageType != typeof(BlankPage))
+                    MasterDetail.NavigationService.CurrentPageType != typeof(LandingPage))
                 {
                     MasterDetail.NavigationService.GoBackAt(0);
                 }
@@ -3753,6 +3759,13 @@ namespace Telegram.Views
 
             flyout.CreateFlyoutItem(MenuItemSavedMessages, Strings.SavedMessages, Icons.Bookmark);
 
+            // There is no Premium feature to promote it with, so without Premium it isn't offered.
+            var options = ViewModel.ClientService.Options;
+            if (options.IsNewsfeedAvailable && (options.IsPremium || !options.NeedPremiumForNewsfeed))
+            {
+                flyout.CreateFlyoutItem(MenuItemNews, Strings.NewsTitle, Icons.News);
+            }
+
             if (ViewModel.ClientService.Options.CanUseTonWallet)
             {
                 flyout.CreateFlyoutItem(MenuItemWallet, Strings.WalletAttachMoney, Icons.Gram);
@@ -3874,6 +3887,11 @@ namespace Telegram.Views
             ViewModel.NavigateToMyProfile(true);
         }
 
+        private void MenuItemNews()
+        {
+            MasterDetail.NavigationService.Navigate(typeof(NewsPage));
+        }
+
         private void MenuItemWallet()
         {
             ViewModel.NavigationService.NavigateToWallet();
@@ -3896,11 +3914,30 @@ namespace Telegram.Views
                 }
             }
 
+            MoveFocus(focused, container);
+        }
+
+        // Clearing the topics removes the focused one from the tree, and XAML's recovery lands on the first chat.
+        private void FocusClosedTopicList()
+        {
+            if (FocusManagerEx.TryGetFocusedElement(XamlRoot) is not DependencyObject focused || focused.GetParentOrSelf<ForumView>() != TopicListPresenter)
+            {
+                return;
+            }
+
+            if (ChatsList.TryGetContainer(ViewModel.Topics.ChatId, out SelectorItem container))
+            {
+                MoveFocus(focused, container);
+            }
+        }
+
+        private static void MoveFocus(DependencyObject focused, Control target)
+        {
             var state = focused is Control control && control.FocusState != FocusState.Unfocused
                 ? control.FocusState
                 : FocusState.Programmatic;
 
-            container.Focus(state);
+            target.Focus(state);
         }
 
         private static bool IsInLeavingPage(DependencyObject element)
@@ -4366,7 +4403,6 @@ namespace Telegram.Views
             // animation, so input has to stop now: a click landing in between finds a null Chat.
             TopicListPresenter.IsHitTestVisible = show;
 
-            MasterDetail.CornerRadius = new CornerRadius(show ? 0 : 8, 0, 0, 0);
             Canvas.SetZIndex(ChatsRoot, show ? 1 : 0);
 
             if (show)
@@ -4376,6 +4412,7 @@ namespace Telegram.Views
             }
             else
             {
+                FocusClosedTopicList();
                 ViewModel.Topics.SetChat(null);
             }
 
@@ -4670,8 +4707,9 @@ namespace Telegram.Views
         }
 
         // A hole's origin crosses each island, and each element that moves it, by its layout offset
-        // rather than TransformToVisual: once XAML has picked up the Translation composition put on a
-        // hand-off visual it counts it in the transform, and the hole's expression adds it as well.
+        // rather than TransformToVisual: XAML counts the Translation and Offset composition puts on a
+        // hand-off visual in the transform, as last reported back to it, which trails the visual - a
+        // read as an animation ends can keep a value from partway through. The expressions add them.
         private static Vector2 LayoutOffset(UIElement element)
         {
             var offset = element.ActualOffset;

@@ -3,8 +3,8 @@
                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                      xmlns:local="using:Telegram.Views.Business.Popups"
                      xmlns:controls="using:Telegram.Controls"
+                     xmlns:richeditor="using:Telegram.Controls.RichEditor"
                      xmlns:chats="using:Telegram.Controls.Chats"
-                     xmlns:messages="using:Telegram.Controls.Messages"
                      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                      xmlns:drawers="using:Telegram.Controls.Drawers"
@@ -78,22 +78,15 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <controls:FormattedTextInputHost x:Name="CaptionInput"
-                                                 Kind="Caption"
-                                                 Tier="Popups"
-                                                 InputScope="Chat"
-                                                 FontFamily="{ThemeResource EmojiThemeFontFamily}"
-                                                 PlaceholderText="{CustomResource BusinessLinksEnter}"
-                                                 LegacyStyle="{StaticResource DefaultChatTextBoxStyle}"
-                                                 NativeStyle="{StaticResource DefaultChatMessageTextBoxStyle}"
-                                                 Background="Transparent"
-                                                 Padding="24,0,0,0"
-                                                 BorderThickness="0"
-                                                 MinHeight="48" />
-
-                <messages:CustomEmojiCanvas x:Name="CustomEmoji"
-                                            IsHitTestVisible="False"
-                                            Margin="22,11,0,0" />
+                <richeditor:MessageTextBox x:Name="CaptionInput"
+                                           TextInputScope="Chat"
+                                           FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                           PlaceholderText="{CustomResource BusinessLinksEnter}"
+                                           Style="{StaticResource DefaultChatMessageTextBoxStyle}"
+                                           Background="Transparent"
+                                           Padding="24,0,0,0"
+                                           BorderThickness="0"
+                                           MinHeight="48" />
 
                 <controls:GlyphButton x:Name="EmojiButton"
                                       Click="Emoji_Click"

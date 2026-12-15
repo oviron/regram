@@ -132,18 +132,47 @@ namespace Telegram.Controls.Messages.Content
                 return;
             }
 
-            // Outside a chat - a Mini App's prepared message, say - the delegate is not a chat's,
-            // and there is no chat for the article's media to open in.
-            _delegate = message.Delegate is DialogMessageDelegate dialog
-                ? new RichMessageDelegate(text, dialog)
-                : message.Delegate;
+            UpdateDelegate(text, message.Delegate);
             UpdateInstantView(message, text, _instantViewToken.Token);
         }
 
         public void UpdateChatDraft(DialogMessageDelegate delegato, DraftMessageContentRichMessage richMessage)
         {
-            _delegate = new RichMessageDelegate(richMessage.Message, delegato);
+            UpdateDelegate(richMessage.Message, delegato);
             UpdateView(delegato.ClientService, richMessage.Message.Blocks, false);
+        }
+
+        /// <summary>
+        /// The media blocks' messages hold their delegate through a weak reference, so this one
+        /// must outlive them: it is kept, its article updated in place, while the chat's delegate
+        /// is the same, and the tree is rebuilt when it is not - a block the diff kept would be
+        /// left with a delegate nothing else holds.
+        /// </summary>
+        private void UpdateDelegate(RichMessage text, IMessageDelegate delegato)
+        {
+            // Outside a chat - a Mini App's prepared message, say - the delegate is not a chat's,
+            // and there is no chat for the article's media to open in.
+            if (delegato is DialogMessageDelegate dialog)
+            {
+                if (_delegate is RichMessageDelegate rich && rich.ViewModel == dialog.ViewModel)
+                {
+                    rich.Message = text;
+                    return;
+                }
+
+                delegato = new RichMessageDelegate(text, dialog);
+            }
+            else if (delegato == _delegate)
+            {
+                return;
+            }
+
+            if (_delegate != null)
+            {
+                ClearView();
+            }
+
+            _delegate = delegato;
         }
 
         public void Recycle()
@@ -151,10 +180,29 @@ namespace Telegram.Controls.Messages.Content
             _instantViewToken?.Cancel();
             _message = null;
 
-            //if (_templateApplied && Media.Child is IContent content)
-            //{
-            //    content.Recycle();
-            //}
+            // What is built belongs to this message: its media's messages carry its chat.
+            ClearView();
+        }
+
+        private void ClearView()
+        {
+            _prevValue = null;
+
+            if (LayoutRoot == null)
+            {
+                return;
+            }
+
+            _renderer.Release(LayoutRoot);
+            _renderer.ClearAnchors();
+
+            LayoutRoot.Children.Clear();
+
+            if (_showMore != null)
+            {
+                _showMore.Click -= ShowMore_Click;
+                _showMore = null;
+            }
         }
 
         public bool IsValid(MessageContent content, bool primary)

@@ -5,7 +5,6 @@
 // file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
 //
 
-using System.Globalization;
 using Telegram.Controls.Cells;
 using Telegram.Controls.Cells.Revenue;
 using Telegram.Controls.Media;
@@ -44,6 +43,13 @@ namespace Telegram.Views.Chats
             FooterInfo.Visibility = ViewModel.Chat.Type is ChatTypeSupergroup
                 ? Visibility.Visible
                 : Visibility.Collapsed;
+
+            if (ViewModel.Chat.Type is ChatTypeSupergroup supergroup)
+            {
+                StarsRoot.UpdateText(Strings.MonetizationStarsBalance, supergroup.IsChannel
+                    ? Strings.MonetizationStarsInfo
+                    : Strings.MonetizationStarsInfoGroup);
+            }
         }
 
         protected override void OnNavigatedFrom(NavigatedEventArgs e)
@@ -73,8 +79,9 @@ namespace Telegram.Views.Chats
                 ? Visibility.Visible
                 : Visibility.Collapsed;
 
-            CryptoRoot.Visibility = crypto;
-            StarsRoot.Visibility = stars;
+            // Admins see the overview; only the owner can withdraw, so only the owner sees a balance.
+            CryptoRoot.Visibility = ViewModel.IsOwner ? crypto : Visibility.Collapsed;
+            StarsRoot.Visibility = ViewModel.IsOwner ? stars : Visibility.Collapsed;
 
             AvailableCrypto.Visibility = crypto;
             AvailableStars.Visibility = stars;
@@ -99,14 +106,13 @@ namespace Telegram.Views.Chats
                 return;
             }
 
-            var doubleAmount = Formatter.Amount(value.CryptocurrencyAmount, value.Cryptocurrency);
-            var stringAmount = doubleAmount.ToString(CultureInfo.InvariantCulture).Split('.');
-            var decimalAmount = stringAmount.Length > 1 ? stringAmount[1] : "0";
+            var exponent = Formatter.GetAmountExponent(value.Cryptocurrency);
+            var amount = Formatter.SplitAmount(value.CryptocurrencyAmount, exponent, exponent);
 
-            CryptocurrencyAmountLabel.Text = stringAmount[0];
-            CryptocurrencyDecimalLabel.Text = string.Format(".{0}", decimalAmount.PadRight(2, '0'));
+            CryptocurrencyAmountLabel.Text = amount.Integer;
+            CryptocurrencyDecimalLabel.Text = amount.Fraction;
 
-            AmountLabel.Text = string.Format("~{0}", Formatter.FormatAmount((long)(value.CryptocurrencyAmount * value.UsdRate), "USD"));
+            AmountLabel.Text = string.Format("~{0}", Formatter.FormatAmount(CryptoAmountCell.ToUsdCents(value), "USD"));
         }
 
         private void OnElementPrepared(FrameworkElement sender, DataContextChangedEventArgs args)

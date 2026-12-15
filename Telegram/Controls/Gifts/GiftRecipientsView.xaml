@@ -1,0 +1,75 @@
+﻿<UserControl x:Class="Telegram.Controls.Gifts.GiftRecipientsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:cells="using:Telegram.Controls.Cells"
+             mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <DataTemplate x:Key="RecipientTemplate">
+            <cells:ChatShareCell SelectionStroke="{ThemeResource ContentDialogTopOverlaySolid}"
+                                 Stroke="{ThemeResource ChatLastMessageStateBrush}" />
+        </DataTemplate>
+
+        <Style x:Key="RecipientContainerStyle"
+               TargetType="ListViewItem"
+               BasedOn="{StaticResource DefaultListViewItemStyle}">
+            <Setter Property="Padding"
+                    Value="12,0" />
+            <Setter Property="CornerRadius"
+                    Value="{ThemeResource ControlCornerRadius}" />
+            <Setter Property="Margin"
+                    Value="12,0" />
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <Button x:Name="SelfButton"
+                Click="OnSelfClick"
+                Style="{StaticResource ListEmptyButtonStyle}"
+                CornerRadius="4"
+                Margin="12,0"
+                Visibility="Collapsed">
+            <cells:ProfileCell x:Name="SelfCell" />
+        </Button>
+
+        <TextBlock x:Name="BirthdaysTitle"
+                   Text="{CustomResource BirthdayToday}"
+                   FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                   Style="{StaticResource BaseTextBlockStyle}"
+                   Margin="24,8,24,4" />
+
+        <ListView x:Name="BirthdaysList"
+                  ItemsSource="{x:Bind _birthdays}"
+                  SelectionMode="None"
+                  IsItemClickEnabled="True"
+                  ItemClick="OnItemClick"
+                  ContainerContentChanging="OnContainerContentChanging"
+                  ItemTemplate="{StaticResource RecipientTemplate}"
+                  ItemContainerStyle="{StaticResource RecipientContainerStyle}"
+                  ScrollViewer.VerticalScrollMode="Disabled"
+                  ScrollViewer.VerticalScrollBarVisibility="Disabled" />
+
+        <TextBlock x:Name="FrequentTitle"
+                   Text="{CustomResource GiftPremiumFrequentContacts}"
+                   Style="{StaticResource BaseTextBlockStyle}"
+                   Margin="24,8,24,4" />
+
+        <ListView x:Name="FrequentList"
+                  ItemsSource="{x:Bind _frequent}"
+                  SelectionMode="None"
+                  IsItemClickEnabled="True"
+                  ItemClick="OnItemClick"
+                  ContainerContentChanging="OnContainerContentChanging"
+                  ItemTemplate="{StaticResource RecipientTemplate}"
+                  ItemContainerStyle="{StaticResource RecipientContainerStyle}"
+                  ScrollViewer.VerticalScrollMode="Disabled"
+                  ScrollViewer.VerticalScrollBarVisibility="Disabled" />
+
+        <TextBlock x:Name="ChatsTitle"
+                   Text="{CustomResource FilterChats}"
+                   Style="{StaticResource BaseTextBlockStyle}"
+                   Margin="24,8,24,4" />
+    </StackPanel>
+</UserControl>

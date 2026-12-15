@@ -11,6 +11,7 @@ using System.Text;
 using System.Threading.Tasks;
 using Telegram.Controls;
 using Telegram.Controls.Media;
+using Telegram.Converters;
 using Telegram.Navigation.Services;
 using Telegram.Services;
 using Telegram.Services.Wallet;
@@ -67,6 +68,117 @@ namespace Telegram.Common
 
             var result = builder.ToString().Trim();
             return result.Length > 0 ? result : fallback;
+        }
+
+        /// <summary>
+        /// What a stake carries beyond what it stakes, in nanograms. The wallet gets it back.
+        /// </summary>
+        public const long StakingReserve = 1_000_000_000;
+
+        /// <summary>
+        /// What staking everything leaves in the wallet, which is what unstaking everything needs.
+        /// </summary>
+        public const long StakingAllReserve = 60_000_000;
+
+        /// <summary>
+        /// Room for the network fee on top of what a staking transaction carries. Its send mode
+        /// ignores errors, so without it the message would be signed and then silently dropped.
+        /// </summary>
+        public const long StakingFeeReserve = 5_000_000;
+
+        public const long StakingMin = 1_000_000_000;
+
+        public const long UnstakingMin = 100_000_000;
+
+        /// <summary>
+        /// What unstaking carries to pay for itself. The wallet gets most of it back.
+        /// </summary>
+        public const long UnstakingValue = 1_050_000_000;
+
+        /// <summary>
+        /// The most unstaking may ask for and still be signed.
+        /// </summary>
+        public const long UnstakingValueMax = 1_500_000_000;
+
+        /// <summary>
+        /// The most that can be staked out of <paramref name="balance"/>.
+        /// </summary>
+        public static BigInteger StakingMax(BigInteger balance)
+        {
+            return BigInteger.Max(BigInteger.Zero, balance - StakingReserve - StakingAllReserve);
+        }
+
+        /// <summary>
+        /// What a year of staking <paramref name="nanograms"/> brings at the current rate.
+        /// </summary>
+        public static BigInteger StakingReward(TonWalletStakingInfo staking, BigInteger nanograms)
+        {
+            if (nanograms <= BigInteger.Zero || !(staking.AnnualRate > 0) || double.IsInfinity(staking.AnnualRate))
+            {
+                return BigInteger.Zero;
+            }
+
+            return new BigInteger(Math.Round((double)nanograms * staking.AnnualRate));
+        }
+
+        /// <summary>
+        /// The yearly rate to a tenth of a percent, which is as far as an estimate goes.
+        /// </summary>
+        public static string StakingRate(TonWalletStakingInfo staking)
+        {
+            return (Math.Max(0, staking.AnnualRate) * 100).ToString("0.#", LocaleService.Current.CurrentCulture) + "%";
+        }
+
+        /// <summary>
+        /// How long is left of the staking round, not positive once it is over.
+        /// </summary>
+        public static TimeSpan StakingTimeLeft(TonWalletStakingInfo staking)
+        {
+            return TimeSpan.FromSeconds(staking.RoundCloseDate - DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        }
+
+        /// <summary>
+        /// A countdown in hours, however many of them there are.
+        /// </summary>
+        public static string StakingCountdown(TimeSpan left)
+        {
+            return left.TotalDays >= 1
+                ? ((int)left.TotalHours).ToString() + left.ToString("\\:mm\\:ss")
+                : left.ToDuration();
+        }
+
+        /// <summary>
+        /// Whether what <paramref name="transaction"/> unstaked is still to come back.
+        /// </summary>
+        public static bool IsAwaitingPayout(WalletState state, TonWalletTransaction transaction)
+        {
+            return state.Staking is { PendingAmount: > 0 }
+                && transaction.Type is TonWalletTransactionTypeStakingWithdrawalRequest
+                && transaction.State is TonWalletTransactionStateSucceeded
+                && transaction.Date >= state.StakingIdleDate;
+        }
+
+        /// <summary>
+        /// An amount nobody can be sure of: whole grams from one gram on.
+        /// </summary>
+        public static string GramsEstimate(BigInteger nanograms)
+        {
+            if (nanograms >= OneGram)
+            {
+                nanograms = (nanograms + OneGram / 2) / OneGram * OneGram;
+            }
+
+            return GramsSummary(nanograms);
+        }
+
+        private const long OneGram = 1_000_000_000;
+
+        /// <summary>
+        /// An amount of grams as a wallet summarises it, with its unit.
+        /// </summary>
+        public static string GramsSummary(BigInteger nanograms)
+        {
+            return Formatter.Grams(Formatter.GramSummary(nanograms), nanograms);
         }
 
         public static bool IsValidAddress(string address)

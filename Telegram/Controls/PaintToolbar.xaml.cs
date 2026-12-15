@@ -93,6 +93,8 @@ namespace Telegram.Controls
             Canvas.ColorPicked -= Canvas_ColorPicked;
             Entities.SelectionChanged -= Entities_SelectionChanged;
 
+            CustomColorPicker?.Close();
+
             _suspended = true;
             _surface = null;
         }

@@ -38,7 +38,7 @@ LONG WINAPI Filter(EXCEPTION_POINTERS* exceptionInfo)
         // A process that goes on to suspend cleanly turns this into a survivable report.
         if (t_continues++ == 0 && CanReport())
         {
-            NativeUtils::Callback(NativeUtils::GetBackTrace(winrt::hstring(), winrt::hstring(GetExceptionMessage(record) + L" (continued)"), record->ExceptionAddress));
+            NativeUtils::Callback(NativeUtils::GetBackTrace(winrt::hstring(), winrt::hstring(GetExceptionMessage(record) + L" (continued)"), record->ExceptionAddress, false, exceptionInfo->ContextRecord));
         }
 
         return EXCEPTION_CONTINUE_EXECUTION;
@@ -49,7 +49,7 @@ LONG WINAPI Filter(EXCEPTION_POINTERS* exceptionInfo)
         // The backtrace is this thread's as it stands here, so it opens with the dispatcher that
         // reached the filter and the fault is somewhere below it. ExceptionAddress is the only
         // thing on the way in that names where the crash actually was.
-        NativeUtils::Callback(NativeUtils::GetBackTrace(winrt::hstring(), winrt::hstring(GetExceptionMessage(record)), record->ExceptionAddress));
+        NativeUtils::Callback(NativeUtils::GetBackTrace(winrt::hstring(), winrt::hstring(GetExceptionMessage(record)), record->ExceptionAddress, record->ExceptionCode == EXCEPTION_STACK_OVERFLOW, exceptionInfo->ContextRecord));
     }
 
     // This code would allow the app to continue running,

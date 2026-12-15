@@ -278,6 +278,7 @@ namespace Telegram.Services
 
         Community GetCommunity(long id);
         bool TryGetCommunity(long id, out Community value);
+        bool TryGetCommunity(Chat chat, out Community value);
         CommunityFullInfo GetCommunityFull(long id);
         bool TryGetCommunityFull(long id, out CommunityFullInfo value);
 
@@ -359,6 +360,7 @@ namespace Telegram.Services
         private readonly IOptionsService _options;
         private readonly ILocaleService _locale;
         private readonly IEventAggregator _aggregator;
+        private readonly INetworkService _network;
 
         private readonly ReaderWriterDictionary<long, MessageEffect> _effects = new();
 
@@ -487,7 +489,7 @@ namespace Telegram.Services
             _runThread.Start();
         }
 
-        public ClientService(ISession session, bool online, IDeviceInfoService deviceInfoService, ISettingsService settings, ILocaleService locale, IEventAggregator aggregator, IDownloadFolderService downloadFolder)
+        public ClientService(ISession session, bool online, IDeviceInfoService deviceInfoService, ISettingsService settings, ILocaleService locale, IEventAggregator aggregator, IDownloadFolderService downloadFolder, INetworkService network)
         {
             _session = session;
             _deviceInfoService = deviceInfoService;
@@ -496,8 +498,12 @@ namespace Telegram.Services
             _options = new OptionsService(this);
             _aggregator = aggregator;
             _downloadFolder = downloadFolder;
+            _network = network;
 
             _savedMessages = new SavedMessagesTopicService(this);
+
+            // Before Initialize: an update that lands after it reads the type must find this client.
+            _network.Attach(this);
 
             Initialize(online);
         }
@@ -600,7 +606,23 @@ namespace Telegram.Services
                 _client.Send(new SetOption("online", new OptionValueBoolean(false)));
                 _client.Send(new SetOption("use_pfs", new OptionValueBoolean(true)));
                 _client.Send(new SetOption("notification_group_count_max", new OptionValueInteger(25)));
+
+                // Keep Media is one setting for every account. Both halves have to be set: the time is
+                // zero for Forever, and a cleanup left on would then delete everything.
+                _client.Send(new SetOption("use_storage_optimizer", new OptionValueBoolean(AppSettings.Diagnostics.UseStorageOptimizer)));
                 _client.Send(new SetOption("storage_max_time_from_last_access", new OptionValueInteger(AppSettings.Diagnostics.StorageMaxTimeFromLastAccess)));
+
+                // The cleanup also keeps the cache under 100 MB and 40000 files unless told otherwise.
+                _client.Send(new SetOption("storage_max_files_size", new OptionValueInteger(int.MaxValue)));
+                _client.Send(new SetOption("storage_max_file_count", new OptionValueInteger(int.MaxValue)));
+
+                // A new TDLib instance assumes Other; the first update after it sends the type itself.
+                var networkType = _network.Type;
+                if (networkType != null)
+                {
+                    _client.Send(new SetNetworkType(networkType));
+                }
+
                 _client.Send(new SetTdlibParameters(
                     useTestDc: _settings.UseTestDC,
                     databaseDirectory: System.IO.Path.Combine(AppPaths.LocalPath, $"{_session.Id}"),
@@ -747,6 +769,8 @@ namespace Telegram.Services
 
         private void UpdateTimeZones()
         {
+            _requestedTimeZones = true;
+
             Send(new GetTimeZones(), result =>
             {
                 if (result is TimeZones timeZones)
@@ -761,6 +785,10 @@ namespace Telegram.Services
                         }
                     }
                 }
+                else
+                {
+                    _requestedTimeZones = false;
+                }
             });
         }
 
@@ -768,8 +796,18 @@ namespace Telegram.Services
         {
             lock (_timezones)
             {
-                return _timezones.TryGetValue(timeZoneId, out timeZone);
+                if (_timezones.TryGetValue(timeZoneId, out timeZone))
+                {
+                    return true;
+                }
             }
+
+            if (!_requestedTimeZones)
+            {
+                UpdateTimeZones();
+            }
+
+            return false;
         }
 
         private void UpdateGreetingStickers()
@@ -828,6 +866,7 @@ namespace Telegram.Services
         private bool _waitGreetingSticker;
 
         private readonly Dictionary<string, TimeZone> _timezones = new();
+        private bool _requestedTimeZones;
 
         public UpdateAvailableMessageEffects AvailableMessageEffects => _availableMessageEffects;
 
@@ -1050,6 +1089,7 @@ namespace Telegram.Services
             _requestedStarCount = false;
             _requestedGramCount = false;
             _requestedWalletState = false;
+            _requestedTimeZones = false;
             _requestedGaslessTransfersInfo = false;
             DefaultPaidReactionType = new PaidReactionTypeRegular();
             AgeVerificationParameters = null;
@@ -1631,7 +1671,13 @@ namespace Telegram.Services
                 if (_tonWalletState == null && !_requestedWalletState)
                 {
                     _requestedWalletState = true;
-                    Send(new LoadTonWalletState());
+                    Send(new LoadTonWalletState(), result =>
+                    {
+                        if (result is Error)
+                        {
+                            _requestedWalletState = false;
+                        }
+                    });
                 }
 
                 return _tonWalletState;
@@ -2465,11 +2511,9 @@ namespace Telegram.Services
                     var response = await SendAsync(new CreatePrivateChat(senderUser.UserId, false));
                     chat = response as Chat;
                 }
-
-                return chat;
             }
 
-            return null;
+            return chat;
         }
 
         public IEnumerable<Chat> GetChats(IEnumerable<long> ids)
@@ -2823,6 +2867,28 @@ namespace Telegram.Services
             return _communities.TryGetValue(id, out value);
         }
 
+        public bool TryGetCommunity(Chat chat, out Community value)
+        {
+            // Only full info says which community a chat is in, so this misses until it is loaded.
+            long communityId = 0;
+            if (TryGetSupergroupFull(chat, out SupergroupFullInfo supergroupFull))
+            {
+                communityId = supergroupFull.CommunityId;
+            }
+            else if (TryGetUserFull(chat, out UserFullInfo userFull))
+            {
+                communityId = userFull.CommunityId;
+            }
+
+            if (communityId != 0)
+            {
+                return _communities.TryGetValue(communityId, out value);
+            }
+
+            value = null;
+            return false;
+        }
+
         public CommunityFullInfo GetCommunityFull(long id)
         {
             if (_communitiesFull.TryGetValue(id, out CommunityFullInfo value))
@@ -3020,8 +3086,7 @@ namespace Telegram.Services
         {
             if (theme is ChatThemeEmoji emoji)
             {
-                value = ChatThemes.FirstOrDefault(x => string.Equals(x.Name, emoji.Name));
-                return value != null;
+                return TryGetEmojiChatTheme(emoji.Name, out value);
             }
 
             value = null;
@@ -3030,7 +3095,7 @@ namespace Telegram.Services
 
         public bool TryGetEmojiChatTheme(string themeName, out EmojiChatTheme value)
         {
-            value = ChatThemes.FirstOrDefault(x => string.Equals(x.Name, themeName));
+            value = ChatThemes.FirstOrDefault(x => TdExtensions.AreTheSameThemeName(x.Name, themeName));
             return value != null;
         }
 
@@ -4426,8 +4491,15 @@ namespace Telegram.Services
                     {
                         if (_supergroups.TryGetValue(updateSupergroup.Supergroup.Id, out Supergroup value))
                         {
+                            var isMember = value.IsMember();
+
                             value.Update(updateSupergroup.Supergroup);
                             updateSupergroup.Supergroup = value;
+
+                            if (isMember != value.IsMember())
+                            {
+                                _aggregator.Publish(new UpdateSupergroupIsMember(value.Id, !isMember));
+                            }
                         }
                         else
                         {

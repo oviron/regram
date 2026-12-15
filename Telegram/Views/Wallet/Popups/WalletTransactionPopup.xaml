@@ -89,6 +89,14 @@
                                     Header="{CustomResource GiftOnchainRowCancellationFee}"
                                     Visibility="Collapsed" />
 
+            <controls:TableViewItem x:Name="ReasonRow"
+                                    Header="{CustomResource WalletStakingRowReason}"
+                                    Visibility="Collapsed" />
+
+            <controls:TableViewItem x:Name="PayoutRow"
+                                    Header="{CustomResource WalletStakingRowStatus}"
+                                    Visibility="Collapsed" />
+
             <!-- Recipient or Sender: only one of the two is true of any transfer, so the header is
                  set with the value rather than being two rows one of which is always empty. -->
             <controls:TableViewItem x:Name="PeerRow"

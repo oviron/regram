@@ -305,6 +305,39 @@ namespace Telegram.Common
 
         public static bool IsDraggingMessage => _isDraggingMessage;
 
+        private static DataPackage _dragPackage;
+
+        // Every DragStarting that touches its package goes through here, for GetDataView. Not cleared when the
+        // drag ends, because DropCompleted is not raised for a canceled drag and a drop reads it after a yield.
+        public static DataPackage GetDragPackage(DragStartingEventArgs args)
+        {
+            return _dragPackage = args.Data;
+        }
+
+        // In a drag that started in this process the DataView can be the source's DataPackage itself. CsWinRT 3
+        // keeps one wrapper per object, so reading it as a view throws while the package's wrapper is alive.
+        public static DataPackageView GetDataView(DragEventArgs args)
+        {
+#if CSWINRT3_0
+            WatchDog.IgnoreInvalidCast = true;
+
+            try
+            {
+                return args.DataView;
+            }
+            catch (InvalidCastException) when (_dragPackage != null)
+            {
+                return _dragPackage.GetView();
+            }
+            finally
+            {
+                WatchDog.IgnoreInvalidCast = false;
+            }
+#else
+            return args.DataView;
+#endif
+        }
+
         public static async void DragStarting(UIElement sender, MessageWithOwner message, DragStartingEventArgs args)
         {
             var file = message?.GetFile();
@@ -319,8 +352,9 @@ namespace Telegram.Common
                 {
                     var item = await FileItem.GetFileFromPathAsync(file.Local.Path);
 
-                    args.Data.RequestedOperation = DataPackageOperation.Copy;
-                    args.Data.SetStorageItems(new[] { await item.ToStorageFileAsync() });
+                    var package = GetDragPackage(args);
+                    package.RequestedOperation = DataPackageOperation.Copy;
+                    package.SetStorageItems(new[] { await item.ToStorageFileAsync() });
 
                     using (var stream = new InMemoryRandomAccessStream())
                     {
@@ -334,7 +368,7 @@ namespace Telegram.Common
                         }
 
                         stream.Seek(0);
-                        args.Data.SetData("application/x-tl-message", stream.CloneStream());
+                        package.SetData("application/x-tl-message", stream.CloneStream());
                     }
 
                     args.DragUI.SetContentFromDataPackage();

@@ -32,30 +32,9 @@
     <UserControl.Resources>
         <x:Double x:Key="MenuFlyoutMaxWidth">360</x:Double>
 
-        <!--  The composer as it was, for when the native editor is switched off.  -->
-        <Style x:Key="ComposerLegacyTextBoxStyle"
-               TargetType="chats:ChatTextBox"
-               BasedOn="{StaticResource DefaultChatTextBoxStyle}">
-            <Setter Property="FontFamily"
-                    Value="{ThemeResource EmojiTextThemeFontFamily}" />
-            <Setter Property="Background"
-                    Value="Transparent" />
-            <Setter Property="BorderThickness"
-                    Value="0" />
-            <Setter Property="TextWrapping"
-                    Value="Wrap" />
-            <Setter Property="InputScope"
-                    Value="Chat" />
-            <Setter Property="VerticalContentAlignment"
-                    Value="Bottom" />
-            <Setter Property="PreventKeyboardDisplayOnProgrammaticFocus"
-                    Value="True" />
-        </Style>
-
-        <!--  The composer on the native editor: no frame and no states, the text where the old
-              composer put it (past the attach button, centred on the bar), and the inline bot's
-              hint over it. Here rather than with the editor's styles: those are default styles,
-              which a page cannot look up by key.  -->
+        <!--  The composer: no frame and no states, the text past the attach button and centred
+              on the bar, and the inline bot's hint over it. Here rather than with the editor's
+              styles: those are default styles, which a page cannot look up by key.  -->
         <Style x:Key="MessageTextBoxComposerStyle"
                TargetType="richeditor:MessageTextBox">
             <Setter Property="IsTabStop"
@@ -277,6 +256,10 @@
 
         <DataTemplate x:Name="ServiceMessageBirthdateTemplate">
             <service:MessageSuggestBirthdateContent />
+        </DataTemplate>
+
+        <DataTemplate x:Name="ServiceMessageChatAddedToCommunityTemplate">
+            <service:MessageChatAddedToCommunityContent />
         </DataTemplate>
 
         <DataTemplate x:Name="ServiceMessageBackgroundTemplate">
@@ -530,6 +513,7 @@
             <RowDefinition />
         </Grid.RowDefinitions>
         <Grid x:Name="Header"
+              x:FieldModifier="internal"
               Height="{StaticResource NavigationViewTopPaneHeight}"
               Margin="8,8,8,0"
               Grid.ColumnSpan="2"
@@ -538,6 +522,7 @@
                        RadiusX="24"
                        RadiusY="24" />
             <Border x:Name="HeaderCard"
+                    x:FieldModifier="internal"
                     BackgroundSizing="OuterBorderEdge"
                     Background="{ThemeResource PageSubHeaderBackgroundBrush2}"
                     BorderBrush="{ThemeResource NavigationViewContentGridBorderBrush}"
@@ -553,6 +538,7 @@
                     <ColumnDefinition Width="36" />
                 </Grid.ColumnDefinitions>
                 <controls:BackButton x:Name="BackButton"
+                                     x:FieldModifier="internal"
                                      RenderTransformOrigin="0.5,0.5"
                                      Width="48"
                                      Height="48"
@@ -566,6 +552,7 @@
                 </controls:BackButton>
 
                 <Grid x:Name="PhotoRoot"
+                      x:FieldModifier="internal"
                       Width="36"
                       Height="36"
                       Grid.Column="1">
@@ -603,38 +590,31 @@
                                    Foreground="#FFFFFF" />
                     </Grid>
 
-                    <controls:CustomEmojiIcon x:Name="Icon"
-                                              IsHitTestVisible="False"
-                                              AutomationProperties.Name="{CustomResource AccDescrProfilePicture}"
-                                              Width="32"
-                                              Height="32"
-                                              FrameSize="32,32"
-                                              DecodeFrameType="Logical"
-                                              HorizontalAlignment="Center" />
+                    <Border x:Name="CommunityBadge"
+                            x:Load="False"
+                            Background="{ThemeResource PageHeaderForegroundBrush}"
+                            IsHitTestVisible="False"
+                            Width="12"
+                            Height="12"
+                            CornerRadius="6"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Bottom">
+                        <Path Data="M0,0L2.5,2.5L5,0"
+                              Stroke="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                              StrokeThickness="1.25"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round"
+                              StrokeLineJoin="Round"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              Margin="0,1,0,0" />
+                    </Border>
 
-                    <Grid x:Name="TopicIconRoot"
-                          IsHitTestVisible="False"
-                          HorizontalAlignment="Right"
-                          VerticalAlignment="Center">
-                        <Path x:Name="TopicIconPath"
-                              Data="M2.00008 16C2.00008 8.26801 8.2681 2 16.0001 2C23.7321 2 30.0001 8.26801 30.0001 16C30.0001 23.732 23.7321 30 16.0001 30C13.6316 30 11.398 29.4111 9.44042 28.3711L3.91211 29.9432C2.78178 30.2646 1.73759 29.2204 2.05902 28.0901L3.63078 22.563C2.58969 20.6046 2.00008 18.3698 2.00008 16Z" />
-                        <TextBlock x:Name="TopicIconText"
-                                   TextAlignment="Center"
-                                   Foreground="#FFFFFF"
-                                   FontSize="16"
-                                   FontWeight="SemiBold"
-                                   HorizontalAlignment="Left"
-                                   Margin="0,4,0,0"
-                                   Width="32" />
-                    </Grid>
-
-                    <Path x:Name="TopicIconGeneral"
-                          IsHitTestVisible="False"
-                          Fill="{ThemeResource SystemControlForegroundBaseMediumBrush}"
-                          HorizontalAlignment="Center"
-                          VerticalAlignment="Center"
-                          Data="M12.9797 3.20059C13.0904 2.65951 12.7415 2.13116 12.2004 2.02048C11.6593 1.90981 11.131 2.25872 11.0203 2.7998L9.75202 9.0002H4C3.44772 9.0002 3 9.44791 3 10.0002C3 10.5525 3.44772 11.0002 4 11.0002H9.34293L8.11566 17.0002H3C2.44772 17.0002 2 17.4479 2 18.0002C2 18.5525 2.44772 19.0002 3 19.0002H7.70657L6.52029 24.7998C6.40961 25.3409 6.75852 25.8692 7.2996 25.9799C7.84069 26.0906 8.36904 25.7417 8.47971 25.2006L9.74798 19.0002H15.7066L14.5203 24.7998C14.4096 25.3409 14.7585 25.8692 15.2996 25.9799C15.8407 26.0906 16.369 25.7417 16.4797 25.2006L17.748 19.0002H23C23.5523 19.0002 24 18.5525 24 18.0002C24 17.4479 23.5523 17.0002 23 17.0002H18.1571L19.3843 11.0002H24C24.5523 11.0002 25 10.5525 25 10.0002C25 9.44791 24.5523 9.0002 24 9.0002H19.7934L20.9797 3.20059C21.0904 2.65951 20.7415 2.13116 20.2004 2.02048C19.6593 1.90981 19.131 2.25872 19.0203 2.7998L17.752 9.0002H11.7934L12.9797 3.20059ZM16.1157 17.0002H10.1571L11.3843 11.0002H17.3429L16.1157 17.0002Z"
-                          Visibility="Collapsed" />
+                    <controls:TopicIcon x:Name="Icon"
+                                        Style="{StaticResource ChatHeaderTopicIconStyle}"
+                                        IsHitTestVisible="False"
+                                        AutomationProperties.Name="{CustomResource AccDescrProfilePicture}"
+                                        Visibility="Collapsed" />
                 </Grid>
             </Grid>
 
@@ -650,16 +630,18 @@
                                     Padding="92,0,0,0">
                 <Grid Background="Transparent"
                       VerticalAlignment="Center"
-                      Margin="0,-2,0,2">
+                      Margin="0,-1,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid x:Name="TitleRoot"
+                          x:FieldModifier="internal"
                           HorizontalAlignment="Left">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <controls:CustomEmojiIcon x:Name="BotVerified"
@@ -668,6 +650,7 @@
                                                   Margin="0,-2,4,-2" />
 
                         <TextBlock x:Name="Title"
+                                   x:FieldModifier="internal"
                                    Foreground="{ThemeResource PageHeaderForegroundBrush}"
                                    Style="{StaticResource BaseTextBlockStyle}"
                                    FontFamily="{ThemeResource EmojiThemeFontFamilyWithSymbols}"
@@ -680,11 +663,24 @@
                                                VerticalAlignment="Bottom"
                                                Margin="4,0,0,0"
                                                Grid.Column="2" />
+
+                        <TextBlock x:Name="CommunityHidden"
+                                   x:Load="False"
+                                   Text="&#xE9A6;"
+                                   Foreground="{ThemeResource PageHeaderDisabledBrush}"
+                                   FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                   FontSize="14"
+                                   AutomationProperties.Name="{CustomResource CommunityHiddenStatus}"
+                                   ToolTipService.ToolTip="{CustomResource CommunityHiddenStatus}"
+                                   VerticalAlignment="Center"
+                                   Margin="4,0,0,0"
+                                   Grid.Column="3" />
                     </Grid>
 
                     <Grid Visibility="{x:Bind ViewModel.LastSeen, Mode=OneWay, Converter={StaticResource NullToVisibilityConverter}}"
                           Grid.Row="1">
                         <TextBlock x:Name="Subtitle"
+                                   x:FieldModifier="internal"
                                    Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}"
                                    Foreground="{ThemeResource PageHeaderDisabledBrush}"
                                    Style="{StaticResource CaptionTextBlockStyle}"
@@ -775,6 +771,7 @@
         </Grid>
 
         <Grid x:Name="RootGrid"
+              x:FieldModifier="internal"
               Grid.Column="1"
               Grid.ColumnSpan="2"
               Grid.Row="1"
@@ -890,28 +887,11 @@
                                                          Size="16"
                                                          Margin="4,0,4,0"
                                                          VerticalAlignment="Center" />
-                                <controls:IdentityIcon x:Name="ForumTopicHeaderTypeIcon"
-                                                       FontFamily="{StaticResource SymbolThemeFontFamily}"
-                                                       Foreground="#FFFFFF"
-                                                       VerticalAlignment="Center"
-                                                       FontSize="16"
-                                                       Margin="8,0,4,0" />
-                                <Grid x:Name="ForumTopicHeaderIconRoot"
-                                      Margin="8,0,4,0"
-                                      Width="20"
-                                      Height="20"
-                                      VerticalAlignment="Center">
-                                    <Path x:Name="ForumTopicHeaderIconPath"
-                                          Data="M18 10C18 5.58172 14.4183 2 10 2C5.58172 2 2 5.58172 2 10L2.00738 10.3463L2.03275 10.7283C2.12433 11.7422 2.4066 12.7186 2.86169 13.6153L2.925 13.735L2.01493 17.3787L2.00114 17.4624L2.00131 17.5438C2.02622 17.8369 2.31127 18.0625 2.62109 17.9851L6.266 17.075L6.38669 17.1393C7.49591 17.7018 8.72679 18 10 18C14.4183 18 18 14.4183 18 10Z" />
-                                    <TextBlock x:Name="ForumTopicHeaderIconText"
-                                               TextAlignment="Center"
-                                               Foreground="#FFFFFF"
-                                               FontSize="12"
-                                               FontWeight="SemiBold"
-                                               HorizontalAlignment="Left"
-                                               Margin="2,2,0,0"
-                                               Width="16" />
-                                </Grid>
+                                <controls:TopicIcon x:Name="ForumTopicHeaderIcon"
+                                                    Foreground="#FFFFFF"
+                                                    ReplacementColor="#FFFFFF"
+                                                    VerticalAlignment="Center"
+                                                    Margin="8,0,4,0" />
                                 <TextBlock x:Name="ForumTopicHeaderLabel"
                                            Foreground="#FFFFFF"
                                            MaxLines="1"
@@ -1355,17 +1335,13 @@
                                   Grid.Column="1"
                                   Grid.ColumnSpan="2"
                                   Grid.Row="1">
-                                <controls:FormattedTextInputHost x:Name="TextField"
-                                                                 Kind="Composer"
-                                                                 Tier="All"
-                                                                 LegacyStyle="{StaticResource ComposerLegacyTextBoxStyle}"
-                                                                 NativeStyle="{StaticResource MessageTextBoxComposerStyle}"
-                                                                 InputScope="Chat"
-                                                                 PreventKeyboardDisplayOnProgrammaticFocus="True"
-                                                                 AcceptsReturn="False"
-                                                                 VerticalAlignment="Bottom"
-                                                                 MinHeight="{StaticResource TelegramToolBarHeight}"
-                                                                 MaxHeight="192" />
+                                <richeditor:MessageTextBox x:Name="TextField"
+                                                           Style="{StaticResource MessageTextBoxComposerStyle}"
+                                                           TextInputScope="Chat"
+                                                           PreventKeyboardDisplayOnProgrammaticFocus="True"
+                                                           VerticalAlignment="Bottom"
+                                                           MinHeight="{StaticResource TelegramToolBarHeight}"
+                                                           MaxHeight="192" />
                                 <contents:InstantContent x:Name="DraftField"
                                                          Margin="38,13,0,10"
                                                          MaxHeight="192" />
@@ -1635,7 +1611,7 @@
                       CornerRadius="24">
                     <chats:ChatBottomButton x:Name="ButtonAction"
                                             LosingFocus="ButtonAction_LosingFocus"
-                                            Click="{x:Bind ViewModel.Action}"
+                                            Click="ButtonAction_Click"
                                             FontFamily="{ThemeResource EmojiThemeFontFamilyWithSymbols}"
                                             Height="{StaticResource TelegramToolBarHeight}">
                         <TextBlock />

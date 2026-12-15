@@ -261,6 +261,14 @@ namespace Telegram.Controls.Views
                     }
 
                     strategy.Queue.Remove(args.ItemContainer);
+
+                    // A container is queued before the panel has finished unlinking it, so a layout
+                    // nested in that could be handed one that is still in use.
+                    var index = sender.IndexFromContainer(args.ItemContainer);
+                    if (index >= 0)
+                    {
+                        Logger.Error($"Pooled container in use, {typeName} at {index}, for {args.ItemIndex}");
+                    }
                 }
                 else
                 {

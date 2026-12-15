@@ -109,45 +109,6 @@
     <Filter Include="Controls">
       <UniqueIdentifier>{14a28a5e-dd0f-4312-b94f-d38d569960a9}</UniqueIdentifier>
     </Filter>
-    <Filter Include="MicroTeX">
-      <UniqueIdentifier>{9cee19d2-4e6c-40eb-98c1-a3ac4775ec92}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="MicroTeX\atom">
-      <UniqueIdentifier>{7a2ec725-39c7-45e1-8ed3-46bd7d21cfdb}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="MicroTeX\box">
-      <UniqueIdentifier>{940cf78b-1b74-4450-8cd9-3386084c14fb}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="MicroTeX\core">
-      <UniqueIdentifier>{c6c1eca5-b360-4dbc-a86d-23fbe9cce2c3}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="MicroTeX\fonts">
-      <UniqueIdentifier>{251468dc-ecb9-45fc-ba51-0ed5b0fee17a}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="MicroTeX\graphic">
-      <UniqueIdentifier>{6682ad3a-85d5-42da-9d78-239042693437}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="MicroTeX\utils">
-      <UniqueIdentifier>{61528aa7-5eae-4023-abe8-cdab7a9cbcda}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="MicroTeX\res">
-      <UniqueIdentifier>{810654af-be02-4fd5-a269-a71f436030ed}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="MicroTeX\res\builtin">
-      <UniqueIdentifier>{c7598ba4-bebf-4b89-8880-7a90f90738c4}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="MicroTeX\res\font">
-      <UniqueIdentifier>{41af31ef-b175-4278-bc57-201a5cc9d553}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="MicroTeX\res\parser">
-      <UniqueIdentifier>{13432079-d0c5-4596-b1c5-64cf92ab118f}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="MicroTeX\res\reg">
-      <UniqueIdentifier>{3fc38c1a-ced1-4de4-8da1-5353c721e7f3}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="MicroTeX\res\sym">
-      <UniqueIdentifier>{12b6c3c7-f476-47e5-b338-a9314b4729b3}</UniqueIdentifier>
-    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp" />
@@ -631,18 +592,6 @@
     <ClCompile Include="..\Libraries\libwebp\src\demux\demux.c">
       <Filter>libwebp\demux</Filter>
     </ClCompile>
-    <ClCompile Include="..\Libraries\libprisma\libprisma\Highlight.cpp">
-      <Filter>Highlight</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\libprisma\libprisma\LanguageTree.cpp">
-      <Filter>Highlight</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\libprisma\libprisma\SyntaxHighlighter.cpp">
-      <Filter>Highlight</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\libprisma\libprisma\TokenList.cpp">
-      <Filter>Highlight</Filter>
-    </ClCompile>
     <ClCompile Include="InternalsRT\CoreWindowHelpers.cpp">
       <Filter>InternalsRT</Filter>
     </ClCompile>
@@ -787,235 +736,7 @@
     <ClCompile Include="Media\VideoTranscoderOptions.cpp">
       <Filter>Media</Filter>
     </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\latex.cpp">
-      <Filter>MicroTeX</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\render.cpp">
-      <Filter>MicroTeX</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\atom\atom_basic.cpp">
-      <Filter>MicroTeX\atom</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\atom\atom_char.cpp">
-      <Filter>MicroTeX\atom</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\atom\atom_impl.cpp">
-      <Filter>MicroTeX\atom</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\atom\atom_matrix.cpp">
-      <Filter>MicroTeX\atom</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\atom\atom_row.cpp">
-      <Filter>MicroTeX\atom</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\atom\atom_space.cpp">
-      <Filter>MicroTeX\atom</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\atom\colors_def.cpp">
-      <Filter>MicroTeX\atom</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\atom\unit_conversion.cpp">
-      <Filter>MicroTeX\atom</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\box\box.cpp">
-      <Filter>MicroTeX\box</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\box\box_factory.cpp">
-      <Filter>MicroTeX\box</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\box\box_group.cpp">
-      <Filter>MicroTeX\box</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\box\box_single.cpp">
-      <Filter>MicroTeX\box</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\core\core.cpp">
-      <Filter>MicroTeX\core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\core\formula.cpp">
-      <Filter>MicroTeX\core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\core\formula_def.cpp">
-      <Filter>MicroTeX\core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\core\glue.cpp">
-      <Filter>MicroTeX\core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\core\localized_num.cpp">
-      <Filter>MicroTeX\core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\core\macro.cpp">
-      <Filter>MicroTeX\core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\core\macro_def.cpp">
-      <Filter>MicroTeX\core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\core\macro_impl.cpp">
-      <Filter>MicroTeX\core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\core\parser.cpp">
-      <Filter>MicroTeX\core</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\fonts\alphabet.cpp">
-      <Filter>MicroTeX\fonts</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\fonts\font_basic.cpp">
-      <Filter>MicroTeX\fonts</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\fonts\font_info.cpp">
-      <Filter>MicroTeX\fonts</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\fonts\fonts.cpp">
-      <Filter>MicroTeX\fonts</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\builtin\formula_mappings.res.cpp">
-      <Filter>MicroTeX\res\builtin</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\builtin\symbol_mapping.res.cpp">
-      <Filter>MicroTeX\res\builtin</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\builtin\tex_param.res.cpp">
-      <Filter>MicroTeX\res\builtin</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\builtin\tex_symbols.res.cpp">
-      <Filter>MicroTeX\res\builtin</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\bi10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\bx10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmbsy10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmbx10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmbxti10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmex10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmmi10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmmi10_unchanged.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmmib10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmmib10_unchanged.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmr10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmss10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmssbx10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmssi10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmsy10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmti10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmti10_unchanged.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmtt10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\dsrom10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\eufb10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\eufm10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\i10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\moustache.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\msam10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\msbm10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\r10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\r10_unchanged.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\rsfs10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\sb10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\sbi10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\si10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\special.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\ss10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\stmary10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\tt10.def.cpp">
-      <Filter>MicroTeX\res\font</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\reg\builtin_font_reg.cpp">
-      <Filter>MicroTeX\res\reg</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\reg\builtin_syms_reg.cpp">
-      <Filter>MicroTeX\res\reg</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\sym\amsfonts.def.cpp">
-      <Filter>MicroTeX\res\sym</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\sym\amssymb.def.cpp">
-      <Filter>MicroTeX\res\sym</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\sym\base.def.cpp">
-      <Filter>MicroTeX\res\sym</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\sym\stmaryrd.def.cpp">
-      <Filter>MicroTeX\res\sym</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\sym\symspecial.def.cpp">
-      <Filter>MicroTeX\res\sym</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\utils\string_utils.cpp">
-      <Filter>MicroTeX\utils</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\utils\utf.cpp">
-      <Filter>MicroTeX\utils</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\utils\utils.cpp">
-      <Filter>MicroTeX\utils</Filter>
-    </ClCompile>
-    <ClCompile Include="graphic_dwrite.cpp" />
+    <ClCompile Include="RichMathFont.cpp" />
     <ClCompile Include="Cache\FrameCacheReader.cpp">
       <Filter>Cache</Filter>
     </ClCompile>
@@ -1374,18 +1095,6 @@
     <ClInclude Include="..\Libraries\libwebp\sharpyuv\sharpyuv_gamma.h">
       <Filter>libwebp\sharpyuv</Filter>
     </ClInclude>
-    <ClInclude Include="..\Libraries\libprisma\libprisma\Highlight.h">
-      <Filter>Highlight</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\libprisma\libprisma\LanguageTree.h">
-      <Filter>Highlight</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\libprisma\libprisma\SyntaxHighlighter.h">
-      <Filter>Highlight</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\libprisma\libprisma\TokenList.h">
-      <Filter>Highlight</Filter>
-    </ClInclude>
     <ClInclude Include="InternalsRT\CoreWindowHelpers.h">
       <Filter>InternalsRT</Filter>
     </ClInclude>
@@ -1530,136 +1239,7 @@
     <ClInclude Include="Controls\FrameworkElementEx.h">
       <Filter>Controls</Filter>
     </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\common.h">
-      <Filter>MicroTeX</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\config.h">
-      <Filter>MicroTeX</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\latex.h">
-      <Filter>MicroTeX</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\render.h">
-      <Filter>MicroTeX</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom.h">
-      <Filter>MicroTeX\atom</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom_basic.h">
-      <Filter>MicroTeX\atom</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom_char.h">
-      <Filter>MicroTeX\atom</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom_impl.h">
-      <Filter>MicroTeX\atom</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom_matrix.h">
-      <Filter>MicroTeX\atom</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom_row.h">
-      <Filter>MicroTeX\atom</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom_space.h">
-      <Filter>MicroTeX\atom</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\box\box.h">
-      <Filter>MicroTeX\box</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\box\box_factory.h">
-      <Filter>MicroTeX\box</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\box\box_group.h">
-      <Filter>MicroTeX\box</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\box\box_single.h">
-      <Filter>MicroTeX\box</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\core\core.h">
-      <Filter>MicroTeX\core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\core\formula.h">
-      <Filter>MicroTeX\core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\core\glue.h">
-      <Filter>MicroTeX\core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\core\macro.h">
-      <Filter>MicroTeX\core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\core\macro_impl.h">
-      <Filter>MicroTeX\core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\core\parser.h">
-      <Filter>MicroTeX\core</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\alphabet.h">
-      <Filter>MicroTeX\fonts</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\font_basic.h">
-      <Filter>MicroTeX\fonts</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\font_info.h">
-      <Filter>MicroTeX\fonts</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\font_reg.h">
-      <Filter>MicroTeX\fonts</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\fonts.h">
-      <Filter>MicroTeX\fonts</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\symbol_reg.h">
-      <Filter>MicroTeX\fonts</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\tex_font.h">
-      <Filter>MicroTeX\fonts</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\graphic\graphic.h">
-      <Filter>MicroTeX\graphic</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\graphic\graphic_basic.h">
-      <Filter>MicroTeX\graphic</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\res\font_def.res.h">
-      <Filter>MicroTeX\res</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\res\symbol_def.res.h">
-      <Filter>MicroTeX\res</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\res\reg\builtin_font_reg.h">
-      <Filter>MicroTeX\res\reg</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\res\reg\builtin_syms_reg.h">
-      <Filter>MicroTeX\res\reg</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\utils\dict_tree.h">
-      <Filter>MicroTeX\utils</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\utils\enums.h">
-      <Filter>MicroTeX\utils</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\utils\exceptions.h">
-      <Filter>MicroTeX\utils</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\utils\indexed_arr.h">
-      <Filter>MicroTeX\utils</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\utils\log.h">
-      <Filter>MicroTeX\utils</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\utils\nums.h">
-      <Filter>MicroTeX\utils</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\utils\string_utils.h">
-      <Filter>MicroTeX\utils</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\utils\utf.h">
-      <Filter>MicroTeX\utils</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Libraries\MicroTeX\src\utils\utils.h">
-      <Filter>MicroTeX\utils</Filter>
-    </ClInclude>
-    <ClInclude Include="graphic_dwrite.h" />
+    <ClInclude Include="RichMathFont.h" />
     <ClInclude Include="Cache\FrameCacheFormat.h">
       <Filter>Cache</Filter>
     </ClInclude>
@@ -1682,9 +1262,6 @@
     <ClInclude Include="LottieStringUtils.h" />
     <ClInclude Include="TlottieFrameProducer.h" />
     <ClInclude Include="VideoFrameProducer.h" />
-    <ClInclude Include="..\Libraries\libprisma\libprisma\UnicodeEscapes.h">
-      <Filter>Highlight</Filter>
-    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="Telegram.Native.def" />
@@ -1817,7 +1394,6 @@
     <Midl Include="FreeformGradientSurface.idl" />
     <Midl Include="GarbageCollectionMonitor.idl" />
     <Midl Include="RichMathSurface.idl" />
-    <Midl Include="TextHost.idl" />
     <Midl Include="DirectTextLayout.idl" />
   </ItemGroup>
   <ItemGroup>

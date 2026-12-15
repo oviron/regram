@@ -65,9 +65,10 @@ namespace Telegram.Controls.Cells
                 settings = info is ThemeCustomInfo custom ? custom.Settings : null;
             }
 
-            if (settings?.Background != null)
+            // A theme file's wallpaper or pattern has no document when the search for it failed.
+            if (settings?.Background is { } background && (background.Document != null || background.Type is not (BackgroundTypeWallpaper or BackgroundTypePattern)))
             {
-                Preview.UpdateSource(theme.ClientService, settings.Background, true);
+                Preview.UpdateSource(theme.ClientService, background, true);
             }
             else
             {

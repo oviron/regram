@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using Telegram.Common;
 using Telegram.Controls.Media;
+using Telegram.Native;
 using Telegram.Navigation;
 using Telegram.Services;
 using Telegram.Td.Api;
@@ -296,6 +297,148 @@ namespace Telegram.Controls.Messages
 
             return result;
         }
+
+        #region Trim
+
+        // What a quote or a code block takes from the width of its text: the 3 px bar of
+        // BlockQuote's template and the 8 + 24 horizontal padding this panel gives it.
+        private const double TrimBlockChrome = 3 + 8 + 24;
+
+        // DirectWrite measures the cut and XAML draws it, and the two round differently: a
+        // token that fits to the pixel in one can wrap in the other.
+        private const double TrimTokenSlack = 2;
+
+        private const string TrimEllipsis = "…";
+
+        /// <summary>
+        /// The text cut to <paramref name="maxLines"/> lines at <paramref name="width"/>, the last
+        /// of them ending in "…" and, with <paramref name="showMore"/>, a bold "Show more"; null
+        /// when it fits.
+        /// </summary>
+        /// <remarks>
+        /// Every line of text costs one wherever it is, a quote's included; a code block's language
+        /// header is not a line. The block the cut falls in keeps its box, and the token goes inside
+        /// it, at the end of that block's last visible line.
+        /// </remarks>
+        public static FormattedText Trim(StyledText styled, double width, int maxLines, bool showMore)
+        {
+            var scale = BootStrapper.Current.TextScaleFactor;
+            var messageSize = AppSettings.Appearance.MessageFontSize * scale;
+            var quoteSize = AppSettings.Appearance.CaptionFontSize * scale;
+
+            var paragraphs = styled.Paragraphs;
+            var remaining = maxLines;
+
+            for (int i = 0; i < paragraphs.Count; i++)
+            {
+                var paragraph = paragraphs[i];
+                var size = paragraph.Type is TextParagraphTypeQuote ? quoteSize : messageSize;
+                var layoutWidth = paragraph.Type != null ? width - TrimBlockChrome : width;
+                var rtl = paragraph.Direction == TextDirectionality.RightToLeft;
+
+                TextFormat format = null;
+                var lines = 1;
+
+                if (paragraph.Length > 0)
+                {
+                    format = Direct2D.Current.CreateTextFormat2(paragraph.Text, paragraph.Parts ?? TextStyleRun.NoParts, size, layoutWidth);
+                    lines = Math.Max(1, format.LineMetrics(0, paragraph.Length, size, layoutWidth, rtl, true).Length);
+                }
+
+                if (lines < remaining || (lines == remaining && i == paragraphs.Count - 1))
+                {
+                    remaining -= lines;
+                    continue;
+                }
+
+                var monospace = paragraph.Type is TextParagraphTypeMonospace;
+                var reserve = MeasureTrimToken(size, monospace, showMore) + TrimTokenSlack;
+
+                var cut = format?.TrimLine(size, layoutWidth, rtl, remaining - 1, reserve) ?? 0;
+                if (cut < 0)
+                {
+                    cut = paragraph.Length;
+                }
+
+                while (cut > 0 && char.IsWhiteSpace(paragraph.Text[cut - 1]))
+                {
+                    cut--;
+                }
+
+                return AppendTrimToken(styled.Substring(0, paragraph.Offset + cut), cut == 0, showMore);
+            }
+
+            return null;
+        }
+
+        private static FormattedText AppendTrimToken(FormattedText text, bool emptyLine, bool showMore)
+        {
+            var ellipsis = emptyLine
+                ? string.Empty
+                : showMore ? TrimEllipsis + " " : TrimEllipsis;
+
+            var token = showMore
+                ? ellipsis + Strings.ShowMore
+                : ellipsis;
+
+            var end = text.Text.Length;
+
+            var entities = new MutableVector<TextEntity>(text.Entities.Count + 1);
+
+            foreach (var entity in text.Entities)
+            {
+                // The quote or code block the cut ends in has to hold the token, or the token
+                // would be a paragraph of its own under the box.
+                if (entity.Offset + entity.Length == end && entity.Type is TextEntityTypeBlockQuote or TextEntityTypeExpandableBlockQuote or TextEntityTypePre or TextEntityTypePreCode)
+                {
+                    entities.Add(new TextEntity(entity.Offset, entity.Length + token.Length, entity.Type));
+                }
+                else
+                {
+                    entities.Add(entity);
+                }
+            }
+
+            if (showMore)
+            {
+                entities.Add(new TextEntity(end + ellipsis.Length, Strings.ShowMore.Length, new TextEntityTypeBold()));
+            }
+
+            return new FormattedText(text.Text + token, entities);
+        }
+
+        private static double MeasureTrimToken(double fontSize, bool monospace, bool showMore)
+        {
+            var ellipsis = showMore ? TrimEllipsis + " " : TrimEllipsis;
+            var token = showMore ? ellipsis + Strings.ShowMore : ellipsis;
+
+            var parts = new List<TextStylePart>(2);
+
+            if (showMore)
+            {
+                parts.Add(new TextStylePart
+                {
+                    Offset = ellipsis.Length,
+                    Length = Strings.ShowMore.Length,
+                    Type = monospace ? TextStyle.Bold | TextStyle.Monospace : TextStyle.Bold
+                });
+            }
+
+            if (monospace)
+            {
+                parts.Add(new TextStylePart
+                {
+                    Offset = 0,
+                    Length = ellipsis.Length,
+                    Type = TextStyle.Monospace
+                });
+            }
+
+            var format = Direct2D.Current.CreateTextFormat2(token, parts, fontSize, 100000);
+            return format.ContentWidths(fontSize, 100000, false).Y;
+        }
+
+        #endregion
 
         public void SetQuery(string query, bool force = false)
         {

@@ -13,7 +13,11 @@
                   ExtendsUnderBanner="True"
                   NavigationMode="Root">
 
-    <Grid Background="{ThemeResource SettingsPageBackground}">
+    <Grid>
+        <!--  Its own element rather than the grid's background, so the transition from a chat can fade it alone.  -->
+        <Border x:Name="PageBackground"
+                Background="{ThemeResource SettingsPageBackground}" />
+
         <chats:ChatBackgroundControl x:Name="BackgroundRoot" />
 
         <ScrollViewer x:Name="ScrollingHost"
@@ -30,10 +34,11 @@
                                             Margin="0,0,0,16"
                                             Canvas.ZIndex="2" />
 
+                    <!-- The header transition leaves the opacity of HeaderPanel at 1. -->
                     <Grid x:Name="HeaderPanel"
-                          Opacity="{x:Bind ViewModel.Items.Count, Mode=OneWay}"
                           Canvas.ZIndex="2">
                         <Grid x:Name="TabsPanel"
+                              Opacity="{x:Bind ViewModel.Items.Count, Mode=OneWay}"
                               HorizontalAlignment="Center"
                               CornerRadius="20"
                               MaxWidth="1000"

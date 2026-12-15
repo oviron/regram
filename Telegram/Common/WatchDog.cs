@@ -170,6 +170,14 @@ namespace Telegram
             }
             catch (Exception ex)
             {
+                var stackless = stowed == null ? HasNoOrigin(ex) : stowed.Frames.Count == 0;
+
+                if (stowed == null && stackless)
+                {
+                    stowed = NativeUtils.CreateError(string.Empty, string.Empty, string.Empty);
+                    stowed.HResult = ex.HResult;
+                }
+
                 if (stowed != null)
                 {
                     stowed.Type = ex.GetType().Name;
@@ -191,6 +199,11 @@ namespace Telegram
                     //
                     // So attach both and let the dashboard see the pair, rather than picking.
                     AttachManagedFrames(stowed, ex);
+
+                    if (stackless)
+                    {
+                        AttachReporterFrames(stowed);
+                    }
 
                     Supersede(ProcessException(stowed, defer: true), ex);
                 }
@@ -258,11 +271,43 @@ namespace Telegram
             }
         }
 
+        /// <summary>
+        /// Whether the exception's frames are only those of <see cref="OnUnhandledExceptionDetected"/>
+        /// and the interop under Propagate, which says nothing of where it came from.
+        /// </summary>
+        private static bool HasNoOrigin(Exception ex)
+        {
+            return ex.InnerException == null && (new StackTrace(ex, false).GetFrames()?.Length ?? 0) <= 5;
+        }
+
+        /// <summary>
+        /// Adds the stack the error is being reported on as the last record of the chain.
+        /// </summary>
+        /// <remarks>
+        /// XAML reports a failing HRESULT nothing originated an error for with a record whose stack
+        /// is deliberately empty, but it does so synchronously, so what called it is still below
+        /// this handler: the frame tick, a control's event, or something that is not XAML at all.
+        /// </remarks>
+        private static void AttachReporterFrames(FatalError stowed)
+        {
+            var last = stowed;
+            while (last.InnerException != null)
+            {
+                last = last.InnerException;
+            }
+
+            last.InnerException = NativeUtils.GetBackTrace("ReportedFrom", string.Empty);
+        }
+
 #if NET9_0_OR_GREATER
         // Re-entrancy: serialising a report throws often enough on its own, and a handler that
         // reports its own failure never returns.
         [ThreadStatic]
         private static bool _reporting;
+
+        // Set around a call whose InvalidCastException is expected and handled on the spot.
+        [ThreadStatic]
+        internal static bool IgnoreInvalidCast;
 
         // One report per distinct failure. Some of these fire once per frame - the video position
         // indicator managed 176 in a single session - and the point is to learn the exception
@@ -297,6 +342,11 @@ namespace Telegram
             // dedup below spends exactly one report per session on it.
             if (_reporting || e.Exception is not (NotSupportedException or InvalidCastException
                 or COMException { HResult: unchecked((int)0x8001010E) }))
+            {
+                return;
+            }
+
+            if (IgnoreInvalidCast && e.Exception is InvalidCastException)
             {
                 return;
             }
@@ -521,11 +571,7 @@ namespace Telegram
             args.Handled = !layoutCycle
                 && args.Exception.HResult != unchecked((int)0x8001010A);
 
-            if (layoutCycle)
-            {
-                AppSettings.Diagnostics.LegacyScrollBars = true;
-            }
-            else if (args.Exception is NotSupportedException)
+            if (args.Exception is NotSupportedException)
             {
                 MitigateToolTipCrash();
                 return;
@@ -744,12 +790,36 @@ namespace Telegram
 
             var count = AppSettings.Diagnostics.UpdateCount;
 
+            string fontFamily;
+            string emojiSet;
+
+            // The first read migrates the appearance settings. If that is what crashed, it throws
+            // again here, and the report would be lost with it.
+            try
+            {
+                fontFamily = AppSettings.Appearance.FontFamily;
+                emojiSet = AppSettings.Appearance.EmojiSet;
+
+                if (string.IsNullOrEmpty(fontFamily))
+                {
+                    fontFamily = "default";
+                }
+            }
+            catch
+            {
+                fontFamily = "unknown";
+                emojiSet = "unknown";
+            }
+
             var status = MEMORYSTATUSEX.Create();
             GlobalMemoryStatusEx(&status);
 
             var memoryUsage = FileSizeConverter.Convert((long)MemoryManager.AppMemoryUsage);
             var memoryUsageAvailable = FileSizeConverter.Convert((long)status.ullAvailPhys);
             var memoryUsageTotal = FileSizeConverter.Convert((long)status.ullTotalPhys);
+
+            // Allocations fail when the commit charge runs out, and physical memory can still be free then.
+            var commitAvailable = FileSizeConverter.Convert((long)status.ullAvailPageFile);
 
             var info =
                 $"Current version: {version}\n" +
@@ -758,7 +828,10 @@ namespace Telegram
                 $"Memory usage: {memoryUsage}\n" +
                 $"Memory available: {memoryUsageAvailable}\n" +
                 $"Memory total: {memoryUsageTotal}\n" +
-                $"Update count: {count}\n";
+                $"Commit available: {commitAvailable}\n" +
+                $"Update count: {count}\n" +
+                $"Font family: {fontFamily}\n" +
+                $"Emoji set: {emojiSet}\n";
 
             var window = GetReportWindow();
             if (window != null)

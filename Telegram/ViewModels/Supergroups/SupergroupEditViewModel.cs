@@ -337,10 +337,16 @@ namespace Telegram.ViewModels.Supergroups
             }
             else if (chat.Type is ChatTypeBasicGroup basicGroup)
             {
-                var item = ClientService.GetBasicGroup(basicGroup.BasicGroupId);
                 var cache = ClientService.GetBasicGroupFull(basicGroup.BasicGroupId);
+                if (cache == null)
+                {
+                    // The request made on navigation may have failed or not answered yet.
+                    var response = await ClientService.SendAsync(new GetBasicGroupFullInfo(basicGroup.BasicGroupId));
+                    cache = response as BasicGroupFullInfo;
+                }
 
-                oldAbout = cache.Description;
+                // Without full info the description field was never filled, so saving it would wipe the real one.
+                oldAbout = cache?.Description;
             }
 
             if (!string.Equals(title, chat.Title))
@@ -352,7 +358,7 @@ namespace Telegram.ViewModels.Supergroups
                 }
             }
 
-            if (!string.Equals(about, oldAbout))
+            if (oldAbout != null && !string.Equals(about, oldAbout))
             {
                 var response = await ClientService.SendAsync(new SetChatDescription(chat.Id, about));
                 if (response is Error)
@@ -490,6 +496,41 @@ namespace Telegram.ViewModels.Supergroups
             if (_chat is Chat chat)
             {
                 NavigationService.Navigate(typeof(ChatAffiliatePage), new AffiliateTypeChannel(chat.Id));
+            }
+        }
+
+        public async void AddToCommunity()
+        {
+            if (_chat is Chat chat)
+            {
+                await ShowPopupAsync(new CommunityAddPopup(ClientService, NavigationService, chat));
+
+                // Adding a basic group upgrades it, which leaves the page on a chat that is gone.
+                if (ClientService.TryGetBasicGroup(chat, out BasicGroup basicGroup) && basicGroup.UpgradedToSupergroupId != 0)
+                {
+                    var response = await ClientService.SendAsync(new CreateSupergroupChat(basicGroup.UpgradedToSupergroupId, false));
+                    if (response is Chat upgraded)
+                    {
+                        NavigationService.ReplaceChatInBackStack(chat.Id, upgraded.Id);
+                        await OnNavigatedToAsync(upgraded.Id, NavigationMode.Refresh, null);
+                    }
+                }
+            }
+        }
+
+        public void OpenCommunity()
+        {
+            if (ClientService.TryGetCommunity(_chat, out Community community))
+            {
+                CommunityHelper.Open(NavigationService, community);
+            }
+        }
+
+        public async void RemoveFromCommunity()
+        {
+            if (_chat is Chat chat && ClientService.TryGetCommunity(chat, out Community community))
+            {
+                await CommunityHelper.RemoveAsync(ClientService, NavigationService, community.Id, chat);
             }
         }
 

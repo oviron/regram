@@ -53,7 +53,8 @@ namespace winrt::Telegram::Native::Media::implementation
         void Close();
 
         void Submit(IMFSample* sample);
-        void Pump();
+        void Pump(IMFMediaEvent* event);
+        void WaitForDrain();
         bool PullOne();
         void Deliver(IMFSample* sample);
 
@@ -76,6 +77,8 @@ namespace winrt::Telegram::Native::Media::implementation
 
         bool m_started{ false };
         bool m_hardware{ false };
+        // Between the messages that start the stream and the end of a drain.
+        bool m_streaming{ false };
         bool m_drained{ false };
         uint32_t m_needInput{ 0 };
 

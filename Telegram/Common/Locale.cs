@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -181,10 +182,20 @@ namespace Telegram.Common
                 if (_currencyCache.TryGetValue(currency, out CurrencyNumberFormatter formatter) == false)
                 {
                     var culture = NativeUtils.GetCurrentCulture();
-                    var languages = new[] { culture }.Union(GlobalizationPreferences.Languages);
-                    var region = GlobalizationPreferences.HomeGeographicRegion;
 
-                    formatter = new CurrencyNumberFormatter(currency, languages, region);
+                    try
+                    {
+                        var languages = new[] { culture }.Union(GlobalizationPreferences.Languages);
+                        var region = GlobalizationPreferences.HomeGeographicRegion;
+
+                        formatter = new CurrencyNumberFormatter(currency, languages, region);
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                        // Windows can refuse to read the user's language and region preferences.
+                        formatter = new CurrencyNumberFormatter(currency, new[] { culture }, RegionInfo.CurrentRegion.TwoLetterISORegionName);
+                    }
+
                     _currencyCache[currency] = formatter;
                 }
 

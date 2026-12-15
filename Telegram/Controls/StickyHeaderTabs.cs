@@ -5,6 +5,7 @@
 // file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
 //
 
+using System;
 using Telegram.Common;
 using Windows.UI.Composition;
 using Windows.UI.Xaml;
@@ -50,6 +51,7 @@ namespace Telegram.Controls
 
         private StickyHeader _header;
         private float _threshold = float.NaN;
+        private float _approach = ApproachRange;
         private bool _running;
 
         public StickyHeaderTabs()
@@ -98,6 +100,7 @@ namespace Telegram.Controls
 
                     _layout = compositor.CreatePropertySet();
                     _layout.InsertScalar("Threshold", 0);
+                    _layout.InsertScalar("Approach", ApproachRange);
                 }
 
                 return _properties;
@@ -293,6 +296,12 @@ namespace Telegram.Controls
         /// </summary>
         internal float Threshold => _threshold;
 
+        /// <summary>
+        /// How far out the handover starts: <see cref="ApproachRange"/>, or less for a strip that
+        /// rests closer than that to where it pins, which would otherwise be half handed over at rest.
+        /// </summary>
+        internal float Approach => _approach;
+
         /// <inheritdoc cref="StickyHeader.UpdateThreshold"/>
         public void UpdateThreshold()
         {
@@ -328,6 +337,13 @@ namespace Telegram.Controls
                 _threshold = threshold;
                 _layout.InsertScalar("Threshold", threshold);
             }
+
+            var approach = Math.Max(1, Math.Min(threshold, ApproachRange));
+            if (_approach != approach)
+            {
+                _approach = approach;
+                _layout.InsertScalar("Approach", approach);
+            }
         }
 
         private void StartAnimations()
@@ -345,7 +361,7 @@ namespace Telegram.Controls
 
             // The same ramp reached much further out, so that whatever grows on it is already under
             // way when the strip arrives rather than setting off after it.
-            var approach = compositor.CreateExpressionAnimation($"clamp(({past} + {ApproachRange}) / {ApproachRange}, 0, 1)");
+            var approach = compositor.CreateExpressionAnimation($"clamp(({past} + layout.Approach) / layout.Approach, 0, 1)");
             approach.SetReferenceParameter("scroll", scroll);
             approach.SetReferenceParameter("layout", _layout);
 

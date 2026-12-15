@@ -5,6 +5,7 @@
                         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                         xmlns:common="using:Telegram.Common"
                         xmlns:controls="using:Telegram.Controls"
+                        xmlns:richeditor="using:Telegram.Controls.RichEditor"
                         xmlns:calls="using:Telegram.Controls.Calls"
                         xmlns:cells="using:Telegram.Controls.Cells"
                         xmlns:chats="using:Telegram.Controls.Chats"
@@ -353,6 +354,90 @@
                                     Margin="-4,-2,-4,0" />
                     </StackPanel>
                 </ListView.Header>
+                <ListView.Footer>
+                    <StackPanel x:Name="ListFooter">
+                        <controls:TableListView x:Name="InvitationsHost"
+                                                Visibility="Collapsed"
+                                                SelectionMode="None"
+                                                ChoosingItemContainer="Invitations_ChoosingItemContainer"
+                                                ContainerContentChanging="Invitations_ContainerContentChanging"
+                                                ScrollViewer.VerticalScrollMode="Disabled"
+                                                ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                                Margin="0,8,0,0"
+                                                Padding="0">
+                            <ListView.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <ItemsStackPanel SizeChanged="OnItemsPanelSizeChanged"
+                                                     Background="#FF1F1F1F"
+                                                     VerticalAlignment="Top"
+                                                     MaxWidth="320" />
+                                </ItemsPanelTemplate>
+                            </ListView.ItemsPanel>
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Padding="12,6">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition />
+                                        </Grid.ColumnDefinitions>
+                                        <controls:ProfilePicture Size="36"
+                                                                 Margin="0,0,12,0"
+                                                                 Grid.RowSpan="2" />
+                                        <TextBlock FontFamily="{StaticResource EmojiThemeFontFamily}"
+                                                   TextWrapping="NoWrap"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Bottom"
+                                                   Grid.Column="1" />
+                                        <TextBlock VerticalAlignment="Top"
+                                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                                   Foreground="#858585"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   TextWrapping="NoWrap"
+                                                   MaxLines="1"
+                                                   Grid.Column="1"
+                                                   Grid.Row="1" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="HorizontalContentAlignment"
+                                            Value="Stretch" />
+                                    <Setter Property="MinHeight"
+                                            Value="0" />
+                                    <Setter Property="Padding"
+                                            Value="0" />
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                        </controls:TableListView>
+                        <StackPanel x:Name="InvitePanel"
+                                    Visibility="Collapsed"
+                                    Background="#FF1F1F1F"
+                                    CornerRadius="8"
+                                    MaxWidth="320"
+                                    Margin="0,8,0,0">
+                            <controls:SettingsButton x:Name="InviteMembersButton"
+                                                     Click="InviteMembers_Click"
+                                                     Content="{CustomResource VoipGroupInviteMember}"
+                                                     Glyph="&#xE8FA;"
+                                                     Style="{StaticResource GlyphBadgeButtonPopupStyle}" />
+                            <controls:SettingsButton x:Name="AddMemberButton"
+                                                     Click="AddMember_Click"
+                                                     Content="{CustomResource VoipConferenceAddPeople}"
+                                                     Glyph="&#xE8FA;"
+                                                     Style="{StaticResource GlyphBadgeButtonPopupStyle}" />
+                            <controls:SettingsButton x:Name="InviteLinkButton"
+                                                     Click="InviteLink_Click"
+                                                     Content="{CustomResource VoipConferenceShareLink}"
+                                                     Glyph="&#xE71B;"
+                                                     Style="{StaticResource GlyphBadgeButtonPopupStyle}" />
+                        </StackPanel>
+                    </StackPanel>
+                </ListView.Footer>
                 <ListView.ItemsPanel>
                     <ItemsPanelTemplate>
                         <ItemsStackPanel SizeChanged="OnItemsPanelSizeChanged"
@@ -544,22 +629,17 @@
                             <Path x:Name="MessagePill"
                                   Fill="{ThemeResource MenuFlyoutPresenterInAppBackground}" />
                         </Canvas>
-                        <controls:FormattedTextInputHost x:Name="MessageField"
-                                                         Tier="Secondary"
-                                                         ContentChanged="MessageField_ContentChanged"
-                                                         Submitted="MessageField_Submitted"
-                                                         GotFocus="MessageField_GotFocus"
-                                                         LostFocus="MessageField_LostFocus"
-                                                         PlaceholderText="{CustomResource VoipMessage}"
-                                                         LegacyStyle="{StaticResource DefaultChatTextBoxStyle}"
-                                                         NativeStyle="{StaticResource DefaultChatMessageTextBoxStyle}"
-                                                         Background="Transparent"
-                                                         BorderThickness="0"
-                                                         MinHeight="0"
-                                                         Padding="16,0,0,0" />
-                        <messages:CustomEmojiCanvas x:Name="CustomEmoji"
-                                                    IsHitTestVisible="False"
-                                                    Margin="14,11,0,0" />
+                        <richeditor:MessageTextBox x:Name="MessageField"
+                                                   ContentChanged="MessageField_ContentChanged"
+                                                   Submitted="MessageField_Submitted"
+                                                   GotFocus="MessageField_GotFocus"
+                                                   LostFocus="MessageField_LostFocus"
+                                                   PlaceholderText="{CustomResource VoipMessage}"
+                                                   Style="{StaticResource DefaultChatMessageTextBoxStyle}"
+                                                   Background="Transparent"
+                                                   BorderThickness="0"
+                                                   MinHeight="0"
+                                                   Padding="16,0,0,0" />
 
                         <controls:GlyphButton x:Name="EmojiButton"
                                               Click="Emoji_Click"

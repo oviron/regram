@@ -68,38 +68,10 @@ namespace Telegram.Controls
             Properties.InsertScalar("HeaderActualHeight", HeaderRoot.ActualSize.Y);
             Properties.InsertScalar("ActualHeight", ActualSize.Y - 48 + 16);
 
-            if (ViewModel.IsSavedMessages)
+            if (ViewModel?.IsSavedMessages is true)
             {
                 Properties.InsertScalar("RemovedHeight", HeaderRoot.ActualSize.Y - 48);
                 HeaderRoot.Margin = new Thickness(0, -HeaderRoot.ActualHeight + 48, 0, 0);
-            }
-        }
-
-        public void AnimateEntrance()
-        {
-            try
-            {
-                ConnectedAnimationServiceEx.TryStart("Photo", HeaderPhoto, new BasicConnectedAnimationConfiguration());
-                ConnectedAnimationServiceEx.TryStart("Title", TitleRoot, new BasicConnectedAnimationConfiguration());
-                ConnectedAnimationServiceEx.TryStart("Subtitle", SubtitleRoot, new BasicConnectedAnimationConfiguration());
-            }
-            catch
-            {
-                //
-            }
-        }
-
-        public void PrepareExit()
-        {
-            try
-            {
-                ConnectedAnimationServiceEx.PrepareToAnimate("Photo", HeaderPhoto);
-                ConnectedAnimationServiceEx.PrepareToAnimate("Title", TitleRoot);
-                ConnectedAnimationServiceEx.PrepareToAnimate("Subtitle", SubtitleRoot);
-            }
-            catch
-            {
-                //
             }
         }
 
@@ -304,6 +276,18 @@ namespace Telegram.Controls
 
             headerBackground.StartAnimation("Opacity", opacityOut);
             headerGlow.StartAnimation("Opacity", opacityOut);
+        }
+
+        /// <summary>
+        /// Puts the background's opacity back where the scroll position has it, after something
+        /// else animated it.
+        /// </summary>
+        public void ResumeBackground()
+        {
+            var opacity = _backgroundCollapsed ? 1 : 0;
+
+            ElementComposition.GetElementVisual(HeaderBackground).Opacity = opacity;
+            ElementComposition.GetElementVisual(HeaderGlow).Opacity = opacity;
         }
 
         private SolidColorBrush _titleForeground;
@@ -783,49 +767,16 @@ namespace Telegram.Controls
             }
             else if (ViewModel.ForumTopic != null)
             {
-                if (ViewModel.ForumTopic.Info.Icon.CustomEmojiId != 0)
+                if (Icon == null)
                 {
-                    if (Icon == null)
-                    {
-                        FindName(nameof(Icon));
-                    }
-
-                    Icon.Source = new CustomEmojiFileSource(ViewModel.ClientService, ViewModel.ForumTopic.Info.Icon.CustomEmojiId);
-                    TopicIconRoot?.Visibility = Visibility.Collapsed;
-                    TopicIconGeneral?.Visibility = Visibility.Collapsed;
+                    FindName(nameof(Icon));
                 }
-                else if (ViewModel.ForumTopic.Info.IsGeneral)
-                {
-                    if (TopicIconGeneral == null)
-                    {
-                        FindName(nameof(TopicIconGeneral));
-                    }
 
-                    Icon?.Source = null;
-                    TopicIconRoot?.Visibility = Visibility.Collapsed;
-                    TopicIconGeneral.Visibility = Visibility.Visible;
-                }
-                else
-                {
-                    if (TopicIconRoot == null)
-                    {
-                        FindName(nameof(TopicIconRoot));
-                    }
-
-                    Icon?.Source = null;
-                    TopicIconRoot.Visibility = Visibility.Visible;
-                    TopicIconGeneral?.Visibility = Visibility.Collapsed;
-
-                    var brush = ForumTopicCell.GetIconGradient(ViewModel.ForumTopic.Info.Icon);
-
-                    TopicIconPath.Fill = brush;
-                    TopicIconPath.Stroke = new SolidColorBrush(brush.GradientStops[1].Color);
-                    TopicIconText.Text = InitialNameStringConverter.Convert(ViewModel.ForumTopic.Info.Name);
-                }
+                Icon.SetTopic(ViewModel.ClientService, ViewModel.ForumTopic.Info);
             }
             else
             {
-                Icon?.Source = null;
+                Icon?.Clear();
 
                 if (chat.Id == ViewModel.ClientService.Options.MyId && !ViewModel.IsSavedMessages && ViewModel.ClientService.TryGetUser(chat, out User user))
                 {
@@ -922,6 +873,7 @@ namespace Telegram.Controls
         public void UpdateUserFullInfo(Chat chat, User user, UserFullInfo fullInfo, bool secret, bool accessToken)
         {
             UpdateUserStatus(chat, user);
+            UpdateChatCommunity(chat);
             UpdateUserPhone(user.PhoneNumber);
 
             if (user.HasActiveUsername(out string username))
@@ -1388,9 +1340,66 @@ namespace Telegram.Controls
             }
         }
 
+        private string _subtitle = string.Empty;
+        private bool _subtitleHidden;
+
+        private void UpdateSubtitle(string text, bool hidden)
+        {
+            _subtitle = text;
+            _subtitleHidden = hidden;
+
+            Subtitle.Text = hidden ? Strings.CommunityHiddenStatus + " · " + text : text;
+        }
+
+        private long _communityId;
+
+        public void UpdateChatCommunity(Chat chat)
+        {
+            Community community = null;
+            if (ViewModel.ForumTopic == null
+                && ViewModel.ClientService.TryGetCommunity(chat, out Community value)
+                && value.HaveAccess)
+            {
+                community = value;
+            }
+
+            var hidden = community != null && CommunityHelper.IsHidden(ViewModel.ClientService, community, chat);
+            if (hidden != _subtitleHidden)
+            {
+                UpdateSubtitle(_subtitle, hidden);
+            }
+
+            if (community == null)
+            {
+                CommunityRoot?.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            if (CommunityRoot == null)
+            {
+                FindName(nameof(CommunityRoot));
+            }
+
+            _communityId = community.Id;
+
+            CommunityPhoto.Source = ProfilePictureSource.Community(ViewModel.ClientService, community);
+            CommunityName.Text = community.Name;
+            CommunitySubtitle.Text = CommunityHelper.TryGetFullInfo(ViewModel.ClientService, community, out CommunityFullInfo fullInfo)
+                ? Locale.Declension(Strings.R.CommunityWithChats, fullInfo.Chats.Count)
+                : string.Empty;
+
+            AutomationProperties.SetName(CommunityButton, CommunityName.Text + ", " + CommunitySubtitle.Text);
+            CommunityRoot.Visibility = Visibility.Visible;
+        }
+
+        private void Community_Click(object sender, RoutedEventArgs e)
+        {
+            ViewModel.ShowPopup(new CommunityPopup(), _communityId);
+        }
+
         public void UpdateUserStatus(Chat chat, User user)
         {
-            Subtitle.Text = LastSeenConverter.GetLabel(user, true);
+            UpdateSubtitle(LastSeenConverter.GetLabel(user, true), _subtitleHidden);
 
             var when = user.Status switch
             {
@@ -1443,8 +1452,10 @@ namespace Telegram.Controls
 
         public void UpdateBasicGroupFullInfo(Chat chat, BasicGroup group, BasicGroupFullInfo fullInfo)
         {
-            Subtitle.Text = Locale.Declension(Strings.R.Members, group.MemberCount);
+            UpdateSubtitle(Locale.Declension(Strings.R.Members, group.MemberCount), false);
             SubtitleWhen?.Visibility = Visibility.Collapsed;
+
+            UpdateChatCommunity(chat);
 
             RatingRoot.Visibility = Visibility.Collapsed;
 
@@ -1539,16 +1550,18 @@ namespace Telegram.Controls
         {
             if (ViewModel.ForumTopic != null)
             {
-                Subtitle.Text = string.Format(Strings.TopicProfileStatus, chat.Title);
+                UpdateSubtitle(string.Format(Strings.TopicProfileStatus, chat.Title), false);
             }
             else if (fullInfo != null)
             {
-                Subtitle.Text = Locale.Declension(group.IsChannel ? Strings.R.Subscribers : Strings.R.Members, fullInfo.MemberCount);
+                UpdateSubtitle(Locale.Declension(group.IsChannel ? Strings.R.Subscribers : Strings.R.Members, fullInfo.MemberCount), _subtitleHidden);
             }
             else
             {
-                Subtitle.Text = Locale.Declension(group.IsChannel ? Strings.R.Subscribers : Strings.R.Members, group.MemberCount);
+                UpdateSubtitle(Locale.Declension(group.IsChannel ? Strings.R.Subscribers : Strings.R.Members, group.MemberCount), _subtitleHidden);
             }
+
+            UpdateChatCommunity(chat);
 
             SubtitleWhen?.Visibility = Visibility.Collapsed;
 

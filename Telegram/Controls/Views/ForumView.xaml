@@ -35,11 +35,9 @@
                                         <VisualState.Setters>
                                             <Setter Target="TitleLabel.Foreground"
                                                     Value="{ThemeResource NavigationViewSelectionIndicatorForeground}" />
-                                            <Setter Target="General.Fill"
+                                            <Setter Target="Icon.Foreground"
                                                     Value="{ThemeResource NavigationViewSelectionIndicatorForeground}" />
-                                            <Setter Target="AllTopics.Fill"
-                                                    Value="{ThemeResource NavigationViewSelectionIndicatorForeground}" />
-                                            <Setter Target="Animated.ReplacementColor"
+                                            <Setter Target="Icon.ReplacementColor"
                                                     Value="{ThemeResource NavigationViewSelectionIndicatorForeground}" />
                                         </VisualState.Setters>
                                     </VisualState>
@@ -47,11 +45,9 @@
                                         <VisualState.Setters>
                                             <Setter Target="TitleLabel.Foreground"
                                                     Value="{ThemeResource NavigationViewSelectionIndicatorForeground}" />
-                                            <Setter Target="General.Fill"
+                                            <Setter Target="Icon.Foreground"
                                                     Value="{ThemeResource NavigationViewSelectionIndicatorForeground}" />
-                                            <Setter Target="AllTopics.Fill"
-                                                    Value="{ThemeResource NavigationViewSelectionIndicatorForeground}" />
-                                            <Setter Target="Animated.ReplacementColor"
+                                            <Setter Target="Icon.ReplacementColor"
                                                     Value="{ThemeResource NavigationViewSelectionIndicatorForeground}" />
                                         </VisualState.Setters>
                                     </VisualState>
@@ -59,11 +55,9 @@
                                         <VisualState.Setters>
                                             <Setter Target="TitleLabel.Foreground"
                                                     Value="{ThemeResource NavigationViewSelectionIndicatorForeground}" />
-                                            <Setter Target="General.Fill"
+                                            <Setter Target="Icon.Foreground"
                                                     Value="{ThemeResource NavigationViewSelectionIndicatorForeground}" />
-                                            <Setter Target="AllTopics.Fill"
-                                                    Value="{ThemeResource NavigationViewSelectionIndicatorForeground}" />
-                                            <Setter Target="Animated.ReplacementColor"
+                                            <Setter Target="Icon.ReplacementColor"
                                                     Value="{ThemeResource NavigationViewSelectionIndicatorForeground}" />
                                         </VisualState.Setters>
                                     </VisualState>
@@ -93,41 +87,8 @@
                                        Margin="-8,6,0,0"
                                        Grid.ColumnSpan="3" />
 
-                            <Grid HorizontalAlignment="Center">
-                                <controls:CustomEmojiIcon x:Name="Animated"
-                                                          ReplacementColor="{ThemeResource SystemControlForegroundBaseMediumBrush}"
-                                                          Width="20"
-                                                          Height="20"
-                                                          FrameSize="20,20"
-                                                          IsViewportAware="False"
-                                                          AutoPlay="False" />
-                                <Grid x:Name="IconRoot"
-                                      HorizontalAlignment="Center"
-                                      VerticalAlignment="Center">
-                                    <Path x:Name="IconPath"
-                                          Data="M18 10C18 5.58172 14.4183 2 10 2C5.58172 2 2 5.58172 2 10L2.00738 10.3463L2.03275 10.7283C2.12433 11.7422 2.4066 12.7186 2.86169 13.6153L2.925 13.735L2.01493 17.3787L2.00114 17.4624L2.00131 17.5438C2.02622 17.8369 2.31127 18.0625 2.62109 17.9851L6.266 17.075L6.38669 17.1393C7.49591 17.7018 8.72679 18 10 18C14.4183 18 18 14.4183 18 10Z" />
-                                    <TextBlock x:Name="IconText"
-                                               TextAlignment="Center"
-                                               Foreground="#FFFFFF"
-                                               FontSize="12"
-                                               FontWeight="SemiBold"
-                                               HorizontalAlignment="Left"
-                                               Margin="2,2,0,0"
-                                               Width="16" />
-                                </Grid>
-                                <Path x:Name="General"
-                                      Fill="{ThemeResource SystemControlForegroundBaseMediumBrush}"
-                                      HorizontalAlignment="Center"
-                                      VerticalAlignment="Center"
-                                      Data="M8.98913 2.87737C9.0594 2.46916 8.78545 2.08127 8.37724 2.01099C7.96904 1.94072 7.58115 2.21467 7.51087 2.62288L6.84293 6.50274L3.74965 6.50418C3.33544 6.50437 2.99981 6.84032 3 7.25453C3.00019 7.66874 3.33614 8.00437 3.75035 8.00418L6.58467 8.00286L5.89677 11.9987L2.74965 12.0001C2.33544 12.0003 1.99981 12.3363 2 12.7505C2.00019 13.1647 2.33614 13.5003 2.75035 13.5001L5.63851 13.4988L5.0146 17.1229C4.94432 17.5311 5.21827 17.919 5.62648 17.9892C6.03469 18.0595 6.42257 17.7856 6.49285 17.3774L7.1607 13.4981L11.638 13.496L11.0133 17.1229C10.943 17.5311 11.2169 17.919 11.6251 17.9893C12.0333 18.0596 12.4212 17.7857 12.4916 17.3775L13.1602 13.4953L16.2539 13.4938C16.6681 13.4936 17.0037 13.1577 17.0036 12.7435C17.0034 12.3292 16.6674 11.9936 16.2532 11.9938L13.4186 11.9951L14.1069 7.99934L17.2503 7.99787C17.6646 7.99768 18.0002 7.66174 18 7.24752C17.9998 6.83331 17.6639 6.49768 17.2496 6.49787L14.3653 6.49922L14.9891 2.87749C15.0594 2.46929 14.7855 2.08138 14.3773 2.01107C13.9691 1.94076 13.5812 2.21467 13.5109 2.62287L12.8431 6.49993L8.36512 6.50202L8.98913 2.87737ZM8.10686 8.00215L12.5847 8.00005L11.8964 11.9958L7.41896 11.9979L8.10686 8.00215Z"
-                                      Visibility="Collapsed" />
-                                <Path x:Name="AllTopics"
-                                      Fill="{ThemeResource SystemControlForegroundBaseMediumBrush}"
-                                      HorizontalAlignment="Center"
-                                      VerticalAlignment="Center"
-                                      Data="M15.8014 6.62988C17.1487 7.82084 17.9997 9.56039 17.9997 11.5C17.9997 12.651 17.7001 13.7334 17.1745 14.6719L17.9704 16.7539C18.2636 17.5213 17.5574 18.2958 16.7663 18.0742L14.2789 17.377C13.4358 17.7763 12.493 18 11.4997 18C9.52888 17.9999 7.76388 17.1216 6.57192 15.7363C7.19936 15.9068 7.8585 15.9999 8.53774 16C12.6798 16 16.0377 12.6422 16.0377 8.5C16.0377 7.85421 15.9549 7.2278 15.8014 6.62988Z M8.53872 2C12.1283 2.00022 15.0387 4.91029 15.0387 8.5C15.0387 12.0898 12.1283 14.9998 8.53872 15C7.5453 15 6.60259 14.7763 5.75942 14.377L3.27211 15.0742C2.48099 15.2958 1.77472 14.5213 2.06801 13.7539L2.86391 11.6719C2.33825 10.7334 2.03872 9.65101 2.03872 8.5C2.03872 4.91015 4.94887 2 8.53872 2Z"
-                                      Visibility="Collapsed" />
-                            </Grid>
+                            <controls:TopicIcon x:Name="Icon"
+                                                IsViewportAware="False" />
 
                             <TextBlock x:Name="TitleLabel"
                                        MaxLines="1"

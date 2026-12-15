@@ -4,8 +4,8 @@
                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                      xmlns:controls="using:Telegram.Controls"
+                     xmlns:richeditor="using:Telegram.Controls.RichEditor"
                      xmlns:drawers="using:Telegram.Controls.Drawers"
-                     xmlns:messages="using:Telegram.Controls.Messages"
                      xmlns:entities="using:Telegram.Entities"
                      xmlns:local="using:Telegram.Views.Popups"
                      xmlns:chats="using:Telegram.Controls.Chats"
@@ -332,32 +332,25 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <controls:FormattedTextInputHost x:Name="CaptionInput"
-                                             Kind="Caption"
-                                             Tier="Popups"
-                                             Loaded="OnLoaded"
-                                             Unloaded="OnUnloaded"
-                                             ContentChanged="CaptionInput_ContentChanged"
-                                             ControlledList="{x:Bind ListAutocomplete}"
-                                             DataContext="{x:Bind ViewModel}"
-                                             InputScope="Chat"
-                                             FontFamily="{ThemeResource EmojiThemeFontFamily}"
-                                             PlaceholderText="{CustomResource AddCaption}"
-                                             LegacyStyle="{StaticResource DefaultChatTextBoxStyle}"
-                                             NativeStyle="{StaticResource DefaultChatMessageTextBoxStyle}"
-                                             Background="Transparent"
-                                             Padding="24,0,0,0"
-                                             BorderThickness="0"
-                                             MinHeight="48" />
+            <richeditor:MessageTextBox x:Name="CaptionInput"
+                                       Loaded="OnLoaded"
+                                       Unloaded="OnUnloaded"
+                                       ContentChanged="CaptionInput_ContentChanged"
+                                       ControlledList="{x:Bind ListAutocomplete}"
+                                       DataContext="{x:Bind ViewModel}"
+                                       TextInputScope="Chat"
+                                       FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                       PlaceholderText="{CustomResource AddCaption}"
+                                       Style="{StaticResource DefaultChatMessageTextBoxStyle}"
+                                       Background="Transparent"
+                                       Padding="24,0,0,0"
+                                       BorderThickness="0"
+                                       MinHeight="48" />
 
             <Border x:Name="CaptionBorder"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                     BorderThickness="0,1"
                     Grid.ColumnSpan="3" />
-
-            <messages:CustomEmojiCanvas x:Name="CustomEmoji"
-                                        IsHitTestVisible="False"
-                                        Margin="22,11,0,0" />
 
             <!-- What is left of the caption's length, once little is. -->
             <Grid x:Name="CaptionCounter"

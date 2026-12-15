@@ -53,6 +53,22 @@ namespace Telegram.Controls
         public event EventHandler EyedropperRequested;
         public event EventHandler Completed;
 
+        /// <summary>
+        /// Releases the canvases for good, see <see cref="PencilCanvas.Close"/>.
+        /// </summary>
+        public void Close()
+        {
+            GridCanvas.Draw -= GridCanvas_Draw;
+            GridCanvas.RemoveFromVisualTree();
+
+            AlphaCanvas.Draw -= AlphaCanvas_Draw;
+            AlphaCanvas.RemoveFromVisualTree();
+
+            // Win2D keeps a reference to the last parent, this, so the fields would close a cycle.
+            GridCanvas = null;
+            AlphaCanvas = null;
+        }
+
         public Color Color
         {
             get => _color;
@@ -86,8 +102,8 @@ namespace Telegram.Controls
         {
             var opaque = Color.FromArgb(255, _color.R, _color.G, _color.B);
 
-            GridCanvas.Invalidate();
-            AlphaCanvas.Invalidate();
+            GridCanvas?.Invalidate();
+            AlphaCanvas?.Invalidate();
 
             SpectrumKnobColor.Fill = new SolidColorBrush(opaque);
             PlaceSpectrumKnob();

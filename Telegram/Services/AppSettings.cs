@@ -231,6 +231,20 @@ namespace Telegram.Services
             set => _local.AddOrUpdateValue(ref _forumTabsPosition, "ForumTabsPosition", (int)value);
         }
 
+        private static bool? _areLandingTipsCollapsed;
+        public static bool AreLandingTipsCollapsed
+        {
+            get => _areLandingTipsCollapsed ??= _local.GetValueOrDefault("AreLandingTipsCollapsed", false);
+            set => _local.AddOrUpdateValue(ref _areLandingTipsCollapsed, "AreLandingTipsCollapsed", value);
+        }
+
+        private static int? _landingTipsIndex;
+        public static int LandingTipsIndex
+        {
+            get => _landingTipsIndex ??= _local.GetValueOrDefault("LandingTipsIndex", 0);
+            set => _local.AddOrUpdateValue(ref _landingTipsIndex, "LandingTipsIndex", value);
+        }
+
         private static bool? _swipeToShare;
         public static bool SwipeToShare
         {

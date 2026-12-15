@@ -625,6 +625,7 @@ namespace winrt::Telegram::Native::implementation
         m_entities = nullptr;
 
         m_colors.clear();
+        m_underlines.clear();
         m_inlines.clear();
     }
 
@@ -795,6 +796,7 @@ namespace winrt::Telegram::Native::implementation
         m_replacePending = false;
 
         m_colors.clear();
+        m_underlines.clear();
         m_inlines.clear();
 
         // One paragraph over the whole of it until a caller says otherwise, reading the way
@@ -880,6 +882,21 @@ namespace winrt::Telegram::Native::implementation
         for (uint32_t i = 0; i < count; i++)
         {
             m_colors.push_back({ offsets[i], lengths[i], colors[i] });
+        }
+    }
+
+    void DirectTextLayout::SetUnderline(int32_t offset, int32_t length)
+    {
+        m_underlines.push_back({ offset, length });
+        m_invalid = true;
+    }
+
+    void DirectTextLayout::ClearUnderlines()
+    {
+        if (!m_underlines.empty())
+        {
+            m_underlines.clear();
+            m_invalid = true;
         }
     }
 
@@ -1268,6 +1285,16 @@ namespace winrt::Telegram::Native::implementation
                     // which DirectWrite has no range property for.
                     ReturnIfFailed(result, paragraph.Layout->SetFontSize((FLOAT)(m_fontSize * ScriptScale), range));
                 }
+            }
+        }
+
+        for (const UnderlineRange& underline : m_underlines)
+        {
+            DWRITE_TEXT_RANGE range;
+
+            if (Intersect(paragraph.Offset, paragraph.Length, underline.Offset, underline.Length, range))
+            {
+                ReturnIfFailed(result, paragraph.Layout->SetUnderline(TRUE, range));
             }
         }
 
@@ -2498,6 +2525,11 @@ namespace winrt::Telegram::Native::implementation
                     break;
                 }
             }
+        }
+
+        for (const UnderlineRange& underline : m_underlines)
+        {
+            styles.push_back({ underline.Offset, underline.Length, (uint32_t)TextStyle::Underline });
         }
 
         std::vector<EditableInline> inlines;

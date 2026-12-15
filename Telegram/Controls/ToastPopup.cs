@@ -66,6 +66,8 @@ namespace Telegram.Controls
         StarsSent,
         StarsTopup,
         Success,
+        ThumbDown,
+        ThumbUp,
         Transcribe,
         Translate,
         Unmute,

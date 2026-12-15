@@ -368,6 +368,36 @@ namespace Telegram.ViewModels.Users
             }
         }
 
+        public async void AddToCommunity()
+        {
+            // TDLib refuses a chat it hasn't created yet.
+            var response = await ClientService.SendAsync(new CreatePrivateChat(_userId, false));
+            if (response is Chat chat)
+            {
+                ShowPopup(new CommunityAddPopup(ClientService, NavigationService, chat));
+            }
+        }
+
+        public void OpenCommunity()
+        {
+            if (ClientService.TryGetUserFull(_userId, out UserFullInfo fullInfo) && ClientService.TryGetCommunity(fullInfo.CommunityId, out Community community))
+            {
+                CommunityHelper.Open(NavigationService, community);
+            }
+        }
+
+        public async void RemoveFromCommunity()
+        {
+            if (ClientService.TryGetUserFull(_userId, out UserFullInfo fullInfo) && fullInfo.CommunityId != 0)
+            {
+                var response = await ClientService.SendAsync(new CreatePrivateChat(_userId, false));
+                if (response is Chat chat)
+                {
+                    await CommunityHelper.RemoveAsync(ClientService, NavigationService, fullInfo.CommunityId, chat);
+                }
+            }
+        }
+
         public void VerifyAccounts()
         {
             ShowPopup(new ChooseChatsPopup(), new ChooseChatsConfigurationVerifyChat(_userId));

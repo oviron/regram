@@ -104,8 +104,11 @@ namespace Telegram.Views.Wallet.Popups
 
             var market = WalletHelper.GiftMarketActivity.TryGet(transaction.Type, out var activity);
 
-            var outgoing = (transfer != null && transfer.Amount < 0) || (nftTransfer != null && nftTransfer.IsOutgoing) || activity.Amount < 0;
-            var amountValue = transfer?.Amount ?? onRampDeposit?.Amount ?? activity.Amount;
+            var deposit = transaction.Type as TonWalletTransactionTypeStakingDeposit;
+            var withdrawal = transaction.Type as TonWalletTransactionTypeStakingWithdrawal;
+
+            var outgoing = (transfer != null && transfer.Amount < 0) || (nftTransfer != null && nftTransfer.IsOutgoing) || activity.Amount < 0 || deposit != null;
+            var amountValue = transfer?.Amount ?? onRampDeposit?.Amount ?? deposit?.Amount ?? withdrawal?.Amount ?? activity.Amount;
 
             if (amountValue != 0)
             {
@@ -127,6 +130,11 @@ namespace Telegram.Views.Wallet.Popups
             else if (market)
             {
                 Amount.Text = activity.Nft?.Name ?? Strings.WalletOnchainGiftTitle;
+                Converted.Text = string.Empty;
+            }
+            else if (transaction.Type is TonWalletTransactionTypeStakingWithdrawalRequest)
+            {
+                Amount.Text = Strings.WalletStakingWithdrawalRequested;
                 Converted.Text = string.Empty;
             }
             else
@@ -170,11 +178,82 @@ namespace Telegram.Views.Wallet.Popups
                 UpdateAddress(transaction.PeerAddress);
             }
 
+            UpdateReason(transaction.Type);
+            UpdatePayout(state);
             UpdateComment(transfer);
 
             UpdateFee(state, transaction.FeeAmount, transfer is { IsGasless: true });
 
             DateRow.Content = Formatter.DateAt(transaction.Date);
+        }
+
+        protected override void OnLoaded()
+        {
+            base.OnLoaded();
+
+            UpdatePayout(State);
+        }
+
+        protected override void OnUnloaded()
+        {
+            _payoutTimer?.Stop();
+
+            base.OnUnloaded();
+        }
+
+        private DispatcherTimer _payoutTimer;
+
+        private void UpdatePayout(WalletState state)
+        {
+            if (!WalletHelper.IsAwaitingPayout(state, _transaction))
+            {
+                _payoutTimer?.Stop();
+
+                PayoutRow.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            var left = WalletHelper.StakingTimeLeft(state.Staking);
+
+            PayoutRow.Content = left > TimeSpan.Zero
+                ? string.Format(Strings.WalletStakingStatusUnlocksIn, WalletHelper.StakingCountdown(left))
+                : Strings.WalletStakingStatusUnlocksSoon;
+            PayoutRow.Visibility = Visibility.Visible;
+
+            // The first time is before the popup is up, and nothing would stop it if it never is.
+            if (!IsLoaded)
+            {
+                return;
+            }
+
+            if (_payoutTimer == null)
+            {
+                _payoutTimer = new DispatcherTimer();
+                _payoutTimer.Interval = TimeSpan.FromSeconds(1);
+                _payoutTimer.Tick += OnPayoutTick;
+            }
+
+            _payoutTimer.Start();
+        }
+
+        private void OnPayoutTick(object sender, object e)
+        {
+            UpdatePayout(State);
+        }
+
+        private void UpdateReason(TonWalletTransactionType type)
+        {
+            ReasonRow.Content = type switch
+            {
+                TonWalletTransactionTypeStakingDeposit => Strings.WalletStakingReasonDeposit,
+                TonWalletTransactionTypeStakingWithdrawal => Strings.WalletStakingReasonWithdrawal,
+                TonWalletTransactionTypeStakingWithdrawalRequest => Strings.WalletStakingReasonWithdrawalRequest,
+                _ => null
+            };
+
+            ReasonRow.Visibility = ReasonRow.Content != null
+                ? Visibility.Visible
+                : Visibility.Collapsed;
         }
 
         /// <summary>

@@ -25,6 +25,10 @@ namespace Telegram.ViewModels.Chats
         // be told apart from the messages that follow it.
         private const int LoadLimit = 21;
 
+        // The largest page, and how many of them to go through for a position in a thread.
+        private const int CountLimit = 100;
+        private const int CountPages = 10;
+
         private readonly long _chatId;
         private readonly long _upgradedFromChatId;
         private readonly MessageTopic _topic;
@@ -37,7 +41,16 @@ namespace Telegram.ViewModels.Chats
 
         private readonly bool _isMirrored;
 
-        public ChatGalleryViewModel(IClientService clientService, IStorageService storageService, IEventAggregator aggregator, long chatId, MessageTopic topic, MessageWithOwner selected, MessageProperties properties, bool mirrored = false, SearchMessagesFilter filter = null, long upgradedFromChatId = 0)
+        // What a thread starts from, limited to what the filter matches; null when nothing does.
+        // For a channel post sent as an album it's every item of it, but only the first belongs to
+        // the thread, so a search in the thread doesn't find the others.
+        private readonly Message[] _threadMessages;
+
+        // How many of them the search has returned, and so includes in its total.
+        private int _threadFound;
+        private bool _threadReached;
+
+        public ChatGalleryViewModel(IClientService clientService, IStorageService storageService, IEventAggregator aggregator, long chatId, MessageTopic topic, MessageWithOwner selected, MessageProperties properties, bool mirrored = false, SearchMessagesFilter filter = null, long upgradedFromChatId = 0, MessageThreadInfo thread = null)
             : base(clientService, storageService, aggregator)
         {
             _isMirrored = mirrored;
@@ -45,6 +58,11 @@ namespace Telegram.ViewModels.Chats
             _chatId = chatId;
             _upgradedFromChatId = upgradedFromChatId;
             _topic = topic;
+
+            if (topic is MessageTopicThread)
+            {
+                _offset = null;
+            }
 
             if (filter != null)
             {
@@ -65,6 +83,15 @@ namespace Telegram.ViewModels.Chats
             else
             {
                 _filter = new SearchMessagesFilterPhotoAndVideo();
+            }
+
+            if (thread != null)
+            {
+                var threadMessages = thread.Messages.Where(x => IsMatch(_filter, x.Content)).ToArray();
+                if (threadMessages.Length > 0)
+                {
+                    _threadMessages = threadMessages;
+                }
             }
 
             Items = new RangeObservableCollection<GalleryMedia> { new GalleryMessage(clientService, selected, properties) };
@@ -119,10 +146,20 @@ namespace Telegram.ViewModels.Chats
 
                 if (_firstItem is GalleryMessage first)
                 {
-                    // getChatMessagePosition counts from the newest match, which is the order
-                    // Items are in when mirrored and the reverse of it otherwise.
-                    var response = await ClientService.SendAsync(new GetChatMessagePosition(first.ChatId, _topic, _filter, first.Id));
-                    var position = response is Count count ? count.CountValue - 1 : 0;
+                    int? position;
+
+                    if (_topic is MessageTopicThread)
+                    {
+                        position = await GetThreadPositionAsync(messages, first.Id);
+                    }
+                    else
+                    {
+                        // getChatMessagePosition counts from the newest match, which is the order
+                        // Items are in when mirrored and the reverse of it otherwise.
+                        var response = await ClientService.SendAsync(new GetChatMessagePosition(first.ChatId, _topic, _filter, first.Id));
+                        position = response is Count count ? count.CountValue - 1 : 0;
+                    }
+
                     var index = Items.IndexOf(first);
 
                     // The basic group's media follows all of the chat's.
@@ -192,6 +229,13 @@ namespace Telegram.ViewModels.Chats
 
                 var count = Merge(messages, properties, anchor.Id, prepend);
                 result = new IncrementalLoadResult((uint)count, hasMoreItems);
+
+                // Either end gives away a position that was too far from both to count.
+                if (_offset == null && !hasMoreItems)
+                {
+                    // LoadMore takes what was prepended off the offset.
+                    _offset = prepend ? count : TotalItems - Items.Count;
+                }
             }
 
             OnSelectedItemChanged(_selectedItem);
@@ -240,7 +284,156 @@ namespace Telegram.ViewModels.Chats
         private async Task<FoundChatMessages> SearchAsync(long chatId, long fromMessageId, int offset, int limit)
         {
             var response = await ClientService.SendAsync(new SearchChatMessages(chatId, _topic, string.Empty, null, fromMessageId, offset, limit, _filter));
-            return response as FoundChatMessages;
+            if (response is not FoundChatMessages messages)
+            {
+                return null;
+            }
+
+            if (_threadMessages != null)
+            {
+                // The anchor takes a place too, so this offset leaves no room for older messages.
+                AddThreadMessages(messages, fromMessageId, offset > 1 - limit);
+            }
+
+            return messages;
+        }
+
+        /// <summary>
+        /// The number of matches newer than a message of the thread, or null when it's too far from
+        /// both ends. getChatMessagePosition doesn't support threads, so this counts the messages on
+        /// each side of the given window, a page at a time, until either side has no more.
+        /// </summary>
+        private async Task<int?> GetThreadPositionAsync(FoundChatMessages window, long messageId)
+        {
+            var oldestId = messageId;
+            var newestId = messageId;
+
+            var older = CountBeyond(window, false, ref oldestId);
+            var newer = CountBeyond(window, true, ref newestId);
+
+            if (_threadMessages != null && !_threadReached)
+            {
+                // The total is only right once it's known which of these the search returns.
+                var start = await SearchAsync(_chatId, _threadMessages[0].Id, -1, 3);
+                if (start == null)
+                {
+                    return null;
+                }
+
+                SetTotal(_chatId, start.TotalCount);
+            }
+
+            if (newer == 0)
+            {
+                return 0;
+            }
+            else if (older == 0)
+            {
+                return TotalItems - 1;
+            }
+
+            for (int i = 0; i < CountPages && older + newer + 1 < TotalItems; i++)
+            {
+                var ascending = i % 2 == 0;
+
+                var messages = await SearchAsync(_chatId, ascending ? newestId : oldestId, ascending ? -CountLimit + 1 : 0, CountLimit);
+                if (messages == null)
+                {
+                    return null;
+                }
+
+                var count = ascending
+                    ? CountBeyond(messages, true, ref newestId)
+                    : CountBeyond(messages, false, ref oldestId);
+                if (count == 0)
+                {
+                    return ascending ? newer : TotalItems - older - 1;
+                }
+
+                if (ascending)
+                {
+                    newer += count;
+                }
+                else
+                {
+                    older += count;
+                }
+            }
+
+            return older + newer + 1 < TotalItems ? null : newer;
+        }
+
+        // Moves the given id to the furthest message counted.
+        private static int CountBeyond(FoundChatMessages messages, bool ascending, ref long messageId)
+        {
+            var fromMessageId = messageId;
+            var count = 0;
+
+            foreach (var message in messages.Messages)
+            {
+                if (message == null || (ascending ? message.Id <= fromMessageId : message.Id >= fromMessageId))
+                {
+                    continue;
+                }
+
+                messageId = ascending ? Math.Max(messageId, message.Id) : Math.Min(messageId, message.Id);
+                count++;
+            }
+
+            return count;
+        }
+
+        /// <summary>
+        /// Adds the messages the thread starts from once no comment is left before
+        /// <paramref name="fromMessageId"/>. Any earlier they would be merged ahead of comments
+        /// that are still to be loaded.
+        /// </summary>
+        private void AddThreadMessages(FoundChatMessages messages, long fromMessageId, bool includesOlder)
+        {
+            var result = new MutableVector<Message>(messages.Messages.Count + _threadMessages.Length);
+            var found = 0;
+
+            foreach (var message in messages.Messages)
+            {
+                if (message != null && Array.Exists(_threadMessages, x => x.Id == message.Id))
+                {
+                    found++;
+                    continue;
+                }
+
+                result.Add(message);
+
+                if (message != null && message.Id < fromMessageId)
+                {
+                    includesOlder = false;
+                }
+            }
+
+            _threadFound = Math.Max(_threadFound, found);
+
+            if (includesOlder)
+            {
+                _threadReached = true;
+                result.AddRange(_threadMessages);
+            }
+
+            if (_threadReached)
+            {
+                messages.TotalCount += _threadMessages.Length - _threadFound;
+            }
+
+            messages.Messages = result;
+        }
+
+        private static bool IsMatch(SearchMessagesFilter filter, MessageContent content)
+        {
+            return filter switch
+            {
+                SearchMessagesFilterPhotoAndVideo => content is MessagePhoto or MessageVideo,
+                SearchMessagesFilterDocument => content is MessageDocument,
+                SearchMessagesFilterAnimation => content is MessageAnimation,
+                _ => false
+            };
         }
 
         private void SetTotal(long chatId, int totalCount)

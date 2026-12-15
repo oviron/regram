@@ -42,8 +42,7 @@ namespace Telegram.Navigation
             // UWP guaranteed the current directory was the package install folder. The shell
             // launches a packaged desktop app with whatever directory the launcher had - system32,
             // as a rule - so every relative path in the app and its native libraries resolves
-            // against the wrong place. MicroTeX is the one that showed it: RES_BASE is the literal
-            // "res", so its fonts are looked up as res\fonts\... under system32.
+            // against the wrong place.
             Directory.SetCurrentDirectory(AppContext.BaseDirectory);
 
             // Explicit rather than through an application manifest. A no-op if the framework's own

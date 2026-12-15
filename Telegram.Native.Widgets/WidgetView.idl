@@ -159,7 +159,7 @@ namespace Telegram.Native.Widgets
         Windows.Foundation.Collections.IMapView<String, String> Values { get; };
     }
 
-    // One widget: its QuickJS sandbox, the trusted validator and TwidgetCore painting into Visual
+    // One widget: its engine, and Direct2D painting what it lays out into Visual
     // through Direct2D. Sizes and coordinates are CSS px, which are DIPs here.
     //
     // Start() builds the widget on a thread of its own; calls before it is ready are kept and applied then.

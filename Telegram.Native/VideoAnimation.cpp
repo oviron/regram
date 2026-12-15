@@ -853,6 +853,14 @@ namespace winrt::Telegram::Native::implementation
             frame->format == AV_PIX_FMT_YUVJ420P ||
             frame->format == AV_PIX_FMT_YUV444P);
 
+        // A stream can change its size or format part-way, and a context made for a larger frame
+        // reads past the end of this one.
+        if (sws_ctx != nullptr && (frame->width != sws_width || frame->height != sws_height || frame->format != sws_format))
+        {
+            sws_freeContext(sws_ctx);
+            sws_ctx = nullptr;
+        }
+
         // Initialize SWS context if needed. The alignment test only chooses swscale in
         // preference to libyuv, so it applies only when a libyuv path exists; otherwise
         // the scaler is the only way to convert the frame. The scaling path below
@@ -881,6 +889,10 @@ namespace winrt::Telegram::Native::implementation
                     SWS_BILINEAR, nullptr, nullptr, nullptr
                 );
             }
+
+            sws_width = frame->width;
+            sws_height = frame->height;
+            sws_format = frame->format;
         }
 
         // No scaler and no direct path: the frame cannot be converted.

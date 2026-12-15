@@ -5,6 +5,8 @@
 // file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
 //
 
+using Microsoft.Graphics.Canvas;
+using Microsoft.Graphics.Canvas.UI.Composition;
 using System;
 using System.Threading.Tasks;
 using Telegram.Native;
@@ -56,8 +58,56 @@ namespace Telegram.Common
         /// </summary>
         public static CompositionGraphicsDevice VideoDevice => _video ??= Current.CreateGraphicsDevice();
 
+        [ThreadStatic]
+        private static CanvasDeviceHolder _canvas;
+
+        public static CanvasDevice GetCanvasDevice()
+        {
+            var device = Current.Device;
+
+            _canvas ??= new CanvasDeviceHolder(device);
+            return _canvas.GetCanvasDevice();
+        }
+
+        // Win2D throws E_UNEXPECTED when asked for a wrapper while the finalizer thread is still
+        // destroying the previous one, so the last one is kept until the rendering device changes.
+        private sealed class CanvasDeviceHolder
+        {
+            private readonly CompositionGraphicsDevice _device;
+            private CanvasDevice _canvas;
+
+            public CanvasDeviceHolder(CompositionGraphicsDevice device)
+            {
+                _device = device;
+                _device.RenderingDeviceReplaced += OnRenderingDeviceReplaced;
+            }
+
+            public CanvasDevice GetCanvasDevice()
+            {
+                var canvas = CanvasComposition.GetCanvasDevice(_device);
+                _canvas = canvas;
+
+                return canvas;
+            }
+
+            public void Release()
+            {
+                _device.RenderingDeviceReplaced -= OnRenderingDeviceReplaced;
+                _canvas = null;
+            }
+
+            // Raised by the compositor, off the window's thread.
+            private void OnRenderingDeviceReplaced(CompositionGraphicsDevice sender, RenderingDeviceReplacedEventArgs args)
+            {
+                _canvas = null;
+            }
+        }
+
         public static void Release()
         {
+            _canvas?.Release();
+            _canvas = null;
+
             if (_video != null)
             {
                 _current?.ReleaseGraphicsDevice(_video);

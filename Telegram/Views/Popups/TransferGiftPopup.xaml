@@ -115,6 +115,13 @@
                                      Grid.Column="2" />
         </Grid>
 
+        <TextBlock x:Name="Heading"
+                   Text="{CustomResource MessageLockedStarsConfirmTitle}"
+                   Style="{StaticResource BaseTextBlockStyle}"
+                   FontSize="20"
+                   Margin="0,4,0,8"
+                   Visibility="Collapsed" />
+
         <TextBlock x:Name="MessageLabel"
                    Margin="0,0,0,4"
                    Style="{StaticResource BodyTextBlockStyle}" />

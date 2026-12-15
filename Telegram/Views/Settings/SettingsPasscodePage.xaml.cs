@@ -24,7 +24,18 @@ namespace Telegram.Views.Settings
 
         private async void OnLoaded(object sender, RoutedEventArgs e)
         {
-            Biometrics.Visibility = UserConsentVerifierAvailability.Available == await UserConsentVerifier.CheckAvailabilityAsync()
+            UserConsentVerifierAvailability availability;
+            try
+            {
+                availability = await UserConsentVerifier.CheckAvailabilityAsync();
+            }
+            catch
+            {
+                // All the remote procedure calls must be wrapped in a try-catch block
+                availability = UserConsentVerifierAvailability.DeviceBusy;
+            }
+
+            Biometrics.Visibility = availability == UserConsentVerifierAvailability.Available
                 ? Visibility.Visible
                 : Visibility.Collapsed;
         }

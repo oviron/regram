@@ -3,7 +3,7 @@
                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                      xmlns:local="using:Telegram.Views.Popups"
                      xmlns:controls="using:Telegram.Controls"
-                     xmlns:messages="using:Telegram.Controls.Messages"
+                     xmlns:richeditor="using:Telegram.Controls.RichEditor"
                      xmlns:drawers="using:Telegram.Controls.Drawers"
                      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -49,21 +49,15 @@
                                    Style="{StaticResource BaseTextBlockStyle}"
                                    Margin="24,16,24,8" />-->
                         <Grid Margin="24,8,24,8">
-                            <controls:FormattedTextInputHost x:Name="TitleText"
-                                                             Tier="Popups"
-                                                             ContentChanged="Title_ContentChanged"
-                                                             CustomEmoji="{x:Bind CustomEmoji}"
-                                                             PlaceholderText="{CustomResource TodoTitlePlaceholder}"
-                                                             FontFamily="{ThemeResource EmojiThemeFontFamily}"
-                                                             GotFocus="TitleText_GotFocus"
-                                                             LostFocus="TitleText_LostFocus"
-                                                             AllowedEntities="Checklist"
-                                                             MaxLength="255"
-                                                             Padding="10,5,36,6" />
-
-                            <messages:CustomEmojiCanvas x:Name="CustomEmoji"
-                                                        IsHitTestVisible="False"
-                                                        Margin="10,4,-2,-2" />
+                            <richeditor:MessageTextBox x:Name="TitleText"
+                                                       ContentChanged="Title_ContentChanged"
+                                                       PlaceholderText="{CustomResource TodoTitlePlaceholder}"
+                                                       FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                                       GotFocus="TitleText_GotFocus"
+                                                       LostFocus="TitleText_LostFocus"
+                                                       AllowedEntities="Checklist"
+                                                       MaxLength="255"
+                                                       Padding="10,5,36,6" />
 
                             <controls:GlyphButton x:Name="TitleEmoji"
                                                   Click="Emoji_Click"
@@ -117,24 +111,18 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <controls:FormattedTextInputHost x:Name="Text"
-                                                             Tier="Popups"
-                                                             PlaceholderText="{CustomResource TodoTaskPlaceholder}"
-                                                             FontFamily="{ThemeResource EmojiThemeFontFamily}"
-                                                             AllowedEntities="Checklist"
-                                                             Padding="28,5,64,6"
-                                                             MaxLength="100"
-                                                             Loaded="Task_Loaded"
-                                                             PreviewKeyDown="Task_PreviewKeyDown"
-                                                             ContentChanged="Task_ContentChanged"
-                                                             GotFocus="Task_GotFocus"
-                                                             LostFocus="Task_LostFocus"
-                                                             Grid.ColumnSpan="3" />
-
-                            <messages:CustomEmojiCanvas x:Name="CustomEmoji"
-                                                        IsHitTestVisible="False"
-                                                        Margin="28,4,-2,-2"
-                                                        Grid.ColumnSpan="3" />
+                            <richeditor:MessageTextBox x:Name="Text"
+                                                       PlaceholderText="{CustomResource TodoTaskPlaceholder}"
+                                                       FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                                       AllowedEntities="Checklist"
+                                                       Padding="28,5,64,6"
+                                                       MaxLength="100"
+                                                       Loaded="Task_Loaded"
+                                                       PreviewKeyDown="Task_PreviewKeyDown"
+                                                       ContentChanged="Task_ContentChanged"
+                                                       GotFocus="Task_GotFocus"
+                                                       LostFocus="Task_LostFocus"
+                                                       Grid.ColumnSpan="3" />
 
                             <Border x:Name="Handle"
                                     Background="Transparent"
@@ -179,18 +167,12 @@
                 <StackPanel>
                     <Grid x:Name="AddTaskRoot"
                           Margin="24,8,24,0">
-                        <controls:FormattedTextInputHost x:Name="AddTask"
-                                                         Tier="Popups"
-                                                         CustomEmoji="{x:Bind AddTaskCustomEmoji}"
-                                                         PlaceholderText="{CustomResource TodoNewTask}"
-                                                         AllowedEntities="Checklist"
-                                                         ContentChanged="AddTask_TextChanged"
-                                                         GotFocus="AddTask_GotFocus"
-                                                         LostFocus="AddTask_LostFocus" />
-
-                        <messages:CustomEmojiCanvas x:Name="AddTaskCustomEmoji"
-                                                    IsHitTestVisible="False"
-                                                    Margin="10,4,-2,-2" />
+                        <richeditor:MessageTextBox x:Name="AddTask"
+                                                   PlaceholderText="{CustomResource TodoNewTask}"
+                                                   AllowedEntities="Checklist"
+                                                   ContentChanged="AddTask_TextChanged"
+                                                   GotFocus="AddTask_GotFocus"
+                                                   LostFocus="AddTask_LostFocus" />
 
                         <controls:GlyphButton x:Name="AddTaskEmoji"
                                               Tag="{x:Bind AddTask}"

@@ -12,6 +12,7 @@ using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Telegram.Common;
 using Telegram.Controls;
+using Telegram.Controls.RichEditor;
 using Telegram.Navigation.Services;
 using Telegram.Services;
 using Telegram.Services.Calls;
@@ -824,7 +825,7 @@ namespace Telegram.Navigation
 
         private void OnContentCharacterReceived(UIElement sender, CharacterReceivedRoutedEventArgs args)
         {
-            if (args.OriginalSource is TextBox or RichEditBox)
+            if (args.OriginalSource is TextBox or RichEditorView)
             {
                 return;
             }
@@ -944,12 +945,13 @@ namespace Telegram.Navigation
                     VerticalContentAlignment = VerticalAlignment.Stretch
                 };
 
+                _content.Loading += OnLoading;
                 _content.Loaded += OnLoaded;
                 _content.Unloaded += OnUnloaded;
 
-                // Deliberately +=, not AddHandler(handledEventsToo): a focused TextBox or
-                // RichEditBox marks the character handled, so it never reaches here - which is
-                // what the type-to-search sites used to approximate with a FocusManager check.
+                // Deliberately +=, not AddHandler(handledEventsToo): a focused TextBox marks the
+                // character handled, so it never reaches here. The message editor takes its text
+                // from the input service and can leave the event unhandled, so it is dropped by type.
                 _content.CharacterReceived += OnContentCharacterReceived;
 
                 _content.Resources.MergedDictionaries.Add(Incoming.CreateDictionary());
@@ -957,8 +959,8 @@ namespace Telegram.Navigation
                 SetHostContent(_content);
 
                 // XamlRoot becomes available instantly as the content is set to the Window - on
-                // UWP. WinUI 3 creates the content island later, so XamlRoot is still null here
-                // and the registration waits for Loaded, which is hooked above either way.
+                // UWP. On WinUI 3 the content only enters the tree with the first layout, so
+                // XamlRoot is still null here and the registration waits for Loading.
                 if (_content.XamlRoot != null)
                 {
                     RegisterXamlRoot();
@@ -974,7 +976,7 @@ namespace Telegram.Navigation
 
         /// <summary>
         /// The XamlRoot and everything keyed on it. Called from SetContent where the root is
-        /// already there, and from OnLoaded where it arrives later.
+        /// already there, and from OnLoading where it arrives later.
         /// </summary>
         private void RegisterXamlRoot()
         {
@@ -985,6 +987,18 @@ namespace Telegram.Navigation
             }
         }
 
+        private void OnLoading(FrameworkElement sender, object args)
+        {
+            sender.Loading -= OnLoading;
+
+            // Loaded is too late: it comes after the first layout, and the message bubbles realized
+            // in it look their window up from their own Loading.
+            if (_xamlRoot == null && _content?.XamlRoot != null)
+            {
+                RegisterXamlRoot();
+            }
+        }
+
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
             if (sender is Control control)
@@ -992,8 +1006,7 @@ namespace Telegram.Navigation
                 control.Loaded -= OnLoaded;
             }
 
-            // Where it lands on WinUI 3: the content island exists by the time the presenter is
-            // loaded, so this is the first moment there is a XamlRoot to register.
+            // Loading is raised by measure, which Loaded does not wait for.
             if (_xamlRoot == null && _content?.XamlRoot != null)
             {
                 RegisterXamlRoot();
@@ -1503,7 +1516,7 @@ namespace Telegram.Navigation
         // and only the title bar it used to sit beside is per host.
         #region Legacy code
 
-        public async void Activate(IActivatedEventArgs args, INavigationService service, AuthorizationState state)
+        public async void Activate(IActivatedEventArgs args, string commandLine, INavigationService service, AuthorizationState state)
         {
             try
             {
@@ -1511,7 +1524,7 @@ namespace Telegram.Navigation
                 {
                     case AuthorizationStateReady:
                         //App.Current.NavigationService.Navigate(typeof(Views.MainPage));
-                        Activate(args, service);
+                        Activate(args, commandLine, service);
                         break;
                     case AuthorizationStateWaitPhoneNumber:
                     case AuthorizationStateWaitOtherDeviceConfirmation:
@@ -1567,7 +1580,7 @@ namespace Telegram.Navigation
             }
         }
 
-        private async void Activate(IActivatedEventArgs args, INavigationService service)
+        private async void Activate(IActivatedEventArgs args, string commandLine, INavigationService service)
         {
             service ??= RootNavigationService;
 
@@ -1629,9 +1642,9 @@ namespace Telegram.Navigation
                     }
                 }
             }
-            else if (args is CommandLineActivatedEventArgs commandLine)
+            else if (args is CommandLineActivatedEventArgs)
             {
-                Activate(commandLine.Operation.Arguments, service);
+                Activate(commandLine, service);
             }
             else if (args is IToastNotificationActivatedEventArgs toastNotificationActivated)
             {

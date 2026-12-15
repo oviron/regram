@@ -1079,17 +1079,17 @@ namespace Telegram.Controls.Messages
                 if (message.ForwardInfo?.Origin is MessageOriginUser fromUser && message.ClientService.TryGetUser(fromUser.SenderUserId, out User fromUserUser))
                 {
                     title = fromUserUser.FullName();
-                    foreground = message.ClientService.GetAccentBrush(fromUserUser);
+                    foreground = message.ClientService.GetAccentBrush(fromUserUser, ActualTheme);
                 }
                 else if (message.ForwardInfo?.Origin is MessageOriginChat fromChat && message.ClientService.TryGetChat(fromChat.SenderChatId, out Chat fromChatChat))
                 {
                     title = message.ClientService.GetTitle(fromChatChat);
-                    foreground = message.ClientService.GetAccentBrush(fromChatChat);
+                    foreground = message.ClientService.GetAccentBrush(fromChatChat, ActualTheme);
                 }
                 else if (message.ForwardInfo?.Origin is MessageOriginChannel fromChannel && message.ClientService.TryGetChat(fromChannel.ChatId, out Chat fromChannelChat))
                 {
                     title = message.ClientService.GetTitle(fromChannelChat);
-                    foreground = message.ClientService.GetAccentBrush(fromChannelChat);
+                    foreground = message.ClientService.GetAccentBrush(fromChannelChat, ActualTheme);
                 }
                 else if (message.ForwardInfo?.Origin is MessageOriginHiddenUser fromHiddenUser)
                 {
@@ -1127,7 +1127,7 @@ namespace Telegram.Controls.Messages
                     var title = senderUser.FullName();
                     var foreground = message.IsOutgoing && !message.IsChannelPost
                         ? null
-                        : message.ClientService.GetAccentBrush(senderUser);
+                        : message.ClientService.GetAccentBrush(senderUser, ActualTheme);
 
                     if (foreground != null)
                     {
@@ -1173,7 +1173,7 @@ namespace Telegram.Controls.Messages
                     var title = senderChat.Title;
                     var foreground = message.IsOutgoing && !message.IsChannelPost
                         ? null
-                        : message.ClientService.GetAccentBrush(senderChat);
+                        : message.ClientService.GetAccentBrush(senderChat, ActualTheme);
 
                     if (foreground != null)
                     {
@@ -1196,7 +1196,7 @@ namespace Telegram.Controls.Messages
                 header = true;
                 shown = true;
 
-                var foreground = message.ClientService.GetAccentBrush(chat);
+                var foreground = message.ClientService.GetAccentBrush(chat, ActualTheme);
                 var title = chat.Title;
 
                 HeaderLink.Foreground = foreground;
@@ -1557,6 +1557,7 @@ namespace Telegram.Controls.Messages
                 }
 
                 Markup.Visibility = Visibility.Visible;
+                Markup.MaxWidth = ContentPanel.MaxWidth;
                 Markup.Update(message);
 
                 if (!_hasReplyMarkup)
@@ -2099,11 +2100,23 @@ namespace Telegram.Controls.Messages
             //    UpdateAttach(message);
             //}
 
-            Media.Child = content switch
+            Media.Child = CreateContent(message, content, _contentRecyclePool);
+
+            _trackPointerAllowed = Media.Child is StickerContent or AnimationContent;
+            UpdateTrackPointer();
+        }
+
+        /// <summary>
+        /// Builds the control that renders <paramref name="content"/>, which is either the message's
+        /// content or the content generated for it. An album takes its children from the pool.
+        /// </summary>
+        public static UIElement CreateContent(MessageViewModel message, MessageContent content, MessageContentRecyclePool recyclePool)
+        {
+            return content switch
             {
                 MessageText textMessage when textMessage.LinkPreview != null => /*textMessage.LinkPreview.InstantViewVersion != 0 ? new InstantContent(message) :*/ new WebPageContent(message),
                 MessageRichMessage => new InstantContent(message),
-                MessageAlbum => new AlbumContent(message, _contentRecyclePool),
+                MessageAlbum => new AlbumContent(message, recyclePool),
                 MessagePaidAlbum => new PaidMediaContent(message),
                 MessageAnimation => new AnimationContent(message),
                 MessageAudio => new AudioContent(message),
@@ -2138,9 +2151,6 @@ namespace Telegram.Controls.Messages
                 MessageWidget => new WidgetContent(message),
                 _ => null
             };
-
-            _trackPointerAllowed = Media.Child is StickerContent or AnimationContent;
-            UpdateTrackPointer();
         }
 
         private bool _trackPointerAllowed;
@@ -2251,7 +2261,7 @@ namespace Telegram.Controls.Messages
                 Message.SetText(message.ClientService, styledText, fontSize);
                 Message.SetQuery(_query);
 
-                ContentPanel.MaxWidth = Message.HasCodeBlocks ? double.PositiveInfinity : 432;
+                UpdateContentMaxWidth();
                 Message.Visibility = styledText.Text.Length > 0
                     ? Visibility.Visible
                     : Visibility.Collapsed;
@@ -2296,11 +2306,19 @@ namespace Telegram.Controls.Messages
                     }
             }
 
-            ContentPanel.MaxWidth = Message.HasCodeBlocks ? double.PositiveInfinity : 432;
+            UpdateContentMaxWidth();
             Message.Visibility = result ? Visibility.Visible : Visibility.Collapsed;
             //Footer.HorizontalAlignment = adjust ? HorizontalAlignment.Left : HorizontalAlignment.Right;
 
             Summary?.Visibility = Visibility.Collapsed;
+        }
+
+        private void UpdateContentMaxWidth()
+        {
+            var maxWidth = Message.HasCodeBlocks ? double.PositiveInfinity : 432;
+
+            ContentPanel.MaxWidth = maxWidth;
+            Markup?.MaxWidth = maxWidth;
         }
 
         private bool ReplaceEntities(MessageViewModel message, string text, Vector<TextEntity> entities, double fontSize = 0)
@@ -2311,7 +2329,7 @@ namespace Telegram.Controls.Messages
             Message.SetText(message.ClientService, text, entities, fontSize);
             Message.SetQuery(_query);
 
-            ContentPanel.MaxWidth = Message.HasCodeBlocks ? double.PositiveInfinity : 432;
+            UpdateContentMaxWidth();
 
             return text.Length > 0;
         }

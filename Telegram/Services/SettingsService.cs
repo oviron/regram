@@ -5,6 +5,7 @@
 // file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
 //
 
+using System;
 using Telegram.Services.Settings;
 using Telegram.Td.Api;
 using AutoDownloadSettings = Telegram.Services.Settings.AutoDownloadSettings;
@@ -24,10 +25,12 @@ namespace Telegram.Services
         AutoDownloadSettings AutoDownload { get; set; }
         VideoSettings Video { get; }
         StorySettings Stories { get; }
+        NewsSettings News { get; }
 
         bool HideArchivedChats { get; set; }
         bool HideRichPasteToast { get; set; }
         long BroadcastGroupSuggestionDate { get; set; }
+        int WalletStakingIdleDate { get; set; }
         bool IsSecretPreviewsEnabled { get; set; }
         int LastMessageTtl { get; set; }
 
@@ -102,6 +105,14 @@ namespace Telegram.Services
             set => AddOrUpdateValue(ref _broadcastGroupSuggestionDate, "BroadcastGroupSuggestionDate", value);
         }
 
+        // When nothing was last waiting to come back from staking.
+        private int? _walletStakingIdleDate;
+        public int WalletStakingIdleDate
+        {
+            get => _walletStakingIdleDate ??= GetValueOrDefault(_own, "WalletStakingIdleDate", 0);
+            set => AddOrUpdateValue(ref _walletStakingIdleDate, _own, "WalletStakingIdleDate", value);
+        }
+
         private RecentEmojiSettings _recentEmoji;
         public RecentEmojiSettings RecentEmoji => _recentEmoji ??= new RecentEmojiSettings(_container);
 
@@ -130,6 +141,9 @@ namespace Telegram.Services
 
         private StorySettings _stories;
         public StorySettings Stories => _stories ??= new StorySettings(_own);
+
+        private NewsSettings _news;
+        public NewsSettings News => _news ??= new NewsSettings(_own);
 
         private bool? _useTestDC;
         public bool UseTestDC
@@ -169,7 +183,16 @@ namespace Telegram.Services
 
         public long GetChatPinnedMessage(long chatId)
         {
-            return GetValueOrDefault(PinnedMessages, $"{chatId}", 0L);
+            try
+            {
+                return GetValueOrDefault(PinnedMessages, $"{chatId}", 0L);
+            }
+            catch (Exception ex)
+            {
+                // The system can fail to read a setting, and this one only shows a message pinned again.
+                Logger.Error(ex);
+                return 0;
+            }
         }
 
         public new void Clear()
@@ -264,10 +287,18 @@ namespace Telegram.Services
             var setting3 = ConvertToKey(chatId, topicId, ChatSetting.Pixel);
             var setting4 = ConvertToKey(chatId, topicId, ChatSetting.LastMessageId);
 
-            _container.Remove(setting1);
-            _container.Remove(setting2);
-            _container.Remove(setting3);
-            _container.Remove(setting4);
+            try
+            {
+                _container.Remove(setting1);
+                _container.Remove(setting2);
+                _container.Remove(setting3);
+                _container.Remove(setting4);
+            }
+            catch (Exception ex)
+            {
+                // The system can fail to delete a setting, and a stale scroll position isn't worth the navigation.
+                Logger.Error(ex);
+            }
         }
 
         private string ConvertToKey(long chatId, MessageTopic topicId, ChatSetting setting)

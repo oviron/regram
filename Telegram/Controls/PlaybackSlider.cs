@@ -30,7 +30,7 @@ namespace Telegram.Controls
         private Popup ThumbToolTipPopup;
         private ToolTip ThumbToolTip;
 
-        private DispatcherTimer _staleTimer;
+        private DispatcherTimer _timer;
 
         public PlaybackSlider()
         {
@@ -41,7 +41,7 @@ namespace Telegram.Controls
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
-            _staleTimer?.Stop();
+            _timer?.Stop();
 
             // The animation runs to the end of the track, so a recycled control would otherwise
             // keep one alive for as long as the track lasts.
@@ -96,6 +96,9 @@ namespace Telegram.Controls
         private CompositionPropertySet _props;
         private LinearEasingFunction _easing;
 
+        // What the property set holds, or NaN while an animation is writing it.
+        private float _progress;
+
         private bool _expressionsStarted;
         private bool _toolTipStarted;
 
@@ -108,6 +111,13 @@ namespace Telegram.Controls
         // Composition rejects a zero-length animation, and a track this close to its end has
         // nothing left to animate anyway.
         private static readonly TimeSpan MinDuration = TimeSpan.FromMilliseconds(1);
+
+        // A running animation makes the compositor draw every frame of the display, however little
+        // the bar moves: a few pixels a second, for a song. Up to this many pixels a second the bar
+        // is moved one at a time instead, and only what is faster than that is animated.
+        private const double MaxStepsPerSecond = 20;
+
+        private static readonly TimeSpan StaleInterval = TimeSpan.FromSeconds(1);
 
         public void UpdateValue(double position, double duration, bool playing, double rate = 1)
         {
@@ -145,7 +155,7 @@ namespace Telegram.Controls
 
             EnsureExpressions(compositor, visual);
 
-            _staleTimer?.Stop();
+            _timer?.Stop();
 
             // Scrubbing is the one case where the bar has to land exactly where it is told.
             var origin = position;
@@ -164,31 +174,67 @@ namespace Telegram.Controls
 
             if (playing && remaining >= MinDuration)
             {
-                _easing ??= compositor.CreateLinearEasingFunction();
-
-                var animation = compositor.CreateScalarKeyFrameAnimation();
-                animation.Duration = remaining;
-                animation.InsertKeyFrame(0, ToStep(origin), _easing);
-                animation.InsertKeyFrame(1, 1, _easing);
-
-                _props.StartAnimation("Progress", animation);
-
-                if (_staleTimer == null)
+                if (_timer == null)
                 {
-                    _staleTimer = new DispatcherTimer();
-                    _staleTimer.Interval = TimeSpan.FromSeconds(1);
-                    _staleTimer.Tick += OnStaleTimerTick;
+                    _timer = new DispatcherTimer();
+                    _timer.Tick += OnTimerTick;
                 }
 
-                _staleTimer.Start();
+                var pixels = PixelWidth();
+                var stepsPerSecond = pixels * _rate / duration.TotalSeconds;
+
+                if (stepsPerSecond > MaxStepsPerSecond)
+                {
+                    _easing ??= compositor.CreateLinearEasingFunction();
+
+                    var animation = compositor.CreateScalarKeyFrameAnimation();
+                    animation.Duration = remaining;
+                    animation.InsertKeyFrame(0, ToStep(origin), _easing);
+                    animation.InsertKeyFrame(1, 1, _easing);
+
+                    _progress = float.NaN;
+                    _props.StartAnimation("Progress", animation);
+
+                    _timer.Interval = StaleInterval;
+                }
+                else
+                {
+                    SetProgress(ToPixelStep(origin, pixels));
+
+                    _timer.Interval = stepsPerSecond > 1
+                        ? TimeSpan.FromSeconds(1 / stepsPerSecond)
+                        : StaleInterval;
+                }
+
+                _timer.Start();
             }
             else
             {
                 _playing = false;
 
-                _props.StopAnimation("Progress");
-                _props.InsertScalar("Progress", ToStep(origin));
+                SetProgress(ToStep(origin));
             }
+        }
+
+        private void SetProgress(float value)
+        {
+            if (_progress == value)
+            {
+                return;
+            }
+
+            if (float.IsNaN(_progress))
+            {
+                _props.StopAnimation("Progress");
+            }
+
+            _progress = value;
+            _props.InsertScalar("Progress", value);
+        }
+
+        private double PixelWidth()
+        {
+            return ActualWidth * (XamlRoot?.RasterizationScale ?? 1);
         }
 
         /// <summary>
@@ -274,9 +320,23 @@ namespace Telegram.Controls
             return Math.Clamp(step, 0f, 1f);
         }
 
-        private void OnStaleTimerTick(object sender, object e)
+        // Rounded to a whole pixel, so that updates landing within the same one draw nothing.
+        private float ToPixelStep(TimeSpan position, double pixels)
         {
-            _staleTimer.Stop();
+            var step = ToStep(position);
+            return pixels >= 1 ? (float)(Math.Round(step * pixels) / pixels) : step;
+        }
+
+        private void OnTimerTick(object sender, object e)
+        {
+            // While an animation moves the bar, the timer is only there to say it went stale.
+            if (!float.IsNaN(_progress) && Logger.TickCount - _originTicks < StaleInterval.TotalMilliseconds)
+            {
+                SetProgress(ToPixelStep(DrawnPosition(), PixelWidth()));
+                return;
+            }
+
+            _timer.Stop();
 
             // Updates have stopped arriving, so the player has stalled or gone away. Holding the
             // bar where it is drawn is what keeps it from snapping back to a report that is a
@@ -296,8 +356,7 @@ namespace Telegram.Controls
             _origin = drawn;
             _playing = false;
 
-            _props.StopAnimation("Progress");
-            _props.InsertScalar("Progress", ToStep(drawn));
+            SetProgress(ToStep(drawn));
         }
 
         protected override void OnPointerEntered(PointerRoutedEventArgs e)

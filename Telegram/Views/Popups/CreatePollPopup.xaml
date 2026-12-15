@@ -3,7 +3,7 @@
                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                      xmlns:local="using:Telegram.Views.Popups"
                      xmlns:controls="using:Telegram.Controls"
-                     xmlns:messages="using:Telegram.Controls.Messages"
+                     xmlns:richeditor="using:Telegram.Controls.RichEditor"
                      xmlns:drawers="using:Telegram.Controls.Drawers"
                      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -637,20 +637,14 @@
                            Style="{StaticResource BaseTextBlockStyle}"
                            Margin="24,16,24,8" />
                 <Grid Margin="24,0,24,8">
-                    <controls:FormattedTextInputHost x:Name="QuestionText"
-                                                     Tier="Popups"
-                                                     ContentChanged="Question_ContentChanged"
-                                                     CustomEmoji="{x:Bind CustomEmoji}"
-                                                     PlaceholderText="{CustomResource QuestionHint}"
-                                                     FontFamily="{ThemeResource EmojiThemeFontFamily}"
-                                                     GotFocus="QuestionText_GotFocus"
-                                                     LostFocus="QuestionText_LostFocus"
-                                                     AllowedEntities="CustomEmoji"
-                                                     MaxLength="255" />
-
-                    <messages:CustomEmojiCanvas x:Name="CustomEmoji"
-                                                IsHitTestVisible="False"
-                                                Margin="10,4,-2,-2" />
+                    <richeditor:MessageTextBox x:Name="QuestionText"
+                                               ContentChanged="Question_ContentChanged"
+                                               PlaceholderText="{CustomResource QuestionHint}"
+                                               FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                               GotFocus="QuestionText_GotFocus"
+                                               LostFocus="QuestionText_LostFocus"
+                                               AllowedEntities="CustomEmoji"
+                                               MaxLength="255" />
 
                     <controls:GlyphButton x:Name="QuestionEmoji"
                                           Click="Emoji_Click"
@@ -666,20 +660,14 @@
                 </Grid>
 
                 <Grid Margin="24,0,24,8">
-                    <controls:FormattedTextInputHost x:Name="DescriptionText"
-                                                     Tier="Popups"
-                                                     CustomEmoji="{x:Bind DescriptionCustomEmoji}"
-                                                     PlaceholderText="{CustomResource QuestionDescriptionHint}"
-                                                     FontFamily="{ThemeResource EmojiThemeFontFamily}"
-                                                     GotFocus="DescriptionText_GotFocus"
-                                                     LostFocus="DescriptionText_LostFocus"
-                                                     AllowedEntities="CustomEmoji"
-                                                     MaxLength="255"
-                                                     Padding="10,5,64,6" />
-
-                    <messages:CustomEmojiCanvas x:Name="DescriptionCustomEmoji"
-                                                IsHitTestVisible="False"
-                                                Margin="10,4,-2,-2" />
+                    <richeditor:MessageTextBox x:Name="DescriptionText"
+                                               PlaceholderText="{CustomResource QuestionDescriptionHint}"
+                                               FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                               GotFocus="DescriptionText_GotFocus"
+                                               LostFocus="DescriptionText_LostFocus"
+                                               AllowedEntities="CustomEmoji"
+                                               MaxLength="255"
+                                               Padding="10,5,64,6" />
 
                     <controls:GlyphButton x:Name="DescriptionEmoji"
                                           Click="Emoji_Click"
@@ -729,24 +717,18 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <controls:FormattedTextInputHost x:Name="Text"
-                                                                     Tier="Popups"
-                                                                     PlaceholderText="{CustomResource OptionHint}"
-                                                                     FontFamily="{ThemeResource EmojiThemeFontFamily}"
-                                                                     AllowedEntities="CustomEmoji"
-                                                                     MaxLength="100"
-                                                                     Loaded="Option_Loaded"
-                                                                     PreviewKeyDown="Option_PreviewKeyDown"
-                                                                     ContentChanged="Option_ContentChanged"
-                                                                     GotFocus="Option_GotFocus"
-                                                                     LostFocus="Option_LostFocus"
-                                                                     Padding="10,5,36,6"
-                                                                     Grid.ColumnSpan="3" />
-
-                                    <messages:CustomEmojiCanvas x:Name="CustomEmoji"
-                                                                IsHitTestVisible="False"
-                                                                Margin="10,4,-2,-2"
-                                                                Grid.ColumnSpan="3" />
+                                    <richeditor:MessageTextBox x:Name="Text"
+                                                               PlaceholderText="{CustomResource OptionHint}"
+                                                               FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                                               AllowedEntities="CustomEmoji"
+                                                               MaxLength="100"
+                                                               Loaded="Option_Loaded"
+                                                               PreviewKeyDown="Option_PreviewKeyDown"
+                                                               ContentChanged="Option_ContentChanged"
+                                                               GotFocus="Option_GotFocus"
+                                                               LostFocus="Option_LostFocus"
+                                                               Padding="10,5,36,6"
+                                                               Grid.ColumnSpan="3" />
 
                                     <controls:GlyphButton Tag="{x:Bind Text}"
                                                           Click="Emoji_Click"
@@ -1190,18 +1172,12 @@
                                           Visibility="Collapsed"
                                           Margin="0,8,0,0">
                     <Grid>
-                        <controls:FormattedTextInputHost x:Name="QuizExplanation"
-                                                         Tier="Popups"
-                                                         CustomEmoji="{x:Bind ExplanationCustomEmoji}"
-                                                         PlaceholderText="{CustomResource AddAnExplanation}"
-                                                         FontFamily="{ThemeResource EmojiThemeFontFamily}"
-                                                         GotFocus="QuizExplanation_GotFocus"
-                                                         LostFocus="QuizExplanation_LostFocus"
-                                                         Padding="10,5,64,6" />
-
-                        <messages:CustomEmojiCanvas x:Name="ExplanationCustomEmoji"
-                                                    IsHitTestVisible="False"
-                                                    Margin="10,4,-2,-2" />
+                        <richeditor:MessageTextBox x:Name="QuizExplanation"
+                                                   PlaceholderText="{CustomResource AddAnExplanation}"
+                                                   FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                                   GotFocus="QuizExplanation_GotFocus"
+                                                   LostFocus="QuizExplanation_LostFocus"
+                                                   Padding="10,5,64,6" />
 
                         <controls:GlyphButton x:Name="ExplanationEmoji"
                                               Click="Emoji_Click"

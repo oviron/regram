@@ -616,10 +616,16 @@ namespace Telegram.Controls
                         return presenter;
                     }
 
-                    presenter = new ProfilePicturePresenter(this, presentation);
-                    _presenters.Add(presentation, presenter);
+                    var created = new ProfilePicturePresenter(this, presentation);
 
-                    return presenter;
+                    // Creating the brush can pump a layout pass, and that may ask for the same picture.
+                    if (_presenters.TryGetValue(presentation, out presenter))
+                    {
+                        return presenter;
+                    }
+
+                    _presenters.Add(presentation, created);
+                    return created;
                 }
 
                 return new ProfilePicturePresenter(_dispatcherQueue, presentation);
@@ -791,6 +797,19 @@ namespace Telegram.Controls
             return text;
         }
 
+        public static ProfilePictureSource Community(IClientService clientService, Community community)
+        {
+            var text = ProfilePictureSourceText.GetNameForChat(community.Name, community.Id, ProfilePictureShape.Superellipse);
+
+            var photo = community.Photo;
+            if (photo != null)
+            {
+                return new ProfilePictureSourcePhoto(clientService, community.Id, photo.Small, photo.Minithumbnail, text, ProfilePictureShape.Superellipse);
+            }
+
+            return text;
+        }
+
         public static ProfilePictureSource Chat(IClientService clientService, ChatInviteLinkInfo chat)
         {
             ProfilePictureSourceText text;
@@ -842,7 +861,25 @@ namespace Telegram.Controls
         : ProfilePictureSource(Shape);
 
     public record ProfilePictureSourcePhoto(IClientService ClientService, long Id, File Photo, Minithumbnail Minithumbnail, ProfilePictureSourceText Text = null, ProfilePictureShape Shape = ProfilePictureShape.Ellipse)
-        : ProfilePictureSource(Shape);
+        : ProfilePictureSource(Shape)
+    {
+        // Minithumbnail is left out: every update of the owner brings a new instance of the same one,
+        // and comparing it would reload a photo that hasn't changed. Files are shared instances.
+        public virtual bool Equals(ProfilePictureSourcePhoto other)
+        {
+            return ReferenceEquals(this, other)
+                || (base.Equals(other)
+                    && ClientService == other.ClientService
+                    && Id == other.Id
+                    && Photo == other.Photo
+                    && Text == other.Text);
+        }
+
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(Shape, Id, Photo);
+        }
+    }
 
     public record ProfilePictureSourceText(string Initials, bool IsGlyph, Color TopColor, Color BottomColor, ProfilePictureShape Shape = ProfilePictureShape.Ellipse)
         : ProfilePictureSource(Shape)
@@ -939,7 +976,7 @@ namespace Telegram.Controls
 
         public static ProfilePictureSourceText GetNameForChat(string title, long id = 5, ProfilePictureShape shape = ProfilePictureShape.Ellipse)
         {
-            return ProfilePictureSourceText.FromId(InitialNameStringConverter.Convert(title), false, id);
+            return ProfilePictureSourceText.FromId(InitialNameStringConverter.Convert(title), false, id, shape);
         }
 
         public static ProfilePictureSourceText GetGlyph(string glyph, long id = 5, ProfilePictureShape shape = ProfilePictureShape.Ellipse)

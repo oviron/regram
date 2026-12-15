@@ -97,6 +97,9 @@ namespace Telegram.Td.Api
 
         BOT_CREATE_LIMIT_EXCEEDED,
 
-        URL_EXPIRED
+        URL_EXPIRED,
+
+        COMMUNITY_PEERS_TOO_MUCH,
+        COMMUNITY_REQUEST_CREATED
     }
 }

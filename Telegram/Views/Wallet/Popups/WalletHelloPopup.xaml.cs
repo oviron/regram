@@ -96,7 +96,9 @@ namespace Telegram.Views.Wallet.Popups
                 await _unlock();
 
                 _failure = null;
-                Hide(ModalPopupResult.Primary);
+
+                // Not with Primary, which runs the button's handler: it cancels the close.
+                Hide();
             }
             catch (WalletVaultException ex)
             {

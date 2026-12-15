@@ -92,21 +92,9 @@
                     <Grid x:Name="DefaultIcon"
                           HorizontalAlignment="Left"
                           Padding="0,0,4,4">
-                        <Grid x:Name="TopicIconRoot"
-                              HorizontalAlignment="Center"
-                              VerticalAlignment="Center"
-                              Visibility="Collapsed">
-                            <Path x:Name="TopicIconPath"
-                                  Data="M2.00003 14C2.00003 7.37258 7.37261 2 14 2C20.6274 2 26 7.37258 26 14C26 20.6274 20.6274 26 14 26C11.964 26 10.0446 25.4924 8.36332 24.5963L3.59342 25.9527C2.65148 26.2206 1.78133 25.3504 2.04919 24.4085L3.40531 19.6396C2.50826 17.9577 2.00003 16.0372 2.00003 14Z" />
-                            <TextBlock x:Name="TopicIconText"
-                                       TextAlignment="Center"
-                                       Foreground="#FFFFFF"
-                                       FontSize="16"
-                                       FontWeight="SemiBold"
-                                       HorizontalAlignment="Left"
-                                       Margin="0,2,0,0"
-                                       Width="28" />
-                        </Grid>
+                        <controls:TopicIcon x:Name="TopicIcon"
+                                            Style="{StaticResource MediumTopicIconStyle}"
+                                            Visibility="Collapsed" />
                         <TextBlock x:Name="EmojiStatusIconRoot"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"

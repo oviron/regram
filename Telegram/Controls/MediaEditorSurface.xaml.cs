@@ -188,6 +188,9 @@ namespace Telegram.Controls
             Cropper.Changed -= Cropper_Changed;
             Canvas.ColorPicked -= Canvas_ColorPicked;
 
+            Canvas.Close();
+            Entities.Close();
+
             if (_player != null)
             {
                 _player.Close();

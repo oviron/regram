@@ -219,7 +219,8 @@ namespace Telegram.Controls.Messages.Content
         {
             if (sender is ChatPill pill)
             {
-                _message.Delegate.OpenChat(pill.ChatId);
+                // Null once the content has been recycled, as by the chat the first click of two opened.
+                _message?.Delegate?.OpenChat(pill.ChatId);
             }
         }
 

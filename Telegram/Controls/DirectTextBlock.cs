@@ -197,6 +197,9 @@ namespace Telegram.Controls
             // Read off the property when the text is drawn, formulas included: they are drawn
             // into the same surface, in the same colour.
             sender.InvalidateArrange();
+
+            sender.WatchForeground(sender.IsConnected);
+            sender.UpdateLinkUnderlines();
         }
 
         /// <summary>
@@ -252,18 +255,23 @@ namespace Telegram.Controls
         // the brush outlives it by the length of the session, and a registration left on it
         // holds this element and everything it refers to.
         //
-        // Foreground is left on the property alone: a theme resource re-evaluates on a light
-        // or dark switch, which is a property change, and Render compares the colour it drew
-        // with. A colour swapped in place on that brush would not reach it - if that turns out
-        // to happen, it wants the same treatment.
+        // Foreground is watched only by a text with links, whose underline depends on it. Any
+        // other is left on the property alone: a theme resource re-evaluates on a light or dark
+        // switch, which is a property change, and Render compares the colour it drew with. A
+        // colour swapped in place on that brush would not reach it - if that turns out to
+        // happen, it wants the same treatment.
         private SolidColorBrush _hyperlinkBrush;
         private long _hyperlinkToken;
+
+        private SolidColorBrush _foregroundBrush;
+        private long _foregroundToken;
 
         private CompositionColorSource _selectionSource;
 
         protected override void OnLoaded()
         {
             _hyperlinkBrush.RegisterColorChangedCallback(OnHyperlinkColorChanged, ref _hyperlinkToken);
+            WatchForeground(true);
             UpdateLinkColor();
 
             // Re-reads the colour as well as registering, for the one that changed while this
@@ -278,6 +286,7 @@ namespace Telegram.Controls
         protected override void OnUnloaded()
         {
             _hyperlinkBrush.UnregisterColorChangedCallback(ref _hyperlinkToken);
+            WatchForeground(false);
             _selectionSource?.Unregister();
 
             // A pointer does not always leave before the element does, and a running timer
@@ -290,6 +299,25 @@ namespace Telegram.Controls
         private void OnHyperlinkColorChanged(DependencyObject sender, DependencyProperty dp)
         {
             UpdateLinkColor();
+        }
+
+        private void WatchForeground(bool connected)
+        {
+            var brush = connected && _links?.Count > 0 ? Foreground as SolidColorBrush : null;
+            if (brush == _foregroundBrush)
+            {
+                return;
+            }
+
+            _foregroundBrush.UnregisterColorChangedCallback(ref _foregroundToken);
+            _foregroundBrush = brush;
+            _foregroundBrush.RegisterColorChangedCallback(OnForegroundColorChanged, ref _foregroundToken);
+        }
+
+        private void OnForegroundColorChanged(DependencyObject sender, DependencyProperty dp)
+        {
+            InvalidateArrange();
+            UpdateLinkUnderlines();
         }
 
         private Color HyperlinkColor => HyperlinkForeground is SolidColorBrush brush ? brush.Color : Colors.Blue;
@@ -306,6 +334,8 @@ namespace Telegram.Controls
 
         private void UpdateLinkColor()
         {
+            UpdateLinkUnderlines();
+
             var color = HyperlinkColor;
 
             if (color == _linkColor)
@@ -322,6 +352,7 @@ namespace Telegram.Controls
             }
 
             ApplyLinkColors();
+            ApplySpoilerColors();
 
             _renderedSize = default;
             InvalidateArrange();
@@ -1033,12 +1064,14 @@ namespace Telegram.Controls
             Invalidate();
         }
 
-        // The text under a spoiler is drawn in nothing. Apart from SetSpoilers, as anything
-        // that colours a range over one has to put it back.
+        // The text under a spoiler is drawn in nothing. Apart from SetSpoilers, as anything that
+        // colours a range has to put it back after: the last colour added wins. Cleared first,
+        // since setting a range again replaces it where it stands, under what came after it.
         private void ApplySpoilerColors()
         {
             for (int i = 0; i < _spoilers?.Count; i++)
             {
+                Layout().ClearColor(_spoilers[i].Offset, _spoilers[i].Length);
                 Layout().SetColor(_spoilers[i].Offset, _spoilers[i].Length, Colors.Transparent);
             }
         }
@@ -1089,6 +1122,9 @@ namespace Telegram.Controls
 
             _spoilers = null;
             _revealed = true;
+
+            // A spoiler over exactly a link took the place of the link's colour.
+            ApplyLinkColors();
 
             for (int i = 0; i < _ranges?.Count; i++)
             {
@@ -1191,9 +1227,53 @@ namespace Telegram.Controls
         {
             _links = links;
             _linkColor = HyperlinkColor;
+            _underlineLinks = IsLinkColorForeground;
 
             ApplyLinkColors();
+            ApplySpoilerColors();
+            ApplyLinkUnderlines();
+            WatchForeground(IsConnected);
             UpdateInteraction();
+        }
+
+        // Whether every link is underlined, rather than only the addresses written out: in the
+        // colour of the text around it, nothing else says that one is there.
+        private bool _underlineLinks;
+
+        private bool IsLinkColorForeground => HyperlinkForeground is SolidColorBrush link
+            && Foreground is SolidColorBrush text
+            && link.Color == text.Color;
+
+        private void UpdateLinkUnderlines()
+        {
+            if (_links == null || _links.Count == 0)
+            {
+                return;
+            }
+
+            var underline = IsLinkColorForeground;
+            if (underline == _underlineLinks)
+            {
+                return;
+            }
+
+            _underlineLinks = underline;
+
+            Layout().ClearUnderlines();
+            ApplyLinkUnderlines();
+
+            Invalidate();
+        }
+
+        private void ApplyLinkUnderlines()
+        {
+            for (int i = 0; i < _links?.Count; i++)
+            {
+                if (IsUnderlinedLink(i))
+                {
+                    Layout().SetUnderline(_links[i].Offset, _links[i].Length);
+                }
+            }
         }
 
         private void ApplyLinkColors()
@@ -1982,9 +2062,9 @@ namespace Telegram.Controls
             {
                 Layout().ClearColor(_queryOffset, _queryLength);
 
-                ApplySpoilerColors();
                 ApplyLinkColors();
                 ApplyTokens();
+                ApplySpoilerColors();
             }
 
             _queryOffset = offset;
@@ -2749,6 +2829,13 @@ namespace Telegram.Controls
                 || _entities[index].Type is not TextEntityTypeCode;
         }
 
+        private bool IsUnderlinedLink(int index)
+        {
+            return _underlineLinks
+                ? IsColoredLink(index)
+                : index < _entities?.Count && _entities[index].Type is TextEntityTypeUrl;
+        }
+
         // The entities behind the link ranges, so a click can be reported as the entity it is
         // rather than as an index into a list the caller no longer has.
         private List<TextEntity> _entities;
@@ -2801,6 +2888,15 @@ namespace Telegram.Controls
         {
             var position = Layout().HitTestContent(point, out var inside);
             return GetEntity(inside ? LinkAt(position) : -1);
+        }
+
+        /// <summary>
+        /// Whether a tap at this point acts on something of the text's own, a link or a spoiler.
+        /// </summary>
+        public bool IsClickableAt(Point point)
+        {
+            var position = Layout().HitTestContent(point, out var inside);
+            return inside && (IsSpoilered(position) || LinkAt(position) >= 0);
         }
 
         /// <summary>

@@ -110,9 +110,9 @@ inline std::wstring GetExceptionName(DWORD code)
 // The crash backend groups on the first line of the message, so the code name stays alone on it:
 // the faulting address differs on every crash and would otherwise split each fault into a group
 // of its own.
-inline std::wstring GetExceptionMessage(const EXCEPTION_RECORD* record)
+inline std::wstring GetExceptionAccess(const EXCEPTION_RECORD* record)
 {
-    std::wstring message = GetExceptionName(record->ExceptionCode);
+    std::wstring message;
 
     // Only these two describe the access, and only once the kernel has filled the parameters in.
     if ((record->ExceptionCode != EXCEPTION_ACCESS_VIOLATION && record->ExceptionCode != EXCEPTION_IN_PAGE_ERROR)
@@ -140,6 +140,11 @@ inline std::wstring GetExceptionMessage(const EXCEPTION_RECORD* record)
     }
 
     return message;
+}
+
+inline std::wstring GetExceptionMessage(const EXCEPTION_RECORD* record)
+{
+    return GetExceptionName(record->ExceptionCode) + GetExceptionAccess(record);
 }
 
 #endif

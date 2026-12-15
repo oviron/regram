@@ -8,7 +8,8 @@
              d:DesignHeight="300"
              d:DesignWidth="400">
 
-    <controls:HeaderedControl IsFooterLink="True"
+    <controls:HeaderedControl x:Name="Root"
+                              IsFooterLink="True"
                               Header="{CustomResource BotStarsOverviewAvailableBalance}"
                               Footer="{CustomResource BotStarsWithdrawInfo}"
                               Background="{ThemeResource SettingsItemBackground}"
@@ -33,24 +34,34 @@
                        TextAlignment="Center"
                        Margin="0,-4,0,8" />
 
-            <Button x:Name="TransferButton"
-                    Click="{x:Bind ViewModel.Transfer}"
-                    Style="{StaticResource AccentButtonStyle}"
-                    HorizontalAlignment="Center"
-                    Height="40"
-                    Margin="12,8">
-                <StackPanel>
-                    <TextBlock x:Name="TransferText"
-                               Text="{CustomResource BotStarsButtonWithdrawUntil}" />
-                    <TextBlock x:Name="TransferCountdown"
-                               Style="{StaticResource CaptionTextBlockStyle}"
-                               FontFamily="{StaticResource EmojiThemeFontFamilyWithSymbols}"
-                               HorizontalAlignment="Center"
-                               Margin="0,-2,0,0"
-                               Visibility="Collapsed"
-                               Opacity="0.6" />
-                </StackPanel>
-            </Button>
+            <StackPanel x:Name="ButtonsPanel"
+                        Orientation="Horizontal"
+                        HorizontalAlignment="Center"
+                        Spacing="8"
+                        Margin="12,8">
+                <Button x:Name="TransferButton"
+                        Click="{x:Bind ViewModel.Transfer}"
+                        Style="{StaticResource AccentButtonStyle}"
+                        Height="40">
+                    <StackPanel>
+                        <TextBlock x:Name="TransferText"
+                                   Text="{CustomResource BotStarsButtonWithdrawUntil}" />
+                        <TextBlock x:Name="TransferCountdown"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   FontFamily="{StaticResource EmojiThemeFontFamilyWithSymbols}"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,-2,0,0"
+                                   Visibility="Collapsed"
+                                   Opacity="0.6" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="AdsButton"
+                        Click="{x:Bind ViewModel.BuyAds}"
+                        Visibility="{x:Bind ViewModel.CanBuyAds, Mode=OneWay}"
+                        Content="{CustomResource MonetizationStarsAds}"
+                        Style="{StaticResource AccentButtonStyle}"
+                        Height="40" />
+            </StackPanel>
         </StackPanel>
     </controls:HeaderedControl>
 </UserControl>

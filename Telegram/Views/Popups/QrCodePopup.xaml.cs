@@ -343,6 +343,11 @@ namespace Telegram.Views.Popups
                 _emojiScroller = null;
             }
 
+            if (EmojiPanel.DataContext != null)
+            {
+                EmojiPanel.Deactivate();
+            }
+
             if (_badgesQueued)
             {
                 _badgesQueued = false;

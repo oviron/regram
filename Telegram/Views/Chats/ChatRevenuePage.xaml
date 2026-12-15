@@ -149,36 +149,21 @@
                                      Foreground="{ThemeResource SystemControlDisabledChromeDisabledLowBrush}" />
                             </TextBlock>
 
-                            <Grid Margin="0,0,0,8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition />
-                                    <ColumnDefinition />
-                                </Grid.ColumnDefinitions>
-                                <Button x:Name="TransferButton"
-                                        x:Load="{x:Bind ViewModel.IsOwner}"
-                                        Click="{x:Bind ViewModel.Transfer}"
-                                        IsEnabled="{x:Bind ViewModel.WithdrawalEnabled, Mode=OneWay}"
-                                        Content="{CustomResource MonetizationTransactionWithdraw}"
-                                        Style="{StaticResource AccentButtonStyle}"
-                                        HorizontalAlignment="Center"
-                                        Height="40"
-                                        Margin="12,0,12,8" />
-                                <Button x:Name="AdsButton"
-                                        x:Load="{x:Bind ViewModel.IsOwner}"
-                                        Click="{x:Bind ViewModel.Transfer}"
-                                        IsEnabled="{x:Bind ViewModel.WithdrawalEnabled, Mode=OneWay}"
-                                        Content="{CustomResource MonetizationTransactionWithdraw}"
-                                        Style="{StaticResource AccentButtonStyle}"
-                                        HorizontalAlignment="Center"
-                                        Height="40"
-                                        Margin="12,8,12,0"
-                                        Grid.Column="1" />
-                            </Grid>
+                            <Button x:Name="TransferButton"
+                                    x:Load="{x:Bind ViewModel.IsOwner}"
+                                    Click="{x:Bind ViewModel.Transfer}"
+                                    IsEnabled="{x:Bind ViewModel.WithdrawalEnabled}"
+                                    Visibility="{x:Bind ViewModel.IsWithdrawalVisible, Mode=OneWay}"
+                                    Content="{CustomResource MonetizationWithdraw}"
+                                    Style="{StaticResource AccentButtonStyle}"
+                                    HorizontalAlignment="Center"
+                                    Height="40"
+                                    Margin="12,0,12,16" />
                         </StackPanel>
                     </controls:HeaderedControl>
 
                     <controls:HeaderedControl x:Name="SwitchOffRoot"
-                                              x:Load="{x:Bind ViewModel.IsOwner, Mode=OneWay}"
+                                              x:Load="{x:Bind ViewModel.CanDisableSponsoredMessages, Mode=OneWay}"
                                               Footer="{CustomResource MonetizationSwitchOffInfo}">
                         <controls:FauxCheckBox Click="{x:Bind ViewModel.ToggleSponsoredMessages}"
                                                IsChecked="{x:Bind ViewModel.DisableSponsoredMessages, Mode=OneWay}"

@@ -246,7 +246,7 @@ namespace Telegram.Services
         /// </remarks>
         private static readonly Dictionary<Shortcut, ShortcutOwner> _reserved = new()
         {
-            // Telegram/Controls/FormattedTextBox.cs, OnKeyDown.
+            // The message editor's formatting keys.
             { new Shortcut(VirtualKeyModifiers.Control, VirtualKey.B), ShortcutOwner.MessageEditor },
             { new Shortcut(VirtualKeyModifiers.Control, VirtualKey.I), ShortcutOwner.MessageEditor },
             { new Shortcut(VirtualKeyModifiers.Control, VirtualKey.U), ShortcutOwner.MessageEditor },
@@ -257,11 +257,11 @@ namespace Telegram.Services
             { new Shortcut(VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, VirtualKey.N), ShortcutOwner.MessageEditor },
             { new Shortcut(VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, VirtualKey.Z), ShortcutOwner.MessageEditor },
 
-            // Telegram/Controls/Chats/ChatTextBox.cs, reply navigation.
+            // The composer's reply navigation.
             { new Shortcut(VirtualKeyModifiers.Control, VirtualKey.Up), ShortcutOwner.MessageEditor },
             { new Shortcut(VirtualKeyModifiers.Control, VirtualKey.Down), ShortcutOwner.MessageEditor },
 
-            // RichEditBox and every other text surface in the app.
+            // Every text surface in the app.
             { new Shortcut(VirtualKeyModifiers.Control, VirtualKey.X), ShortcutOwner.TextEditing },
             { new Shortcut(VirtualKeyModifiers.Control, VirtualKey.C), ShortcutOwner.TextEditing },
             { new Shortcut(VirtualKeyModifiers.Control, VirtualKey.V), ShortcutOwner.TextEditing },

@@ -235,7 +235,7 @@ namespace Telegram.ViewModels
                 {
                     bubble.UpdateMessage(message);
                     Delegate?.ViewVisibleMessages();
-                }, newMessageId: completed.Id);
+                }, newMessage: completed);
             }
             else if (Items.TryGetValue(GetKey(ChatId, sender.MessageId), out MessageViewModel already))
             {

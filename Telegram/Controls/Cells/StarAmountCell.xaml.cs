@@ -27,7 +27,19 @@ namespace Telegram.Controls.Cells
             set => TextLabel.Text = value;
         }
 
-        public double UsdRate { get; set; }
+        private StarAmount _amount;
+        private double _usdRate;
+
+        // Bindings set the rate and the amount in no guaranteed order, so either one redraws.
+        public double UsdRate
+        {
+            get => _usdRate;
+            set
+            {
+                _usdRate = value;
+                UpdateAmount(_amount);
+            }
+        }
 
         public StarAmount Amount
         {
@@ -36,6 +48,8 @@ namespace Telegram.Controls.Cells
 
         public void UpdateAmount(StarAmount amount)
         {
+            _amount = amount;
+
             if (amount == null)
             {
                 return;
@@ -43,13 +57,18 @@ namespace Telegram.Controls.Cells
 
             // Nanostars are billionths of a star, so they have to be placed against that
             // exponent: printed raw, 50,000,000 of them read as ".50000000" rather than ".05".
-            var integerAmount = Math.Abs(amount.StarCount);
             var split = Formatter.SplitAmount(BigInteger.Abs(Formatter.Nanostars(amount)), 9, 9);
 
             CryptocurrencyAmountLabel.Text = Icons.PremiumStar + " " + split.Integer;
             CryptocurrencyDecimalLabel.Text = split.Fraction;
 
-            AmountLabel.Text = string.Format("~{0}", Formatter.FormatAmount((long)(integerAmount * UsdRate), "USD"));
+            AmountLabel.Text = string.Format("~{0}", Formatter.FormatAmount(ToUsdCents(amount, _usdRate), "USD"));
+        }
+
+        // TDLib quotes the rate in US cents per star, not dollars.
+        public static long ToUsdCents(StarAmount amount, double usdRate)
+        {
+            return (long)Math.Abs((double)Formatter.Nanostars(amount) / 1_000_000_000 * usdRate);
         }
     }
 }

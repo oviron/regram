@@ -112,6 +112,25 @@ namespace Telegram.Controls.RichEditor
             return null;
         }
 
+        private static RichTextLeaf LastLeafOf(List<RichBlock> blocks)
+        {
+            var stops = new List<RichStop>();
+            foreach (var block in blocks)
+            {
+                block.CollectStops(stops);
+            }
+
+            for (int i = stops.Count - 1; i >= 0; i--)
+            {
+                if (stops[i].Leaf != null)
+                {
+                    return stops[i].Leaf;
+                }
+            }
+
+            return null;
+        }
+
         private static RichListItem FindItem(RichListBlock list, List<RichBlock> children)
         {
             foreach (var item in list.Items)
@@ -327,7 +346,10 @@ namespace Telegram.Controls.RichEditor
         // Block kinds
         // =====================================================================================
 
-        /// <summary>Paragraph, heading (with <paramref name="headingSize"/>), code or footer, for every line selected.</summary>
+        /// <summary>
+        /// Paragraph, heading (with <paramref name="headingSize"/>), code or footer, for every line
+        /// selected. Code is one block for consecutive lines, not a block each.
+        /// </summary>
         public void SetTextKind(RichBlockKind kind, int headingSize = 2)
         {
             if (_node != null || (Schema != null && !Schema.AllowsTextKind(kind)))
@@ -335,13 +357,18 @@ namespace Telegram.Controls.RichEditor
                 return;
             }
 
+            SetTextKind(kind, headingSize, Start.Leaf.Index, End.Leaf.Index);
+        }
+
+        private void SetTextKind(RichBlockKind kind, int headingSize, int first, int last)
+        {
             BeginChange();
 
-            var start = Start;
-            var end = End;
             var leaves = _document.Leaves;
 
-            for (int i = start.Leaf.Index; i <= end.Leaf.Index; i++)
+            RichParagraphBlock code = null;
+
+            for (int i = first; i <= last; i++)
             {
                 var leaf = leaves[i];
                 if (leaf.Role != RichLeafRole.Text)
@@ -356,6 +383,10 @@ namespace Telegram.Controls.RichEditor
                     if (kind == RichBlockKind.Heading)
                     {
                         text.HeadingSize = headingSize;
+                    }
+                    else if (kind == RichBlockKind.Preformatted)
+                    {
+                        code = JoinCodeLine(code, text);
                     }
                 }
                 else if (leaf.Owner is RichTextQuote quote)
@@ -382,10 +413,105 @@ namespace Telegram.Controls.RichEditor
                             _focus = new RichPosition(leaf, leaf.Length);
                         }
                     }
+
+                    // After the credit: it is placed after the block, which the join removes.
+                    if (kind == RichBlockKind.Preformatted)
+                    {
+                        code = JoinCodeLine(code, block);
+                    }
                 }
             }
 
             EndChange();
+        }
+
+        /// <summary>
+        /// Monospace in a message: whole lines, or a selection across lines, become one code block
+        /// (or stop being code), while part of a line, or text already marked, toggles inline code.
+        /// In a rich message, which has a code block command of its own, it is only the mark.
+        /// </summary>
+        public void ToggleMonospace()
+        {
+            if (Schema == null || !Schema.AllowsCode || _node != null || IsSelectionEmpty)
+            {
+                ToggleMark(RichMarks.Monospace);
+                return;
+            }
+
+            var start = Start;
+            var end = End;
+            var leaves = _document.Leaves;
+            var first = start.Leaf.Index;
+            var last = end.Leaf.Index;
+
+            // A selection of whole lines made with the keyboard ends at the start of the next
+            // line, which is not part of it.
+            if (end.Offset == 0 && last > first)
+            {
+                last--;
+                end = new RichPosition(leaves[last], leaves[last].Length);
+            }
+
+            var lines = last > first || (start.Offset == 0 && end.Offset == end.Leaf.Length);
+            if (!lines || (GetSelectionMarks() & RichMarks.Monospace) != 0)
+            {
+                ToggleMark(RichMarks.Monospace);
+                return;
+            }
+
+            var code = true;
+
+            for (int i = first; i <= last; i++)
+            {
+                if (leaves[i].Role == RichLeafRole.Text && leaves[i].Owner is not RichParagraphBlock { Kind: RichBlockKind.Preformatted })
+                {
+                    code = false;
+                    break;
+                }
+            }
+
+            SetTextKind(code ? RichBlockKind.Paragraph : RichBlockKind.Preformatted, 2, first, last);
+        }
+
+        /// <summary>
+        /// Appends <paramref name="block"/> to <paramref name="previous"/> as its next line when it
+        /// directly follows it, and returns the block that later lines join. Lines turned into code
+        /// together are one block of code: pasted code arrives as a paragraph per line.
+        /// </summary>
+        private RichParagraphBlock JoinCodeLine(RichParagraphBlock previous, RichParagraphBlock block)
+        {
+            if (previous == null)
+            {
+                return block;
+            }
+
+            var container = _document.GetContainer(block, out int index);
+            if (index <= 0 || !ReferenceEquals(container[index - 1], previous))
+            {
+                return block;
+            }
+
+            // The leaf's owner is stamped at the next reindex, so a quote just replaced still
+            // names the quote: the block is passed in rather than read off the leaf.
+            var target = previous.Text;
+            var line = block.Text;
+            var offset = target.Length + 1;
+
+            target.Insert(target.Length, "\n", RichMarks.None, null);
+            target.Append(line);
+            container.RemoveAt(index);
+
+            if (ReferenceEquals(_anchor.Leaf, line))
+            {
+                _anchor = new RichPosition(target, _anchor.Offset + offset);
+            }
+
+            if (ReferenceEquals(_focus.Leaf, line))
+            {
+                _focus = new RichPosition(target, _focus.Offset + offset);
+            }
+
+            return previous;
         }
 
         public void SetLanguage(RichParagraphBlock block, string language)
@@ -480,6 +606,19 @@ namespace Telegram.Controls.RichEditor
             if (!quote.Credit.IsEmpty)
             {
                 container.Insert(index + quote.Children.Count, new RichParagraphBlock(RichBlockKind.Paragraph, quote.Credit));
+            }
+            else if (LastLeafOf(quote.Children) is RichTextLeaf last)
+            {
+                // As in SetTextKind: an end left on the empty credit points past the last leaf.
+                if (ReferenceEquals(_anchor.Leaf, quote.Credit))
+                {
+                    _anchor = new RichPosition(last, last.Length);
+                }
+
+                if (ReferenceEquals(_focus.Leaf, quote.Credit))
+                {
+                    _focus = new RichPosition(last, last.Length);
+                }
             }
         }
 

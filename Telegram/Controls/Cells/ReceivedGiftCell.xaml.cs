@@ -48,6 +48,7 @@ namespace Telegram.Controls.Cells
         private TextBlock StarCount;
         private Grid ResaleStarCountRoot;
         private TextBlock ResaleStarCount;
+        private Border GramOnlyRoot;
         private Ribbon Ribbon;
         private LinearGradientBrush RibbonGradient;
         private GradientStop RibbonTop;
@@ -75,6 +76,7 @@ namespace Telegram.Controls.Cells
             Hidden = null;
             ResaleStarCountRoot = null;
             ResaleStarCount = null;
+            GramOnlyRoot = null;
 
             _pinnedShadow = null;
 
@@ -225,6 +227,7 @@ namespace Telegram.Controls.Cells
                 }
 
                 ResaleStarCountRoot?.Visibility = Visibility.Collapsed;
+                GramOnlyRoot?.Visibility = Visibility.Collapsed;
             }
             else if (gift.Gift is SentGiftUpgraded upgraded)
             {
@@ -266,8 +269,7 @@ namespace Telegram.Controls.Cells
                         Grid.SetRow(ResaleStarCountRoot, 0);
                     }
 
-                    ResaleStarCountRoot.Background = new SolidColorBrush(edgeColor.Darken());
-                    UpdateResalePrice(upgraded.Gift);
+                    UpdateResalePrice(upgraded.Gift, upgraded.Gift.OwnerId.IsUser(clientService.Options.MyId), new SolidColorBrush(edgeColor.Darken()));
                 }
                 else
                 {
@@ -277,16 +279,38 @@ namespace Telegram.Controls.Cells
                     RibbonBottom.Color = edgeColor.Darken();
 
                     ResaleStarCountRoot?.Visibility = Visibility.Collapsed;
+                    GramOnlyRoot?.Visibility = Visibility.Collapsed;
                 }
             }
         }
 
-        private void UpdateResalePrice(UpgradedGift gift)
+        private void UpdateResalePrice(UpgradedGift gift, bool owned, SolidColorBrush background)
         {
+            var parameters = gift.ResaleParameters;
+
+            // Only its owner sees a Grams-only listing priced in Grams; buyers see the Stars price and the badge.
             // The glyphs are drawn for Segoe UI's baseline, so they go inline rather than beside the text.
-            ResaleStarCount.Text = GiftHelper.IsResaleInGrams(gift)
+            ResaleStarCount.Text = gift.UsesOnChainResale || parameters.GramOnly && owned
                 ? Icons.Gram14 + " " + GiftHelper.FormatResaleGrams(gift, false)
-                : Icons.Star14 + " " + gift.ResaleParameters.StarCount.ToString("N0");
+                : Icons.Star14 + " " + parameters.StarCount.ToString("N0");
+
+            ResaleStarCountRoot.Background = background;
+
+            UpdateGramOnly(gift, background);
+        }
+
+        private void UpdateGramOnly(UpgradedGift gift, SolidColorBrush background)
+        {
+            if (gift.ResaleParameters is GiftResaleParameters { GramOnly: true })
+            {
+                GramOnlyRoot ??= GetTemplateChild(nameof(GramOnlyRoot)) as Border;
+                GramOnlyRoot.Visibility = Visibility.Visible;
+                GramOnlyRoot.Background = background;
+            }
+            else
+            {
+                GramOnlyRoot?.Visibility = Visibility.Collapsed;
+            }
         }
 
         public void UpdateGift(IClientService clientService, SentGiftUpgraded upgraded)
@@ -321,6 +345,7 @@ namespace Telegram.Controls.Cells
             Ribbon.Visibility = Visibility.Collapsed;
 
             ResaleStarCountRoot?.Visibility = Visibility.Collapsed;
+            GramOnlyRoot?.Visibility = Visibility.Collapsed;
         }
 
 
@@ -358,6 +383,7 @@ namespace Telegram.Controls.Cells
             Ribbon.Visibility = Visibility.Collapsed;
 
             ResaleStarCountRoot?.Visibility = Visibility.Collapsed;
+            GramOnlyRoot?.Visibility = Visibility.Collapsed;
         }
 
         public void UpdateGift(IClientService clientService, GiftForResale gift)
@@ -382,8 +408,7 @@ namespace Telegram.Controls.Cells
             var edgeColor = gift.Gift.Backdrop.Colors.EdgeColor.ToColor();
 
             LoadResaleStarCount();
-            ResaleStarCountRoot.Background = new SolidColorBrush(edgeColor.Darken());
-            UpdateResalePrice(gift.Gift);
+            UpdateResalePrice(gift.Gift, false, new SolidColorBrush(edgeColor.Darken()));
 
             Ribbon.Visibility = Visibility.Visible;
             Ribbon.Text = string.Format("#{0:N0}", gift.Gift.Number);
@@ -417,9 +442,13 @@ namespace Telegram.Controls.Cells
             var centerColor = upgraded.Gift.Backdrop.Colors.CenterColor.ToColor();
             var edgeColor = upgraded.Gift.Backdrop.Colors.EdgeColor.ToColor();
 
+            var background = new SolidColorBrush(edgeColor.Darken());
+
             LoadResaleStarCount();
-            ResaleStarCountRoot.Background = new SolidColorBrush(edgeColor.Darken());
+            ResaleStarCountRoot.Background = background;
             ResaleStarCount.Text = Strings.Gift2TransferMine;
+
+            UpdateGramOnly(upgraded.Gift, background);
 
             Ribbon.Visibility = Visibility.Visible;
             Ribbon.Text = string.Format("#{0:N0}", upgraded.Gift.Number);

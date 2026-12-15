@@ -555,17 +555,25 @@ namespace winrt::Telegram::Native::Media::implementation
         }
     }
 
-    void AsyncMediaPlayerSwapChain::OnCompositionScaleChanged(SwapChainPanel const&, winrt::Windows::Foundation::IInspectable const&)
+    // A panel keeps raising its events until it is detached on its own thread, and the one that
+    // replaced it can belong to another window.
+    bool AsyncMediaPlayerSwapChain::IsAttached(IInspectable const& panel)
     {
-        if (m_loaded)
+        std::lock_guard<std::mutex> lock(m_panelLock);
+        return m_panel == panel;
+    }
+
+    void AsyncMediaPlayerSwapChain::OnCompositionScaleChanged(SwapChainPanel const& sender, winrt::Windows::Foundation::IInspectable const&)
+    {
+        if (m_loaded && IsAttached(sender))
         {
             UpdateScale();
         }
     }
 
-    void AsyncMediaPlayerSwapChain::OnSizeChanged(IInspectable const&, SizeChangedEventArgs const&)
+    void AsyncMediaPlayerSwapChain::OnSizeChanged(IInspectable const& sender, SizeChangedEventArgs const&)
     {
-        if (m_loaded)
+        if (m_loaded && IsAttached(sender))
         {
             UpdateSize();
         }

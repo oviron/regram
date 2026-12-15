@@ -160,10 +160,7 @@ namespace Telegram.Controls.Calls
 
                 try
                 {
-                    if (newPrivateCall.ClientService.TryGetUser(newPrivateCall.UserId, out User user))
-                    {
-                        TitleLabel.Text = user.FullName();
-                    }
+                    TitleLabel.Text = newPrivateCall.GetTitle();
                 }
                 catch
                 {

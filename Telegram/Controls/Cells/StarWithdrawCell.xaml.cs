@@ -35,24 +35,50 @@ namespace Telegram.Controls.Cells
             ViewModel.PropertyChanged += OnPropertyChanged;
 
             UpdateAmount(ViewModel.AvailableAmount, ViewModel.UsdRate);
+            UpdateButtons();
             UpdateCountdown();
         }
 
         public void OnNavigatedFrom(NavigatedEventArgs e)
         {
             ViewModel.PropertyChanged -= OnPropertyChanged;
+            _countdownTimer?.Stop();
+        }
+
+        public void UpdateText(string header, string footer)
+        {
+            Root.Header = header;
+            Root.Footer = footer;
         }
 
         private void OnPropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(ViewModel.AvailableAmount))
+            if (e.PropertyName is nameof(ViewModel.AvailableAmount) or nameof(ViewModel.UsdRate))
             {
                 UpdateAmount(ViewModel.AvailableAmount, ViewModel.UsdRate);
+                UpdateButtons();
+            }
+            else if (e.PropertyName is nameof(ViewModel.WithdrawalEnabled))
+            {
+                UpdateButtons();
             }
             else if (e.PropertyName == nameof(ViewModel.NextWithdrawalDate))
             {
                 UpdateCountdown();
             }
+        }
+
+        private void UpdateButtons()
+        {
+            // withdrawal_enabled false means never, so neither button has anything to offer; a
+            // zero balance only takes away the withdrawal, while ads stay on offer.
+            ButtonsPanel.Visibility = ViewModel.WithdrawalEnabled
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+            TransferButton.Visibility = ViewModel.AvailableAmount.IsPositive()
+                ? Visibility.Visible
+                : Visibility.Collapsed;
         }
 
         private void UpdateAmount(StarAmount amount, double usdRate)
@@ -69,7 +95,7 @@ namespace Telegram.Controls.Cells
             CryptocurrencyAmountLabel.Text = Icons.PremiumStar + " " + split.Integer;
             CryptocurrencyDecimalLabel.Text = split.Fraction;
 
-            AmountLabel.Text = string.Format("~{0}", Formatter.FormatAmount((long)(amount.StarCount * usdRate), "USD"));
+            AmountLabel.Text = string.Format("~{0}", Formatter.FormatAmount(StarAmountCell.ToUsdCents(amount, usdRate), "USD"));
         }
 
         private void UpdateCountdown()
@@ -86,6 +112,12 @@ namespace Telegram.Controls.Cells
                 }
 
                 _countdownTimer.Start();
+                Countdown_Tick(null, null);
+            }
+            else
+            {
+                TransferCountdown.Visibility = Visibility.Collapsed;
+                TransferText.Margin = new Thickness(0);
             }
         }
 

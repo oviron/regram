@@ -123,7 +123,24 @@ namespace Telegram.Collections
             }
 
             UpdateIndexes(collection);
+            CheckCount(collection, e.Action);
             Assert();
+        }
+
+        private bool _mismatched;
+
+        // The rows out of step with the groups go unnoticed until a reset removes more of them than
+        // there are, so this names the change that did it. Once: every later change reports it again.
+        private void CheckCount(IKeyedCollection collection, NotifyCollectionChangedAction action)
+        {
+            var last = _groups[^1];
+            var expected = last.Index + last.TotalCount;
+
+            if (expected != Count && !_mismatched)
+            {
+                _mismatched = true;
+                Logger.Error($"{action} in group {_groups.IndexOf(collection)} of {_groups.Count}, {collection.TotalCount} rows at {collection.Index}: {Count} rows instead of {expected}");
+            }
         }
 
         [Conditional("DEBUG")]

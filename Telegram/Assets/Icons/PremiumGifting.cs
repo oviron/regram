@@ -256,17 +256,17 @@ namespace Telegram.Assets.Icons
             // - - - - - - Shape tree root for layer: Shape
             // - - - ShapeGroup: Shape
             // Stop 0
-            CompositionColorGradientStop GradientStop_0_AlmostLightGreen_FF73D865()
+            CompositionColorGradientStop GradientStop_0_AlmostSandyBrown_FFEFAF46()
             {
-                return _c.CreateColorGradientStop(0F, Color.FromArgb(0xFF, 0x73, 0xD8, 0x65));
+                return _c.CreateColorGradientStop(0F, Color.FromArgb(0xFF, 0xEF, 0xAF, 0x46));
             }
 
             // - - - - - - Shape tree root for layer: Shape
             // - - - ShapeGroup: Shape
             // Stop 1
-            CompositionColorGradientStop GradientStop_1_AlmostForestGreen_FF439E36()
+            CompositionColorGradientStop GradientStop_1_AlmostChocolate_FFD66837()
             {
-                return _c.CreateColorGradientStop(1F, Color.FromArgb(0xFF, 0x43, 0x9E, 0x36));
+                return _c.CreateColorGradientStop(1F, Color.FromArgb(0xFF, 0xD6, 0x68, 0x37));
             }
 
             // Shape tree root for layer: Shape
@@ -318,8 +318,8 @@ namespace Telegram.Assets.Icons
             {
                 var result = _c.CreateLinearGradientBrush();
                 var colorStops = result.ColorStops;
-                colorStops.Add(GradientStop_0_AlmostLightGreen_FF73D865());
-                colorStops.Add(GradientStop_1_AlmostForestGreen_FF439E36());
+                colorStops.Add(GradientStop_0_AlmostSandyBrown_FFEFAF46());
+                colorStops.Add(GradientStop_1_AlmostChocolate_FFD66837());
                 result.MappingMode = CompositionMappingMode.Absolute;
                 result.StartPoint = new Vector2(0F, -8F);
                 result.EndPoint = new Vector2(0F, 8F);
@@ -524,17 +524,17 @@ namespace Telegram.Assets.Icons
             // - - - - - - Shape tree root for layer: Shape
             // - - - ShapeGroup: Shape
             // Stop 0
-            CompositionColorGradientStop GradientStop_0_AlmostLightGreen_FF73D865()
+            CompositionColorGradientStop GradientStop_0_AlmostSandyBrown_FFEFAF46()
             {
-                return _c.CreateColorGradientStop(0F, Color.FromArgb(0xFF, 0x73, 0xD8, 0x65));
+                return _c.CreateColorGradientStop(0F, Color.FromArgb(0xFF, 0xEF, 0xAF, 0x46));
             }
 
             // - - - - - - Shape tree root for layer: Shape
             // - - - ShapeGroup: Shape
             // Stop 1
-            CompositionColorGradientStop GradientStop_1_AlmostForestGreen_FF439E36()
+            CompositionColorGradientStop GradientStop_1_AlmostChocolate_FFD66837()
             {
-                return _c.CreateColorGradientStop(1F, Color.FromArgb(0xFF, 0x43, 0x9E, 0x36));
+                return _c.CreateColorGradientStop(1F, Color.FromArgb(0xFF, 0xD6, 0x68, 0x37));
             }
 
             // Shape tree root for layer: Shape
@@ -586,8 +586,8 @@ namespace Telegram.Assets.Icons
             {
                 var result = _c.CreateLinearGradientBrush();
                 var colorStops = result.ColorStops;
-                colorStops.Add(GradientStop_0_AlmostLightGreen_FF73D865());
-                colorStops.Add(GradientStop_1_AlmostForestGreen_FF439E36());
+                colorStops.Add(GradientStop_0_AlmostSandyBrown_FFEFAF46());
+                colorStops.Add(GradientStop_1_AlmostChocolate_FFD66837());
                 result.MappingMode = CompositionMappingMode.Absolute;
                 result.StartPoint = new Vector2(0F, -8F);
                 result.EndPoint = new Vector2(0F, 8F);

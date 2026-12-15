@@ -23,11 +23,11 @@ Everything is run as `py -m iconfont <command>` from this folder.
 
 | Command | What it does |
 | --- | --- |
-| `build` | Manifest to `Telegram.ttf`. Refuses to build if anything is wrong; `--lax` overrides. |
+| `build` | Manifest to `Telegram.ttf`, then rewrites `contact-sheet.html` to match. Refuses to build if anything is wrong; `--lax` overrides. |
 | `verify --reference <ttf>` | Compares a build against another font glyph by glyph, by what each one paints. |
 | `changes --reference <ttf>` | The same comparison as a page, drawing each changed glyph before and after. |
 | `check` | Validates the manifest and cross-checks it against `Icons.cs` and the XAML. |
-| `sheet` | Writes `contact-sheet.html`, every glyph drawn from its converted outline. |
+| `sheet` | Writes `contact-sheet.html`, every glyph drawn from its converted outline and filterable by name, codepoint or source. `--only used`/`unused` writes a subset. |
 | `update` | Moves a live source to a newer version, reporting what that redraws. |
 | `adopt` | Re-points local icons at a live source where the artwork still matches; `--only` takes named ones regardless. |
 | `identify` | Names nameless `uniXXXX` glyphs by matching their shape against a source. `--report` writes a side-by-side page for the ones it cannot settle. |

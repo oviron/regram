@@ -6,6 +6,7 @@
 #include <memory>
 
 #include "VoipVideoOutputSink.h"
+#include "OpusDnnWeights.h"
 
 #include "../Telegram.Native/AppModelPaths.h"
 
@@ -227,6 +228,8 @@ namespace winrt::Telegram::Native::Calls::implementation
         // The descriptor carries whichever capture is active when the call turns ready,
         // which is a screen capture if the user started sharing before that happened.
         descriptorImpl.videoCapture = GetVideoCaptureImpl(descriptor.VideoCapture());
+
+        descriptorImpl.opusDnnWeights = ReadOpusDnnWeights(descriptor.OpusDnnWeightsPath());
 
         // tgcalls builds no platform audio device of its own: without this the call has none.
         descriptorImpl.createAudioDeviceModule = [](webrtc::TaskQueueFactory*) {

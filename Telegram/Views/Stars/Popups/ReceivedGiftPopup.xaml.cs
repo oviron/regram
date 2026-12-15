@@ -64,6 +64,11 @@ namespace Telegram.Views.Stars.Popups
         /// </summary>
         private readonly bool _fromMessage;
 
+        /// <summary>
+        /// Opened from the Gift Market: a gift on sale can be bought for someone else too.
+        /// </summary>
+        private readonly bool _fromMarket;
+
         // The profile list the popup was opened from, if any: pinning edits that list's order.
         private readonly ProfileGiftsTabViewModel _profile;
 
@@ -111,12 +116,13 @@ namespace Telegram.Views.Stars.Popups
         private bool _walletStatus;
         private string _walletAddress;
 
-        public ReceivedGiftPopup(IClientService clientService, INavigationService navigationService, ReceivedGift gift, MessageSender receiverId, MessageSender sendGiftTo, ProfileGiftsTabViewModel profile = null, bool fromMessage = false)
+        public ReceivedGiftPopup(IClientService clientService, INavigationService navigationService, ReceivedGift gift, MessageSender receiverId, MessageSender sendGiftTo, ProfileGiftsTabViewModel profile = null, bool fromMessage = false, bool fromMarket = false)
         {
             InitializeComponent();
 
             _profile = profile;
             _fromMessage = fromMessage;
+            _fromMarket = fromMarket;
 
             _clientService = clientService;
             _navigationService = navigationService;
@@ -1089,6 +1095,11 @@ namespace Telegram.Views.Stars.Popups
             }
 
             PrimaryButtonText = GetUpgradedPrimaryButtonText(gift);
+
+            // A sale on Fragment only delivers to whoever pays for it.
+            CloseButtonText = _fromMarket && CanBuyResale(gift) && (!gift.UsesOnChainResale || gift.ResaleParameters.IsFixedOnChain)
+                ? Strings.GiftMarketSendAsGift
+                : string.Empty;
         }
 
         private void UpdateAttributes(UpgradedGift gift)
@@ -1104,11 +1115,16 @@ namespace Telegram.Views.Stars.Popups
             gift.Symbol.Rarity.ToColor(UpgradedSymbolRarity);
         }
 
-        private string GetUpgradedPrimaryButtonText(UpgradedGift gift)
+        private bool CanBuyResale(UpgradedGift gift)
         {
             // Opened from a link, the current user's own gift arrives without a received gift identifier.
             // Held by the wallet it was opened from, a sale is the user's own.
-            return gift.ResaleParameters != null && !_owned && _collectible == null && _walletTransaction == null
+            return gift.ResaleParameters != null && !_owned && _collectible == null && _walletTransaction == null;
+        }
+
+        private string GetUpgradedPrimaryButtonText(UpgradedGift gift)
+        {
+            return CanBuyResale(gift)
                 ? GiftHelper.IsResaleInGrams(gift)
                     ? string.Format(Strings.ResellGiftBuyTON, GiftHelper.FormatResaleGrams(gift, true)).ReplaceStar(Icons.Gram14)
                     : Locale.Declension(Strings.R.ResellGiftBuy, gift.ResaleParameters.StarCount).ReplaceStar(Icons.Premium)
@@ -1119,7 +1135,7 @@ namespace Telegram.Views.Stars.Popups
 
         private void InitializeResaleStarCount(long regularGiftId)
         {
-            _clientService.Send(new SearchGiftsForResale(regularGiftId, new GiftForResaleOrderPrice(), false, false, false, false, Array.Empty<UpgradedGiftAttributeId>(), string.Empty, 1), result =>
+            _clientService.Send(new SearchGiftsForResale(new[] { regularGiftId }, string.Empty, new GiftForResaleOrderPrice(), false, false, false, false, false, Array.Empty<UpgradedGiftAttributeId>(), string.Empty, 1), result =>
             {
                 if (result is GiftsForResale gifts && gifts.Gifts.Count > 0)
                 {
@@ -1219,11 +1235,11 @@ namespace Telegram.Views.Stars.Popups
                 return;
             }
 
-            // The popup hides after the click unless cancelled. Branches that stay open cancel;
-            // the resale purchase must not, because its confirmation queues behind this popup.
+            // The popup hides after the click unless cancelled, so branches that stay open cancel.
+            // Hiding with Primary runs this too: a purchase that went through lets it close.
             if (_submitted)
             {
-                args.Cancel = true;
+                args.Cancel = !_completed;
                 return;
             }
 
@@ -1256,9 +1272,10 @@ namespace Telegram.Views.Stars.Popups
                     Upgrade2();
                 }
             }
-            else if (_gift?.Gift is SentGiftUpgraded { Gift.ResaleParameters: not null } && !_owned && _collectible == null && _walletTransaction == null)
+            else if (_gift?.Gift is SentGiftUpgraded upgraded && CanBuyResale(upgraded.Gift))
             {
-                BuyResale();
+                args.Cancel = true;
+                BuyResale(_sendGiftTo);
             }
             else if (_nextUpgrade != null)
             {
@@ -2541,21 +2558,53 @@ namespace Telegram.Views.Stars.Popups
             }
         }
 
-        private async void BuyResale()
+        private void OnSendAsGiftClick(ModalPopup sender, ModalPopupButtonClickEventArgs args)
+        {
+            args.Cancel = true;
+
+            if (_submitted)
+            {
+                return;
+            }
+
+            _submitted = true;
+            SendAsGift();
+        }
+
+        private async void SendAsGift()
+        {
+            var chat = await ChooseChatsPopup.PickGiftRecipientAsync(_clientService, _navigationService, Strings.GiftMarketChooseRecipient);
+            if (chat != null)
+            {
+                var accepted = await TransferGiftPopup.CanReceiveUpgradedGiftsAsync(_clientService, _navigationService, chat);
+                if (accepted)
+                {
+                    BuyResale(chat.ToMessageSender());
+                    return;
+                }
+            }
+
+            _submitted = false;
+        }
+
+        private async void BuyResale(MessageSender receiverId)
         {
             if (_gift.Gift is not SentGiftUpgraded upgraded)
             {
                 return;
             }
 
-            var chat = await _clientService.GetChatFromMessageSenderAsync(_sendGiftTo);
-
             var text = string.Empty.AsFormattedText();
             var isPrivate = false;
 
-            if (_sendGiftTo != null && !_sendGiftTo.IsUser(_clientService.Options.MyId))
+            // No chat means buying for oneself: the confirmation, the toast and the navigation all read it so.
+            Chat chat = null;
+
+            if (receiverId != null && !receiverId.IsUser(_clientService.Options.MyId))
             {
-                var popup = new GiftMessagePopup(_clientService, upgraded.Gift, _sendGiftTo);
+                chat = await _clientService.GetChatFromMessageSenderAsync(receiverId);
+
+                var popup = new GiftMessagePopup(_clientService, upgraded.Gift, receiverId);
 
                 var confirm = await _navigationService.ShowPopupAsync(popup);
                 if (confirm != ModalPopupResult.Primary)
@@ -2568,7 +2617,7 @@ namespace Telegram.Views.Stars.Popups
                 isPrivate = popup.IsPrivate;
             }
 
-            var response = await TransferGiftPopup.BuyAsync(_clientService, _navigationService, upgraded.Gift, chat, _sendGiftTo ?? _clientService.MyId, text, isPrivate);
+            var response = await TransferGiftPopup.BuyAsync(_clientService, _navigationService, upgraded.Gift, chat, receiverId ?? _clientService.MyId, text, isPrivate);
             if (response is Ok)
             {
                 // Sent on-chain: the gift is not sold until the transaction lands, and the toasts
@@ -2579,6 +2628,8 @@ namespace Telegram.Views.Stars.Popups
             else if (response is GiftResaleResultOk)
             {
                 _aggregator.Publish(new UpdateGiftIsSold(_gift.ReceivedGiftId));
+
+                _completed = true;
                 Hide(ModalPopupResult.Primary);
 
                 if (chat != null)

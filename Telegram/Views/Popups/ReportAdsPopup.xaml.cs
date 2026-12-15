@@ -26,25 +26,30 @@ namespace Telegram.Views.Popups
 
     public sealed partial class ReportAdsPopup : ModalPopup
     {
-        private readonly DialogViewModel _viewModel;
         private readonly IClientService _clientService;
         private readonly INavigationService _navigationService;
-        private readonly long _chatId;
-        private readonly long _messageId;
+
+        // The request for an option, and what follows a report that took the ad away.
+        private readonly Func<byte[], Function> _report;
+        private readonly Action _removed;
 
         private readonly Stack<ReportAdsSelection> _history = new();
         private ReportAdsSelection _selection;
 
         public ReportAdsPopup(DialogViewModel viewModel, long chatId, long messageId, ReportOption option)
+            : this(viewModel, id => new ReportChatSponsoredMessage(chatId, messageId, id), () => viewModel.SponsoredMessage = null, option)
+        {
+        }
+
+        public ReportAdsPopup(ViewModelBase viewModel, Func<byte[], Function> report, Action removed, ReportOption option)
         {
             InitializeComponent();
             XamlRoot = viewModel.XamlRoot;
 
-            _viewModel = viewModel;
             _clientService = viewModel.ClientService;
             _navigationService = viewModel.NavigationService;
-            _chatId = chatId;
-            _messageId = messageId;
+            _report = report;
+            _removed = removed;
 
             option ??= new ReportOption(Array.Empty<byte>(), Strings.ReportAd);
 
@@ -62,7 +67,7 @@ namespace Telegram.Views.Popups
                 _history.Push(_selection);
             }
 
-            var response = await _clientService.SendAsync(new ReportChatSponsoredMessage(_chatId, _messageId, option.Id));
+            var response = await _clientService.SendAsync(_report(option.Id));
 
             UpdateSelection(new ReportAdsSelection(option, response));
 
@@ -89,14 +94,14 @@ namespace Telegram.Views.Popups
             else if (selection.Result is ReportSponsoredResultAdsHidden)
             {
                 Hide();
-                _viewModel.SponsoredMessage = null;
+                _removed();
 
                 ToastPopup.Show(XamlRoot, Strings.AdHidden, ToastPopupIcon.AntiSpam);
             }
             else if (selection.Result is ReportSponsoredResultOk)
             {
                 Hide();
-                _viewModel.SponsoredMessage = null;
+                _removed();
 
                 ToastPopup.Show(XamlRoot, Strings.AdReported, ToastPopupIcon.AntiSpam);
             }

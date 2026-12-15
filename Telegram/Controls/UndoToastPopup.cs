@@ -176,7 +176,10 @@ namespace Telegram.Controls
             Undone?.Invoke(this, null);
         }
 
-        private void Close()
+        /// <summary>
+        /// Takes the toast down with neither event, for a caller that is done waiting for them.
+        /// </summary>
+        public void Close()
         {
             _undo.Click -= OnClick;
             _timer.Tick -= OnTick;

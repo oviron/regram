@@ -8,15 +8,18 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Telegram.Common;
 using Telegram.Controls;
 using Telegram.Converters;
 using Telegram.Services;
+using Telegram.Td;
 using Telegram.Td.Api;
 using Telegram.ViewModels;
 using Telegram.ViewModels.Supergroups;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Documents;
 
 namespace Telegram.Views.Popups
 {
@@ -36,6 +39,9 @@ namespace Telegram.Views.Popups
         private IList<MessageSender> _deleteAllMessages;
         private IList<MessageSender> _deleteAllReactions;
         private IList<MessageSender> _banUser;
+
+        private Task<CommunityMemberChats> _communityChats;
+        private bool _confirming;
 
         public DeleteMessagesPopup(IClientService clientService, Chat chat, MessageTopic topic, IList<MessageWithOwner> messages, IDictionary<MessageId, MessageProperties> properties)
         {
@@ -246,6 +252,20 @@ namespace Telegram.Views.Popups
             CanChangeInfo.IsEnabled = chat.Permissions.CanChangeInfo;
 
             UpdatePermissions();
+
+            // A member may own chats in the community, and banning them takes those out of it.
+            if (senders.Count == 1
+                && AdditionalRoot.Visibility == Visibility.Visible
+                && clientService.TryGetCommunity(chat, out Community community)
+                && community.CanBanMembers()
+                && community.CanEditChatList())
+            {
+                CommunityId = community.Id;
+                BanFromCommunityRoot.Visibility = Visibility.Visible;
+
+                _communityChats = GetCommunityChatsAsync();
+                UpdateCommunityChats();
+            }
         }
 
         public DeleteMessagesPopup(IClientService clientService, GroupCall groupCall, GroupCallMessage message)
@@ -323,6 +343,12 @@ namespace Telegram.Views.Popups
 
         public IList<MessageSender> BanUser => _banUser;
 
+        public IList<MessageSender> BanFromCommunity => BanFromCommunityCheck.IsChecked == true
+                    ? _senders
+                    : Array.Empty<MessageSender>();
+
+        public long CommunityId { get; }
+
         public IList<MessageSender> ReportSpam => _reportSpam;
 
         public IList<MessageSender> DeleteAllMessages => _deleteAllMessages;
@@ -332,6 +358,82 @@ namespace Telegram.Views.Popups
         public ChatMemberStatus SelectedStatus => PermissionsPanel.Visibility == Visibility.Collapsed
                     ? new ChatMemberStatusBanned()
                     : ViewModel.SelectedStatus;
+
+        private async Task<CommunityMemberChats> GetCommunityChatsAsync()
+        {
+            var response = await _clientService.SendAsync(new GetCommunityMemberChats(CommunityId, _senders[0]));
+            return response as CommunityMemberChats;
+        }
+
+        private async void UpdateCommunityChats()
+        {
+            var chats = await _communityChats;
+            if (chats == null || chats.JoinedChatIds.Count == 0)
+            {
+                return;
+            }
+
+            var formatted = ClientEx.ParseMarkdown(Locale.Declension(Strings.R.CommunityBanFromCommunityInfo, chats.JoinedChatIds.Count));
+            var text = formatted.Text;
+
+            var offset = 0;
+            var length = text.Length;
+
+            if (formatted.Entities.Count > 0)
+            {
+                offset = formatted.Entities[0].Offset;
+                length = formatted.Entities[0].Length;
+            }
+
+            var hyperlink = new Hyperlink();
+            hyperlink.Inlines.Add(new Run { Text = text.Substring(offset, length) });
+            hyperlink.UnderlineStyle = UnderlineStyle.None;
+            hyperlink.Click += CommunityChats_Click;
+
+            BanFromCommunityInfo.Inlines.Add(new Run { Text = text.Substring(0, offset) });
+            BanFromCommunityInfo.Inlines.Add(hyperlink);
+            BanFromCommunityInfo.Inlines.Add(new Run { Text = text.Substring(offset + length) });
+            BanFromCommunityInfo.Visibility = Visibility.Visible;
+        }
+
+        private async void CommunityChats_Click(Hyperlink sender, HyperlinkClickEventArgs args)
+        {
+            var chats = await _communityChats;
+            var popup = new CommunityBanPopup(_clientService, _senders[0], chats.JoinedChatIds, CommunityBanMode.Joined);
+
+            await popup.ShowAsync(XamlRoot);
+        }
+
+        private async void OnPrimaryButtonClick(ModalPopup sender, ModalPopupButtonClickEventArgs args)
+        {
+            if (BanFromCommunityCheck.IsChecked != true)
+            {
+                return;
+            }
+
+            // The buttons stay live while the deferral is pending.
+            if (_confirming)
+            {
+                args.Cancel = true;
+                return;
+            }
+
+            _confirming = true;
+
+            var deferral = args.GetDeferral();
+
+            var chats = await _communityChats;
+            if (chats?.OwnedChatIds.Count > 0)
+            {
+                var popup = new CommunityBanPopup(_clientService, _senders[0], chats.OwnedChatIds, CommunityBanMode.ConfirmOwned);
+
+                var confirm = await popup.ShowAsync(XamlRoot);
+                args.Cancel = confirm != ModalPopupResult.Primary;
+            }
+
+            _confirming = false;
+            deferral.Complete();
+        }
 
         private void ReportSpam_Expanded(object sender, EventArgs e)
         {

@@ -17,10 +17,12 @@ using Telegram.ViewModels;
 using Telegram.ViewModels.Authorization;
 using Telegram.ViewModels.Business;
 using Telegram.ViewModels.Chats;
+using Telegram.ViewModels.Communities;
 using Telegram.ViewModels.Create;
 using Telegram.ViewModels.Delegates;
 using Telegram.ViewModels.Folders;
 using Telegram.ViewModels.Grams;
+using Telegram.ViewModels.News;
 using Telegram.ViewModels.Payments;
 using Telegram.ViewModels.Premium;
 using Telegram.ViewModels.Settings;
@@ -32,11 +34,13 @@ using Telegram.Views;
 using Telegram.Views.Authorization;
 using Telegram.Views.Business;
 using Telegram.Views.Chats;
+using Telegram.Views.Communities;
 using Telegram.Views.Create;
 using Telegram.Views.Folders;
 using Telegram.Views.Folders.Popups;
 using Telegram.Views.Grams;
 using Telegram.Views.Host;
+using Telegram.Views.News;
 using Telegram.Views.Payments;
 using Telegram.Views.Popups;
 using Telegram.Views.Premium.Popups;
@@ -88,6 +92,13 @@ namespace Telegram
 
             SetApplicationTheme(NightModeService.Current.GetCalculatedApplicationTheme());
             InitializeComponent();
+
+#if WINUI3
+            // Records only during the passes before XAML gives up on a layout cycle, so it costs
+            // nothing otherwise: each element's measure and arrange, to OutputDebugString, ETW and
+            // the stowed exceptions the crash report carries.
+            DebugSettings.LayoutCycleTracingLevel = AppSettings.Diagnostics.LayoutCycleTracing ? LayoutCycleTracingLevel.High : LayoutCycleTracingLevel.None;
+#endif
         }
 
         protected override void OnWindowActivated(WindowContext window, bool active)
@@ -185,11 +196,12 @@ namespace Telegram
             var update = activeSession.Resolve<ICloudUpdateService>();
             var service = activeSession.Resolve<IClientService>();
 
+            var commandLine = GetCommandLine(args);
             var state = await service.GetAuthorizationStateAsync();
 
             if (args is not ShareTargetActivatedEventArgs share)
             {
-                window.Activate(args, navigation, state);
+                window.Activate(args, commandLine, navigation, state);
 
                 _ = Task.Run(() => OnStartSync(startKind, update));
 
@@ -203,6 +215,25 @@ namespace Telegram
             {
                 sharePage.Activate(share, navigation, state);
             }
+        }
+
+        // The operation is a proxy into the process that launched the app, which is only held
+        // alive until the activation handler returns: it can't be read past an await.
+        private static string GetCommandLine(IActivatedEventArgs args)
+        {
+            if (args is CommandLineActivatedEventArgs commandLine)
+            {
+                try
+                {
+                    return commandLine.Operation.Arguments;
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error(ex);
+                }
+            }
+
+            return null;
         }
 
 #if WINUI3
@@ -355,10 +386,7 @@ namespace Telegram
             Logger.Info("OnResuming");
 
             // #1225: Will this work? No one knows.
-            foreach (var network in LifetimeService.Current.ResolveAll<INetworkService>())
-            {
-                network.Reconnect();
-            }
+            LifetimeService.Current.Network.Reconnect();
 
             //foreach (var client in TLContainer.Current.ResolveAll<IClientService>())
             //{
@@ -490,6 +518,7 @@ namespace Telegram
                 BusinessChatLinksPage businessChatLinksPage => session.Resolve<BusinessChatLinksViewModel, IBusinessChatLinksDelegate>(businessChatLinksPage),
 
                 RevenuePage => session.Resolve<RevenueViewModel>(),
+                NewsPage => session.Resolve<NewsViewModel>(),
 
                 PaymentFormPage => session.Resolve<PaymentFormViewModel>(),
                 MessageStatisticsPage => session.Resolve<MessageStatisticsViewModel>(),
@@ -507,9 +536,16 @@ namespace Telegram
                 ChooseChatsPopup => session.Resolve<ChooseChatsViewModel>(),
                 ChooseSoundPopup => session.Resolve<ChooseSoundViewModel>(),
                 ChatNotificationsPopup => session.Resolve<ChatNotificationsViewModel>(),
+                CommunityPopup => session.Resolve<CommunityViewModel>(),
+                CommunityEditPage => session.Resolve<CommunityEditViewModel>(),
+                CommunityAdministratorsPage => session.Resolve<CommunityAdministratorsViewModel>(),
+                CommunityBannedPage => session.Resolve<CommunityBannedViewModel>(),
+                CommunityRequestsPopup => session.Resolve<CommunityRequestsViewModel>(),
                 CreateChatPhotoPopup => session.Resolve<CreateChatPhotoViewModel>(),
                 PromoPopup => session.Resolve<PromoViewModel>(),
                 StarsPage => session.Resolve<StarsViewModel>(),
+                GiftMarketPage giftMarketPage => session.Resolve<GiftMarketViewModel, IGiftMarketDelegate>(giftMarketPage),
+                ResoldGiftsPopup resoldGiftsPopup => session.Resolve<GiftMarketViewModel, IGiftMarketDelegate>(resoldGiftsPopup),
                 GramsPage => session.Resolve<GramsViewModel>(),
                 BuyPopup => session.Resolve<BuyViewModel>(),
                 PayPopup => session.Resolve<PayViewModel>(),

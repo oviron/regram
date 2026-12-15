@@ -35,6 +35,7 @@ namespace Telegram.Controls.Chats
         ServiceForumTopic,
         ServicePhoto,
         ServiceBirthdate,
+        ServiceChatAddedToCommunity,
         ServiceBackground,
         ServiceGift,
         ServiceGiftCode,

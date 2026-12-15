@@ -7,6 +7,7 @@
 
 using System;
 using System.Threading.Tasks;
+using Telegram.Common;
 using Windows.Graphics.Imaging;
 using Windows.Storage;
 
@@ -34,7 +35,8 @@ namespace Telegram.Entities
         {
             try
             {
-                using (var source = await file.OpenReadAsync())
+                var source = await file.OpenReadAsync();
+                using (new ImageHelper.StreamScope(source))
                 {
                     var bitmap = await BitmapDecoder.CreateAsync(source);
                     if (bitmap.PixelWidth >= 20 * bitmap.PixelHeight || bitmap.PixelHeight >= 20 * bitmap.PixelWidth)

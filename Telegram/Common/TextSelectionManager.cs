@@ -137,6 +137,12 @@ namespace Telegram.Common
             _pointerReleased = new PointerEventHandler(OnPointerReleased);
             _pointerCaptureLost = new PointerEventHandler(OnPointerCaptureLost);
 
+            // FocusManager.LostFocus is a STATIC event; if we unload mid-selection we'd
+            // leak the subscription (and this whole control), so always unhook on unload.
+            // Kept through Detach, which an owner may call as it unloads: XAML still invokes a
+            // handler removed while its event is being raised, and the projection then throws.
+            _owner.Unloaded += OnUnloaded;
+
             Attach(root);
         }
 
@@ -160,10 +166,7 @@ namespace Telegram.Common
             _root.AddHandler(UIElement.PointerMovedEvent, _pointerMoved, true);
             _root.AddHandler(UIElement.PointerReleasedEvent, _pointerReleased, true);
             _root.AddHandler(UIElement.PointerCaptureLostEvent, _pointerCaptureLost, true);
-            // FocusManager.LostFocus is a STATIC event; if we unload mid-selection we'd
-            // leak the subscription (and this whole control), so always unhook on unload.
             _owner.KeyDown += OnKeyDown;
-            _owner.Unloaded += OnUnloaded;
 
             if (_handleContextMenu)
             {
@@ -245,7 +248,6 @@ namespace Telegram.Common
             }
 
             _owner.KeyDown -= OnKeyDown;
-            _owner.Unloaded -= OnUnloaded;
             root.RemoveHandler(UIElement.PointerPressedEvent, _pointerPressed);
             root.RemoveHandler(UIElement.PointerMovedEvent, _pointerMoved);
             root.RemoveHandler(UIElement.PointerReleasedEvent, _pointerReleased);
@@ -614,7 +616,7 @@ namespace Telegram.Common
 
         private void OnGotFocus(object sender, FocusManagerGotFocusEventArgs e)
         {
-            if (e.NewFocusedElement is RichEditBox or TextBox or RichEditorView)
+            if (e.NewFocusedElement is TextBox or RichEditorView)
             {
                 ClearSelection();
             }

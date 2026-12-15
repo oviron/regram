@@ -10,6 +10,7 @@ using Telegram.Common;
 using Telegram.Controls.Media;
 using Telegram.Converters;
 using Telegram.Services;
+using Telegram.Services.Wallet;
 using Telegram.Td.Api;
 using Telegram.Views.Wallet;
 using Windows.Foundation;
@@ -41,11 +42,31 @@ namespace Telegram.Controls.Cells
             _received = Resources["AmountReceivedBrush"] as Brush;
         }
 
+        private TonWalletTransaction _transaction;
+        private bool _awaitingPayout;
+
         public void UpdateInfo(IClientService clientService, TonWalletTransaction transaction)
         {
+            _transaction = transaction;
+
             if (WalletHelper.GiftMarketActivity.TryGet(transaction.Type, out var activity))
             {
                 UpdateGiftMarket(clientService, transaction, activity);
+                return;
+            }
+            else if (transaction.Type is TonWalletTransactionTypeStakingDeposit deposit)
+            {
+                UpdateStaking(clientService, transaction, Icons.ArrowCircleUpFilled, 5, Strings.WalletStakingDeposit, deposit.Amount);
+                return;
+            }
+            else if (transaction.Type is TonWalletTransactionTypeStakingWithdrawal withdrawal)
+            {
+                UpdateStaking(clientService, transaction, Icons.ArrowCircleDownFilled, 3, Strings.WalletStakingWithdrawal, withdrawal.Amount);
+                return;
+            }
+            else if (transaction.Type is TonWalletTransactionTypeStakingWithdrawalRequest)
+            {
+                UpdateStaking(clientService, transaction, Icons.ArrowCircleDownFilled, 3, Strings.WalletStakingRowRequested, 0);
                 return;
             }
 
@@ -125,6 +146,51 @@ namespace Telegram.Controls.Cells
             }
 
             UpdateDate(transaction);
+        }
+
+        private void UpdateStaking(IClientService clientService, TonWalletTransaction transaction, string glyph, long colorId, string subtitle, long amount)
+        {
+            Title.Text = Strings.WalletStakingRowTitle;
+            Photo.Source = ProfilePictureSourceText.GetGlyph(glyph, colorId);
+
+            Subtitle.Text = transaction.State is TonWalletTransactionStateFailed
+                ? Strings.WalletFailedTransfer
+                : subtitle;
+
+            UpdateNft(clientService, null);
+            UpdateAmount(amount);
+            UpdateDate(transaction);
+        }
+
+        /// <summary>
+        /// What was unstaked and is still to come back counts down to it, in place of the date.
+        /// </summary>
+        public void UpdatePayout(WalletState state)
+        {
+            if (_transaction == null)
+            {
+                return;
+            }
+
+            var awaiting = WalletHelper.IsAwaitingPayout(state, _transaction);
+            if (awaiting)
+            {
+                var left = WalletHelper.StakingTimeLeft(state.Staking);
+
+                Date.Text = left > TimeSpan.Zero
+                    ? string.Format(Strings.WalletStakingReturningIn, WalletHelper.StakingCountdown(left))
+                    : Strings.WalletStakingReturningSoon;
+            }
+            else if (_awaitingPayout)
+            {
+                UpdateDate(_transaction);
+            }
+
+            if (_awaitingPayout != awaiting)
+            {
+                _awaitingPayout = awaiting;
+                PayoutBadge.Visibility = awaiting ? Visibility.Visible : Visibility.Collapsed;
+            }
         }
 
         private void UpdateDate(TonWalletTransaction transaction)
@@ -272,6 +338,7 @@ namespace Telegram.Controls.Cells
                 // that failed.
                 AmountInteger.Text = string.Empty;
                 AmountFraction.Text = string.Empty;
+                AmountGlyph.Text = string.Empty;
                 return;
             }
 

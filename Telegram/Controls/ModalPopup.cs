@@ -806,7 +806,25 @@ namespace Telegram.Controls
             }
 
             SaveFocus();
-            MoveFocus();
+
+            try
+            {
+                MoveFocus();
+            }
+            catch
+            {
+                // XAML can run this layout pass from inside a focus change, and refuses to move
+                // focus again until it is over.
+                this.PostOnUIThread(MoveFocusIfOpen);
+            }
+        }
+
+        private void MoveFocusIfOpen()
+        {
+            if (_isOpen && !ContainsFocus())
+            {
+                MoveFocus();
+            }
         }
 
         /// <summary>
@@ -947,7 +965,7 @@ namespace Telegram.Controls
                 // A control that makes its own use of Enter keeps it.
                 var focused = FocusManagerEx.TryGetFocusedElement(XamlRoot);
                 if (DefaultButton == ModalPopupButton.Primary
-                    || focused is null or (not TextBox and not RichEditBox and not RichEditorView and not Button and not MenuFlyoutItem))
+                    || focused is null or (not TextBox and not RichEditorView and not Button and not MenuFlyoutItem))
                 {
                     InvokeButton(ModalPopupButton.Primary);
                     args.Handled = true;
@@ -1478,13 +1496,19 @@ namespace Telegram.Controls
         }
 
         /// <summary>
+        /// A popup that draws its own title row instead of setting Title returns that title, and
+        /// calls UpdateAutomationName when it changes.
+        /// </summary>
+        protected virtual string AutomationName => Title as string;
+
+        /// <summary>
         /// What Narrator reads the dialog out by. The title if there is one, and otherwise the
         /// subtitle cut short, which is ContentDialog's fallback to its content's plain text -
         /// see ContentDialog::GetPlainText, which truncates the same way.
         /// </summary>
-        private void UpdateAutomationName()
+        protected void UpdateAutomationName()
         {
-            var name = Title as string;
+            var name = AutomationName;
             name ??= string.Empty;
 
             // TODO: truncate?

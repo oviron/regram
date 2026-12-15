@@ -1308,7 +1308,8 @@ namespace Telegram.ViewModels
                 var panel = field.ItemsStackPanel;
                 if (panel != null && panel.FirstVisibleIndex >= 0 && panel.FirstVisibleIndex < Items.Count && Items.Count > 0)
                 {
-                    for (int i = panel.FirstVisibleIndex; i <= panel.LastVisibleIndex; i++)
+                    // Until the next layout pass the panel still counts the rows just removed.
+                    for (int i = panel.FirstVisibleIndex; i <= panel.LastVisibleIndex && i < Items.Count; i++)
                     {
                         var item = Items[i];
                         if (item.Id == 0 || item.IsUpgradedFrom)
@@ -1569,6 +1570,67 @@ namespace Telegram.ViewModels
             {
                 await LoadNextSliceAsync(loadMore);
             }
+
+            await AddSponsoredMessagesAsync();
+        }
+
+        /// <summary>
+        /// Opens the chat on a post already at hand, which is shown at once, and loads the history
+        /// around it: the first slice of a chat never opened before can be a long time coming.
+        /// </summary>
+        /// <param name="preview">The post's messages in increasing identifier order.</param>
+        private async Task LoadPreviewAsync(long messageId, IReadOnlyList<Message> preview)
+        {
+            var chat = _chat;
+
+            _loadingSlice = true;
+            IsOldestSliceLoaded = null;
+            IsNewestSliceLoaded = null;
+            IsLoading = true;
+
+            var messages = await Task.Run(() => new MessageCollection(this, null, preview.Reverse(), false, Type));
+            if (_chat?.Id != chat.Id || _navigatedFrom)
+            {
+                _loadingSlice = false;
+                return;
+            }
+
+            _groupedMessages.Clear();
+
+            SetFollowingEnd(false);
+            ProcessMessages(chat, messages);
+
+            HistoryField?.ReleaseAnchor();
+            Items.ReplaceSlice(messages);
+
+            NotifyInitialized();
+
+            IsNewestSliceLoaded = IsEndReached();
+
+            if (Items.TryGetValue(GetKey(chat.Id, messageId), out MessageViewModel message))
+            {
+                HistoryField?.ScrollToItem(message, VerticalAlignment.Center, new MessageBubbleHighlightOptions(messageId, null, 0, string.Empty), disableAnimation: true);
+            }
+            else
+            {
+                HistoryField?.Resume();
+            }
+
+            _loadingSlice = false;
+            IsLoading = false;
+            MessagesLoaded?.Invoke(this, new MessagesLoadedEventArgs(PanelScrollingDirection.None));
+
+            ShowBroadcastGroupSuggestion(chat);
+            PinnedMessages.LoadSlice(messageId);
+
+            await LoadNextSliceAsync(PanelScrollingDirection.Backward);
+
+            if (IsNewestSliceLoaded is not true)
+            {
+                await LoadNextSliceAsync(PanelScrollingDirection.Forward);
+            }
+
+            UpdateDetectedLanguage();
 
             await AddSponsoredMessagesAsync();
         }
@@ -2354,6 +2416,13 @@ namespace Telegram.ViewModels
 
                     Items.UpdateMessageAlbum(group.Item1);
 
+                    // Older messages of the album take over its id. Not while one of them is being
+                    // sent: its id is still changing, and the caller moves the bubble afterwards.
+                    if (!returnAlbumRoot && group.Item1.Id != group.Item2)
+                    {
+                        Delegate?.UpdateMessageSendSucceeded(group.Item2, group.Item1);
+                    }
+
                     Handle(new UpdateMessageContent(group.Item1.ChatId, group.Item2, group.Item1.Content));
                     Handle(new UpdateMessageEdited(group.Item1.ChatId, group.Item2, group.Item1.EditDate, group.Item1.ReplyMarkup));
                     Handle(new UpdateMessageInteractionInfo(group.Item1.ChatId, group.Item2, group.Item1.InteractionInfo));
@@ -2485,7 +2554,14 @@ namespace Telegram.ViewModels
                 return;
             }
 
-            NavigationService.GoBack();
+            if (NavigationService.CanGoBack)
+            {
+                NavigationService.GoBack();
+            }
+            else if (Window is { IsInMainView: false } window)
+            {
+                window.Close();
+            }
         }
 
         protected override async Task OnNavigatedToAsync(object parameter, NavigationMode mode, NavigationState state)
@@ -2672,7 +2748,15 @@ namespace Telegram.ViewModels
                 state.TryRemove("highlight", out TextQuote quote);
                 state.TryRemove("checklist_task_id", out int checklistTaskId);
                 state.TryRemove("poll_option_id", out string pollOptionId);
-                LoadMessageSliceAsync(null, navigation, highlight: quote, checklistTaskId: checklistTaskId, pollOptionId: pollOptionId);
+
+                if (Type == DialogType.History && state.TryRemove("preview", out IReadOnlyList<Message> preview) && preview.Count > 0)
+                {
+                    LoadPreviewAsync(navigation, preview);
+                }
+                else
+                {
+                    LoadMessageSliceAsync(null, navigation, highlight: quote, checklistTaskId: checklistTaskId, pollOptionId: pollOptionId);
+                }
             }
             else if (state.TryRemove("prepared_message", out Function preparedMessage))
             {
@@ -2684,61 +2768,50 @@ namespace Telegram.ViewModels
             }
             else
             {
-                var status = ClientService.GetChatMemberStatus(chat, out _);
-                if (status is ChatMemberStatusLeft)
+                var details = GetCurrentDetails();
+
+                // Read, not consumed: the chat may well be closed again before it has settled
+                // anywhere worth recording, and this is then still the best answer there is.
+                bool TryGet(out long lastVisibleId)
                 {
-                    Logger.Debug(string.Format("{0} - Loading messages from zero", chat.Id));
-                    LoadMessageSliceAsync(null, long.MaxValue, VerticalAlignment.Top);
+                    var a = Settings.Chats.TryGet(chat.Id, details.TopicId, ChatSetting.ReadInboxMaxId, out long readInboxMaxId);
+                    var b = Settings.Chats.TryGet(chat.Id, details.TopicId, ChatSetting.Index, out lastVisibleId);
+
+                    if (!a || !b)
+                    {
+                        return false;
+                    }
+
+                    return readInboxMaxId == details.LastReadInboxMessageId;
                 }
-                else
+
+                if (TryGet(out long lastVisibleId))
                 {
-                    var details = GetCurrentDetails();
-
-                    // Read, not consumed: the chat may well be closed again before it has settled
-                    // anywhere worth recording, and this is then still the best answer there is.
-                    bool TryGet(out long lastVisibleId)
+                    if (Settings.Chats.TryGet(chat.Id, details.TopicId, ChatSetting.Pixel, out double pixel))
                     {
-                        var a = Settings.Chats.TryGet(chat.Id, details.TopicId, ChatSetting.ReadInboxMaxId, out long readInboxMaxId);
-                        var b = Settings.Chats.TryGet(chat.Id, details.TopicId, ChatSetting.Index, out lastVisibleId);
-                        var c = Settings.Chats.TryGet(chat.Id, details.TopicId, ChatSetting.LastMessageId, out long lastMessageId);
-
-                        if (!a || !b)
-                        {
-                            return false;
-                        }
-
-                        if (readInboxMaxId != details.LastReadInboxMessageId)
-                        {
-                            return false;
-                        }
-
-                        if (lastVisibleId == lastMessageId)
-                        {
-                            return lastMessageId == details.LastMessageId;
-                        }
-
-                        return true;
+                        Logger.Info(string.Format("{0} - Loading messages from specific pixel", chat.Id));
+                        LoadMessageSliceAsync(null, lastVisibleId, VerticalAlignment.Bottom, pixel);
                     }
-
-                    if (TryGet(out long lastVisibleId))
+                    else
                     {
-                        if (Settings.Chats.TryGet(chat.Id, details.TopicId, ChatSetting.Pixel, out double pixel))
-                        {
-                            Logger.Info(string.Format("{0} - Loading messages from specific pixel", chat.Id));
-                            LoadMessageSliceAsync(null, lastVisibleId, VerticalAlignment.Bottom, pixel);
-                        }
-                        else
-                        {
-                            Logger.Info(string.Format("{0} - Loading messages from specific id, pixel missing", chat.Id));
-                            LoadMessageSliceAsync(null, lastVisibleId, VerticalAlignment.Bottom);
-                        }
+                        Logger.Info(string.Format("{0} - Loading messages from specific id, pixel missing", chat.Id));
+                        LoadMessageSliceAsync(null, lastVisibleId, VerticalAlignment.Bottom);
                     }
-                    else /*if (chat.UnreadCount > 0)*/
-                    {
-                        // The read marker has moved on since, so the position describes a place
-                        // the user has already been past. Nothing will make it valid again.
-                        Settings.Chats.Clear(chat.Id, details.TopicId);
+                }
+                else /*if (chat.UnreadCount > 0)*/
+                {
+                    // The read marker has moved on since, so the position describes a place
+                    // the user has already been past. Nothing will make it valid again.
+                    Settings.Chats.Clear(chat.Id, details.TopicId);
 
+                    var status = ClientService.GetChatMemberStatus(chat, out _);
+                    if (status is ChatMemberStatusLeft)
+                    {
+                        Logger.Info(string.Format("{0} - Loading messages from zero", chat.Id));
+                        LoadMessageSliceAsync(null, long.MaxValue, VerticalAlignment.Top);
+                    }
+                    else
+                    {
                         Logger.Info(string.Format("{0} - Loading messages from LastReadInboxMessageId: {1}", chat.Id, chat.LastReadInboxMessageId));
                         LoadMessageSliceAsync(null, details.LastReadInboxMessageId, VerticalAlignment.Top);
                     }
@@ -2761,6 +2834,8 @@ namespace Telegram.ViewModels
 
             _joiningChat = false;
             _joinRequestSent = false;
+            _changingNewsMembership = false;
+            _fromNews = state != null && state.TryGet("from_news", out bool fromNews) && fromNews;
 
             if (chat.Type is ChatTypePrivate privata)
             {
@@ -2817,6 +2892,12 @@ namespace Telegram.ViewModels
             {
                 var item = ClientService.GetSupergroup(super.SupergroupId);
                 var cache = ClientService.GetSupergroupFull(super.SupergroupId);
+
+                // The account is being closed, and everything it knew has been cleared.
+                if (item == null)
+                {
+                    return;
+                }
 
                 Delegate?.UpdateSupergroup(chat, item, cache);
                 Delegate?.UpdateSupergroupEmptyState(chat, item);
@@ -3644,6 +3725,12 @@ namespace Telegram.ViewModels
 
                 if (carrier.Forwarding == null)
                 {
+                    // Nothing to send at all: pressing enter on an empty composer goes to the bottom.
+                    if (!applied)
+                    {
+                        ScrollToBottom();
+                    }
+
                     return true;
                 }
 
@@ -4029,7 +4116,9 @@ namespace Telegram.ViewModels
 
         #region Join channel
 
-        public async void JoinChannel()
+        // For News, a channel is joined hidden from the chat lists, which is how TDLib joins one
+        // for the newsfeed only.
+        public async void JoinChannel(bool news)
         {
             var chat = _chat;
             if (chat == null)
@@ -4040,7 +4129,11 @@ namespace Telegram.ViewModels
             _joiningChat = true;
             UpdateFooter();
 
-            var response = await ClientService.SendAsync(new JoinChat(chat.Id));
+            Function request = news
+                ? new ToggleChatIsHiddenFromChatLists(chat.Id, true)
+                : new JoinChat(chat.Id);
+
+            var response = await ClientService.SendAsync(request);
 
             _joiningChat = false;
 
@@ -4048,6 +4141,11 @@ namespace Telegram.ViewModels
             {
                 _joinRequestSent |= response is ChatJoinResultRequestSent;
                 UpdateFooter();
+            }
+
+            if (response is ChatJoinResultSuccess && ClientService.TryGetSupergroup(chat, out Supergroup supergroup) && IsNewsChannel(supergroup))
+            {
+                ShowToast(string.Format(news ? Strings.ChannelAddedToNewsBulletin : Strings.ChannelAddedToChatsBulletin, chat.Title), ToastPopupIcon.FolderIn);
             }
 
             MessageHelper.HandleChatJoinResult(ClientService, NavigationService, chat.Id, chat.Type is ChatTypeSupergroup { IsChannel: true }, response);

@@ -8,6 +8,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using Telegram.Controls.Media;
 using Telegram.Td.Api;
 
 namespace Telegram.Common
@@ -613,6 +614,515 @@ namespace Telegram.Common
             var sb = new StringBuilder();
             AppendPlainText(rt, sb);
             return sb.ToString();
+        }
+
+        // =====================================================================
+        // GetPreviewText — the one-line summary shown in the chat list, in
+        // notifications and in reply headers
+        // =====================================================================
+
+        public const int PreviewTextLength = 150;
+
+        /// <summary>
+        /// Builds the summary of a rich message: blocks are joined by two spaces,
+        /// media and objects become a translated word, and the text stops at
+        /// <paramref name="maxLength"/>, checked at block and run boundaries.
+        /// With <paramref name="forceEmoji"/> the icon-font glyphs are replaced by
+        /// plain characters, for surfaces that cannot draw the icon font.
+        /// </summary>
+        public static FormattedText GetPreviewText(RichMessage message, bool forceEmoji, int maxLength = PreviewTextLength)
+        {
+            var builder = new PreviewBuilder(forceEmoji, maxLength);
+            if (message?.Blocks != null)
+            {
+                builder.AppendBlocks(message.Blocks);
+            }
+
+            return builder.ToFormattedText();
+        }
+
+        /// <summary>
+        /// The block whose picture stands for the message: the first video with a
+        /// file, otherwise the first photo, looking at the top level and inside
+        /// collages and slideshows only. Returns a <see cref="PageBlockVideo"/>, a
+        /// <see cref="PageBlockPhoto"/> or null.
+        /// </summary>
+        public static PageBlock GetPreviewMedia(RichMessage message)
+        {
+            if (message?.Blocks == null)
+            {
+                return null;
+            }
+
+            return (PageBlock)FindPreviewVideo(message.Blocks) ?? FindPreviewPhoto(message.Blocks);
+        }
+
+        private static PageBlockVideo FindPreviewVideo(Vector<PageBlock> blocks)
+        {
+            foreach (var block in blocks)
+            {
+                var video = block switch
+                {
+                    PageBlockVideo { Video: not null } x => x,
+                    PageBlockCollage { Blocks: not null } x => FindPreviewVideo(x.Blocks),
+                    PageBlockSlideshow { Blocks: not null } x => FindPreviewVideo(x.Blocks),
+                    _ => null
+                };
+
+                if (video != null)
+                {
+                    return video;
+                }
+            }
+
+            return null;
+        }
+
+        private static PageBlockPhoto FindPreviewPhoto(Vector<PageBlock> blocks)
+        {
+            foreach (var block in blocks)
+            {
+                var photo = block switch
+                {
+                    PageBlockPhoto { Photo: not null } x => x,
+                    PageBlockCollage { Blocks: not null } x => FindPreviewPhoto(x.Blocks),
+                    PageBlockSlideshow { Blocks: not null } x => FindPreviewPhoto(x.Blocks),
+                    _ => null
+                };
+
+                if (photo != null)
+                {
+                    return photo;
+                }
+            }
+
+            return null;
+        }
+
+        private sealed class PreviewBuilder
+        {
+            private const string Separator = "  ";
+
+            private readonly StringBuilder _text = new();
+            private readonly MutableVector<TextEntity> _entities = new();
+
+            private readonly bool _forceEmoji;
+            private readonly int _maxLength;
+
+            private bool _truncated;
+
+            public PreviewBuilder(bool forceEmoji, int maxLength)
+            {
+                _forceEmoji = forceEmoji;
+                _maxLength = maxLength;
+            }
+
+            public FormattedText ToFormattedText()
+            {
+                // Same length, so the entity offsets stay valid.
+                _text.Replace('\n', ' ');
+                return new FormattedText(_text.ToString(), _entities);
+            }
+
+            public void AppendBlocks(Vector<PageBlock> blocks)
+            {
+                for (int i = 0; i < blocks.Count && !_truncated; i++)
+                {
+                    var start = BeginItem(i);
+                    AppendBlock(blocks[i]);
+                    EndItem(start, i);
+                }
+            }
+
+            private void AppendBlock(PageBlock block)
+            {
+                switch (block)
+                {
+                    case PageBlockTitle title:
+                        AppendStyled(title.Title, new TextEntityTypeBold());
+                        break;
+                    case PageBlockHeader header:
+                        AppendStyled(header.Header, new TextEntityTypeBold());
+                        break;
+                    case PageBlockSubheader subheader:
+                        AppendStyled(subheader.Subheader, new TextEntityTypeBold());
+                        break;
+                    case PageBlockSectionHeading heading:
+                        AppendStyled(heading.Text, new TextEntityTypeBold());
+                        break;
+                    case PageBlockPullQuote pullQuote:
+                        AppendStyled(pullQuote.Text, new TextEntityTypeBold());
+                        break;
+                    case PageBlockParagraph paragraph:
+                        AppendRich(paragraph.Text);
+                        break;
+                    case PageBlockFooter footer:
+                        AppendRich(footer.Footer);
+                        break;
+                    case PageBlockKicker kicker:
+                        AppendRich(kicker.Kicker);
+                        break;
+                    case PageBlockPreformatted preformatted:
+                        AppendStyled(preformatted.Text, new TextEntityTypeCode());
+                        break;
+                    case PageBlockBlockQuote blockQuote when blockQuote.Blocks != null:
+                        AppendBlocks(blockQuote.Blocks);
+                        break;
+                    case PageBlockExpandableBlockQuote expandableBlockQuote when expandableBlockQuote.Blocks != null:
+                        AppendBlocks(expandableBlockQuote.Blocks);
+                        break;
+                    case PageBlockDetails details:
+                        AppendRich(details.Header);
+                        break;
+                    case PageBlockAuthorDate authorDate:
+                        AppendRich(authorDate.Author);
+                        break;
+                    case PageBlockMathematicalExpression:
+                        AppendFormula();
+                        break;
+                    case PageBlockMap map:
+                        _text.Append(Strings.Map);
+
+                        if (!IsEmpty(map.Caption?.Text))
+                        {
+                            _text.Append(Separator);
+                            AppendRich(map.Caption.Text);
+                        }
+                        break;
+                    case PageBlockList list when list.Items != null:
+                        AppendList(list.Items);
+                        break;
+                    case PageBlockTable table:
+                        AppendIcon(Icons.TableFilled14, "\u229E");
+
+                        if (IsEmpty(table.Caption))
+                        {
+                            _text.Append(Strings.AccDescrIVTable);
+                        }
+                        else
+                        {
+                            AppendRich(table.Caption);
+                        }
+                        break;
+                    case PageBlockAudio { Audio: not null } audio:
+                        AppendAudio(audio.Audio);
+                        break;
+                    case PageBlockDocument { Document: not null } document:
+                        _text.Append("\U0001F4CE ");
+                        _text.Append(string.IsNullOrEmpty(document.Document.FileName) ? Strings.AttachDocument : document.Document.FileName);
+                        break;
+                    case PageBlockCover cover:
+                        AppendBlock(cover.Cover);
+                        break;
+                    case PageBlockPhoto:
+                        _text.Append(Strings.AttachPhoto);
+                        break;
+                    case PageBlockVideo:
+                        _text.Append(Strings.AttachVideo);
+                        break;
+                    case PageBlockCollage:
+                        _text.Append(Strings.AccDescrCollage);
+                        break;
+                    case PageBlockSlideshow:
+                        _text.Append(Strings.AccDescrIVSlideshow);
+                        break;
+                    case PageBlockUnsupported:
+                        _text.Append(Strings.UnsupportedAttachment);
+                        break;
+                    case PageBlockButtonRow row when row.Buttons != null:
+                        for (int i = 0; i < row.Buttons.Count && !_truncated; i++)
+                        {
+                            var start = BeginItem(i);
+                            AppendRich(row.Buttons[i].Text);
+                            EndItem(start, i);
+                        }
+                        break;
+
+                    // TDLib keeps these apart from photos, videos and audio files, so
+                    // they get the words the chat list uses for the same media.
+                    case PageBlockAnimation:
+                        _text.Append(Strings.AttachGif);
+                        break;
+                    case PageBlockVoiceNote:
+                        _text.Append("\U0001F3A4 ");
+                        _text.Append(Strings.AttachAudio);
+                        break;
+                }
+            }
+
+            private void AppendList(Vector<PageBlockListItem> items)
+            {
+                for (int i = 0; i < items.Count && !_truncated; i++)
+                {
+                    var start = BeginItem(i);
+                    var item = items[i];
+
+                    // A value of 0 marks an unordered list.
+                    if (item.Value != 0)
+                    {
+                        var label = string.IsNullOrEmpty(item.Label) ? item.Value.ToString() : item.Label;
+                        _text.Append(label);
+
+                        if (label[label.Length - 1] != '.')
+                        {
+                            _text.Append('.');
+                        }
+
+                        _text.Append(' ');
+
+                        if (item.HasCheckbox)
+                        {
+                            AppendCheckbox(item.IsChecked);
+                        }
+                    }
+                    else if (item.HasCheckbox)
+                    {
+                        AppendCheckbox(item.IsChecked);
+                    }
+                    else
+                    {
+                        _text.Append("\u2022 ");
+                    }
+
+                    if (item.Blocks != null)
+                    {
+                        for (int j = 0; j < item.Blocks.Count && !_truncated; j++)
+                        {
+                            var blockStart = BeginItem(j);
+                            AppendBlock(item.Blocks[j]);
+                            EndItem(blockStart, j);
+                        }
+                    }
+
+                    EndItem(start, i);
+                }
+            }
+
+            private void AppendAudio(Audio audio)
+            {
+                if (!string.IsNullOrEmpty(audio.Title) && !string.IsNullOrEmpty(audio.Performer))
+                {
+                    _text.Append("\U0001F3B5 ");
+                    _text.Append(audio.Performer);
+                    _text.Append(" \u2013 ");
+                    _text.Append(audio.Title);
+                }
+                else if (!string.IsNullOrEmpty(audio.Title))
+                {
+                    _text.Append("\U0001F3B5 ");
+                    _text.Append(audio.Title);
+                }
+                else if (!string.IsNullOrEmpty(audio.FileName))
+                {
+                    _text.Append("\U0001F3B5 ");
+                    _text.Append(audio.FileName);
+                }
+            }
+
+            private void AppendFormula()
+            {
+                AppendIcon(Icons.MathFormulaFilled14, "fx");
+                _text.Append(Strings.AccDescrIVFormula);
+            }
+
+            private void AppendCheckbox(bool isChecked)
+            {
+                if (isChecked)
+                {
+                    AppendIcon(Icons.CheckboxCheckedFilled14, "\u2705");
+                }
+                else
+                {
+                    AppendIcon(Icons.CheckboxUncheckedFilled14, "\u2611\uFE0F");
+                }
+            }
+
+            private void AppendIcon(string glyph, string fallback)
+            {
+                _text.Append(_forceEmoji ? fallback : glyph);
+                _text.Append(' ');
+            }
+
+            private void AppendStyled(RichText text, TextEntityType type)
+            {
+                var start = _text.Length;
+                AppendRich(text);
+
+                if (_text.Length > start)
+                {
+                    _entities.Add(new TextEntity(start, _text.Length - start, type));
+                }
+            }
+
+            private void AppendRich(RichText text)
+            {
+                switch (text)
+                {
+                    case RichTextPlain plain:
+                        _text.Append(plain.Text);
+                        break;
+                    case RichTexts texts when texts.Texts != null:
+                        foreach (var child in texts.Texts)
+                        {
+                            AppendRich(child);
+                            Clip();
+
+                            if (_truncated)
+                            {
+                                break;
+                            }
+                        }
+                        break;
+                    case RichTextBold bold:
+                        AppendStyled(bold.Text, new TextEntityTypeBold());
+                        break;
+                    case RichTextItalic italic:
+                        AppendStyled(italic.Text, new TextEntityTypeItalic());
+                        break;
+                    case RichTextUnderline underline:
+                        AppendStyled(underline.Text, new TextEntityTypeUnderline());
+                        break;
+                    case RichTextStrikethrough strikethrough:
+                        AppendStyled(strikethrough.Text, new TextEntityTypeStrikethrough());
+                        break;
+                    case RichTextFixed fixedText:
+                        AppendStyled(fixedText.Text, new TextEntityTypeCode());
+                        break;
+                    case RichTextSpoiler spoiler:
+                        AppendStyled(spoiler.Text, new TextEntityTypeSpoiler());
+                        break;
+                    case RichTextUrl url:
+                        AppendStyled(url.Text, new TextEntityTypeTextUrl(url.Url ?? string.Empty));
+                        break;
+                    case RichTextEmailAddress emailAddress:
+                        AppendStyled(emailAddress.Text, new TextEntityTypeEmailAddress());
+                        break;
+                    case RichTextPhoneNumber phoneNumber:
+                        AppendStyled(phoneNumber.Text, new TextEntityTypePhoneNumber());
+                        break;
+                    case RichTextMathematicalExpression:
+                        AppendFormula();
+                        break;
+                    case RichTextButton button:
+                        AppendRich(button.Button?.Text);
+                        break;
+
+                    // Dropping these would cut words out of the sentence, so their
+                    // text is kept without the decoration.
+                    case RichTextCustomEmoji customEmoji when !string.IsNullOrEmpty(customEmoji.AlternativeText):
+                        var start = _text.Length;
+                        _text.Append(customEmoji.AlternativeText);
+                        _entities.Add(new TextEntity(start, _text.Length - start, new TextEntityTypeCustomEmoji(customEmoji.CustomEmojiId)));
+                        break;
+                    case RichTextMarked marked:
+                        AppendRich(marked.Text);
+                        break;
+                    case RichTextSubscript subscript:
+                        AppendRich(subscript.Text);
+                        break;
+                    case RichTextSuperscript superscript:
+                        AppendRich(superscript.Text);
+                        break;
+                    case RichTextDateTime dateTime:
+                        AppendRich(dateTime.Text);
+                        break;
+                    case RichTextMention mention:
+                        AppendRich(mention.Text);
+                        break;
+                    case RichTextHashtag hashtag:
+                        AppendRich(hashtag.Text);
+                        break;
+                    case RichTextCashtag cashtag:
+                        AppendRich(cashtag.Text);
+                        break;
+                    case RichTextBankCardNumber bankCardNumber:
+                        AppendRich(bankCardNumber.Text);
+                        break;
+                    case RichTextTonAddress tonAddress:
+                        AppendRich(tonAddress.Text);
+                        break;
+                    case RichTextBotCommand botCommand:
+                        AppendRich(botCommand.Text);
+                        break;
+                    case RichTextMentionName mentionName:
+                        AppendRich(mentionName.Text);
+                        break;
+                    case RichTextDiff diff:
+                        AppendRich(diff.Text);
+                        break;
+                    case RichTextReference reference:
+                        AppendRich(reference.Text);
+                        break;
+                    case RichTextReferenceLink referenceLink:
+                        AppendRich(referenceLink.Text);
+                        break;
+                    case RichTextAnchorLink anchorLink:
+                        AppendRich(anchorLink.Text);
+                        break;
+                }
+            }
+
+            private int BeginItem(int index)
+            {
+                var start = _text.Length;
+                if (index > 0)
+                {
+                    _text.Append(Separator);
+                }
+
+                return start;
+            }
+
+            private void EndItem(int start, int index)
+            {
+                // An item that added nothing takes its separator back.
+                if (index > 0 && _text.Length == start + Separator.Length)
+                {
+                    _text.Length = start;
+                }
+
+                Clip();
+            }
+
+            private void Clip()
+            {
+                if (_truncated || _text.Length < _maxLength)
+                {
+                    return;
+                }
+
+                var length = _maxLength;
+                if (char.IsHighSurrogate(_text[length - 1]))
+                {
+                    length--;
+                }
+
+                _text.Length = length;
+
+                for (int i = _entities.Count - 1; i >= 0; i--)
+                {
+                    var entity = _entities[i];
+                    if (entity.Offset >= length)
+                    {
+                        _entities.RemoveAt(i);
+                    }
+                    else if (entity.Offset + entity.Length > length)
+                    {
+                        // Half an emoji's alternative text would draw as the emoji.
+                        if (entity.Type is TextEntityTypeCustomEmoji)
+                        {
+                            _entities.RemoveAt(i);
+                        }
+                        else
+                        {
+                            entity.Length = length - entity.Offset;
+                        }
+                    }
+                }
+
+                _text.Append('\u2026');
+                _truncated = true;
+            }
         }
 
         // =====================================================================
@@ -2206,10 +2716,35 @@ namespace Telegram.Common
             return new FormattedText(text.ToString(), entities);
         }
 
+        /// <summary>
+        /// The text without the entities a message can't carry: what is selected in a rich message has
+        /// all those it is drawn with, and the ones that are client-only can't be sent.
+        /// </summary>
+        public static FormattedText GetMessageText(FormattedText text)
+        {
+            if (text?.Entities == null)
+            {
+                return text;
+            }
+
+            MutableVector<TextEntity> entities = null;
+
+            for (int i = text.Entities.Count - 1; i >= 0; i--)
+            {
+                if (!IsMessageEntity(text.Entities[i].Type))
+                {
+                    entities ??= new MutableVector<TextEntity>(text.Entities);
+                    entities.RemoveAt(i);
+                }
+            }
+
+            return entities != null ? new FormattedText(text.Text, entities) : text;
+        }
+
         // Entity types a message FormattedText can carry. Excludes the IV-only entities that Flatten can
-        // emit (subscript/superscript/marked/mathematical-expression/icon/button) — see the supported set
-        // in td_api (textEntityType*). Button is client-only on top of that: it exists nowhere in the
-        // schema, so it can never leave the client.
+        // emit (subscript/superscript/marked/mathematical-expression/icon/button/cached) — see the supported
+        // set in td_api (textEntityType*). They are client-only: none of them exists in the schema, so they
+        // can never leave the client.
         private static bool IsMessageEntity(TextEntityType type)
         {
             switch (type)
@@ -2220,6 +2755,7 @@ namespace Telegram.Common
                 case TextEntityTypeMathematicalExpression:
                 case TextEntityTypeIcon:
                 case TextEntityTypeButton:
+                case TextEntityTypeCached:
                     return false;
                 default:
                     return true;

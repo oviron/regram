@@ -11,6 +11,7 @@
                      PrimaryButtonStyle="{StaticResource DangerButtonStyle}"
                      PrimaryButtonText="Delete"
                      SecondaryButtonText="Cancel"
+                     PrimaryButtonClick="OnPrimaryButtonClick"
                      Padding="0,24,0,0">
 
     <controls:ModalPopup.Resources>
@@ -335,6 +336,18 @@
                         Click="PermissionsToggle_Click"
                         Style="{StaticResource AccentTextButtonStyle}"
                         Margin="-12,8,0,-8" />
+
+                <StackPanel x:Name="BanFromCommunityRoot"
+                            Visibility="Collapsed"
+                            Margin="0,16,0,0">
+                    <CheckBox x:Name="BanFromCommunityCheck"
+                              Content="{CustomResource CommunityBanFromCommunity}" />
+
+                    <TextBlock x:Name="BanFromCommunityInfo"
+                               Style="{StaticResource InfoCaptionTextBlockStyle}"
+                               Visibility="Collapsed"
+                               Margin="28,0,0,0" />
+                </StackPanel>
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

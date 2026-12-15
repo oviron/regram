@@ -33,6 +33,25 @@
                              Margin="0,0,10,0"
                              Grid.RowSpan="3" />
 
+    <!-- What was unstaked and is still to come back. -->
+    <Border x:Name="PayoutBadge"
+            Background="{ThemeResource AccentFillColorDefaultBrush}"
+            CornerRadius="8"
+            HorizontalAlignment="Left"
+            VerticalAlignment="Top"
+            Width="16"
+            Height="16"
+            Margin="22,22,0,0"
+            Visibility="Collapsed"
+            Grid.RowSpan="3">
+        <TextBlock Text="&#xEA33;"
+                   Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                   FontFamily="{StaticResource SymbolThemeFontFamily}"
+                   FontSize="12"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center" />
+    </Border>
+
     <TextBlock x:Name="Title"
                TextWrapping="NoWrap"
                TextTrimming="CharacterEllipsis"

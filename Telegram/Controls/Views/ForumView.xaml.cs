@@ -386,6 +386,12 @@ namespace Telegram.Controls.Views
                 return;
             }
 
+            // Swapping the template lays the list out on the spot, after the view model was cleared.
+            if (ViewModel == null)
+            {
+                return;
+            }
+
             _itemToSelector[topicId] = args.ItemContainer;
 
             if (args.ItemContainer.ContentTemplateRoot is ForumTopicVerticalCell vertical)

@@ -7,6 +7,7 @@
 
 using System;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using Windows.Devices.Input;
 using Windows.UI.Input;
 using Windows.UI.Xaml;
@@ -212,19 +213,31 @@ namespace Telegram.Common
                 if (ShouldStartMouseDrag(newMousePosition))
                 {
                     StopCheckingForMouseDrag(spPointer);
-
-                    try
-                    {
-                        _ = m_pOwnerNoRef.StartDragAsync(spPointerPoint);
-                    }
-                    catch
-                    {
-                        // All the remote procedure calls must be wrapped in a try-catch block
-                    }
+                    StartDrag(spPointerPoint);
                 }
             }
         }
 
+        private async void StartDrag(PointerPoint pointerPoint)
+        {
+            try
+            {
+                var operation = m_pOwnerNoRef.StartDragAsync(pointerPoint);
+                await operation;
+
+#if !NET9_0_OR_GREATER
+                // The operation holds proxies to the drag host. A finalized wrapper is released by whatever
+                // creates the next one on this thread, and inside a drag event XAML fails fast on the
+                // messages that remote call pumps.
+                await Task.Yield();
+                Marshal.FinalReleaseComObject(operation);
+#endif
+            }
+            catch
+            {
+                // All the remote procedure calls must be wrapped in a try-catch block
+            }
+        }
 
         private void HandlePointerReleasedEventArgs(object sender, PointerRoutedEventArgs args)
         {

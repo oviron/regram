@@ -2,10 +2,12 @@
 
 #include "RichMathSurface.g.h"
 
-#include "latex.h"
-#include "graphic_dwrite.h"
+#include "RichMathFont.h"
 
-#include <mutex>
+#include <tmath.h>
+
+#include <memory>
+#include <vector>
 
 namespace winrt::Telegram::Native::implementation
 {
@@ -27,8 +29,8 @@ namespace winrt::Telegram::Native::implementation
         // draws one without a bitmap in between. The caller is inside its own BeginDraw.
         void Draw(ID2D1RenderTarget* target, float x, float y, winrt::Windows::UI::Color foreground);
 
-        // The box tree of a parsed formula is not small, and this is held by an element that
-        // outlives the formula it shows, so it is released rather than waited for.
+        // A parsed formula is not small, and this is held by an element that outlives the formula
+        // it shows, so it is released rather than waited for.
         void Close();
 
     private:
@@ -39,14 +41,38 @@ namespace winrt::Telegram::Native::implementation
         static constexpr float TextSize = 18;
         static constexpr float LineSpace = TextSize * 0.25f;
 
-        // The parser keeps what it is doing in globals - the formula being built, the macros
-        // and colours a formula has defined - and every view in this app runs on its own
-        // thread, so one formula is parsed at a time.
-        static std::mutex s_parseMutex;
+        // Stands for the colour the formula is drawn with: the one of the text around it is only
+        // known then, and a formula carries its colours from the moment it is laid out.
+        static constexpr uint32_t Foreground = 0xfe010203;
 
-        std::unique_ptr<tex::TeXRender> m_render;
+        struct TextFont
+        {
+            std::string Family;
+            int32_t Style;
+            int32_t Size;
 
-        // Read after Close, so they are the object's own rather than the render's.
+            RichMathFont Font;
+        };
+
+        struct FormulaDeleter
+        {
+            void operator()(TMathFormula* formula) const
+            {
+                tmath_free(formula);
+            }
+        };
+
+        static TMathRect Measure(void* context, const uint8_t* family, size_t familyLength, int32_t style, int32_t size, const uint16_t* text, size_t textLength) noexcept;
+
+        const RichMathFont* FindTextFont(std::string_view family, int32_t style, int32_t size) const;
+
+        std::unique_ptr<TMathFormula, FormulaDeleter> m_formula;
+
+        // The ones the formula's words were measured with, and are drawn with.
+        std::vector<TextFont> m_textFonts;
+        winrt::hresult m_measureResult{ S_OK };
+
+        // Read after Close, so they are the object's own rather than the formula's.
         int32_t m_pixelWidth{ 0 };
         int32_t m_pixelHeight{ 0 };
         float m_baseline{ 0 };

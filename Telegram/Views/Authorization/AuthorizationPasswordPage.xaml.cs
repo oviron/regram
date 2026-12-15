@@ -63,6 +63,11 @@ namespace Telegram.Views.Authorization
                 case "PASSWORD_INVALID":
                     VisualUtilities.ShakeView(PrimaryInput);
                     break;
+                case "PASSWORD_WRONG":
+                    PrimaryInput.Focus(FocusState.Keyboard);
+                    PrimaryInput.SelectAll();
+                    VisualUtilities.ShakeView(PrimaryInput);
+                    break;
             }
         }
 

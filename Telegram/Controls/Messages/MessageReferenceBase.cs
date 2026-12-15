@@ -367,8 +367,8 @@ namespace Telegram.Controls.Messages
                 case MessageText text1:
                     SetTextTemplate(message, sender, text1, quote, manual, title, outgoing, white);
                     break;
-                case MessageRichMessage:
-                    SetRichMessageTemplate(message, sender, quote, manual, title, outgoing, white);
+                case MessageRichMessage richMessage:
+                    SetRichMessageTemplate(message, sender, richMessage, quote, manual, title, outgoing, white);
                     break;
                 case MessageAnimatedEmoji animatedEmoji:
                     SetAnimatedEmojiTemplate(message, sender, animatedEmoji, title, outgoing, white);
@@ -606,19 +606,30 @@ namespace Telegram.Controls.Messages
                 white);
         }
 
-        private void SetRichMessageTemplate(MessageViewModel message, MessageSender sender, FormattedText quote, bool manual, string title, bool outgoing, bool white)
+        private void SetRichMessageTemplate(MessageViewModel message, MessageSender sender, MessageRichMessage richMessage, FormattedText quote, bool manual, string title, bool outgoing, bool white)
         {
-            HideThumbnail();
-
             SetText(message.ClientService,
                 message,
                 outgoing,
                 sender,
                 title,
                 string.Empty,
-                quote,
+                quote ?? PageBlockHelper.GetPreviewText(richMessage.Message, false),
                 manual,
                 white);
+
+            switch (PageBlockHelper.GetPreviewMedia(richMessage.Message))
+            {
+                case PageBlockVideo video:
+                    UpdateThumbnail(message, video.Video.Thumbnail, video.Video.Minithumbnail, video.HasSpoiler);
+                    break;
+                case PageBlockPhoto photo:
+                    UpdateThumbnail(message, photo.Photo.GetSmall(), photo.Photo.Minithumbnail, photo.HasSpoiler);
+                    break;
+                default:
+                    HideThumbnail();
+                    break;
+            }
         }
 
         private void SetDiceTemplate(MessageViewModel message, MessageSender sender, MessageDice dice, string title, bool outgoing, bool white)

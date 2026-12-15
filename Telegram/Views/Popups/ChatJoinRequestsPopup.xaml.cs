@@ -63,12 +63,13 @@ namespace Telegram.Views.Popups
             {
                 var fullName = user.FullName();
 
-                var title = content.Children[1] as TextBlock;
+                var labels = content.Children[1] as Grid;
+                var title = labels.Children[0] as TextBlock;
                 title.Text = fullName;
 
-                var stack = content.Children[4] as StackPanel;
+                var stack = content.Children[2] as StackPanel;
                 var primary = stack.Children[0] as Button;
-                var secondary = stack.Children[1] as HyperlinkButton;
+                var secondary = stack.Children[1] as Button;
 
                 primary.Tag = request;
                 secondary.Tag = request;
@@ -86,29 +87,25 @@ namespace Telegram.Views.Popups
                 //}
                 //else if (args.Phase == 1)
                 //{
-                var time = content.Children[2] as TextBlock;
+                var time = labels.Children[1] as TextBlock;
                 time.Text = Formatter.DateExtended(request.Date);
 
                 // The visible date is abbreviated to fit the row ("Thu", "Aug 5"), which
                 // reads poorly, so the name spells it out instead.
                 var date = Formatter.LongDateAt(request.Date);
 
+                var subtitle = labels.Children[2] as TextBlock;
+
                 if (string.IsNullOrEmpty(request.Bio))
                 {
-                    var subtitle = content.Children[3] as TextBlock;
                     subtitle.Visibility = Visibility.Collapsed;
-
-                    Grid.SetRow(content.Children[4] as StackPanel, 1);
 
                     AutomationProperties.SetName(args.ItemContainer, fullName + ", " + date);
                 }
                 else
                 {
-                    var subtitle = content.Children[3] as TextBlock;
                     subtitle.Text = request.Bio;
                     subtitle.Visibility = Visibility.Visible;
-
-                    Grid.SetRow(content.Children[4] as StackPanel, 2);
 
                     AutomationProperties.SetName(args.ItemContainer, fullName + ", " + date + ", " + request.Bio);
                 }

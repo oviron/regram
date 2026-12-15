@@ -288,7 +288,8 @@ namespace Telegram.Controls
             }
             else
             {
-                particle.typeSize = (byte)(int)(NextFloat() * 4.0f + 4.0f);
+                // Rounding to float can carry the product up to the exclusive end of the range.
+                particle.typeSize = (byte)Math.Min((int)(NextFloat() * 4.0f + 4.0f), _maxTypeSize);
             }
 
             if (falling)

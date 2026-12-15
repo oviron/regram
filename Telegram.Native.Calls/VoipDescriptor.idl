@@ -20,5 +20,6 @@ namespace Telegram.Native.Calls
         String AudioInputId;
         String AudioOutputId;
         VoipCaptureBase VideoCapture;
+        String OpusDnnWeightsPath;
     }
 } // namespace Telegram.Native.Calls

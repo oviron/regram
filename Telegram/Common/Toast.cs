@@ -355,7 +355,8 @@ namespace Telegram.Common
                 var pair = item.Split('=');
                 if (pair.Length == 2)
                 {
-                    dictionary.Add(pair[0], pair[1]);
+                    // Not only toasts come this way: a link followed anywhere can repeat a parameter.
+                    dictionary[pair[0]] = pair[1];
                 }
             }
 

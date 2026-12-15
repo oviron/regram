@@ -95,4 +95,24 @@ namespace winrt::Telegram::Native::Calls::implementation
     {
         m_audioProcessId = value;
     }
+
+    hstring VoipGroupDescriptor::OpusDnnWeightsPath()
+    {
+        return m_opusDnnWeightsPath;
+    }
+
+    void VoipGroupDescriptor::OpusDnnWeightsPath(hstring value)
+    {
+        m_opusDnnWeightsPath = value;
+    }
+
+    int32_t VoipGroupDescriptor::DredFixedPacketLossPercent()
+    {
+        return m_dredFixedPacketLossPercent;
+    }
+
+    void VoipGroupDescriptor::DredFixedPacketLossPercent(int32_t value)
+    {
+        m_dredFixedPacketLossPercent = value;
+    }
 }

@@ -41,7 +41,7 @@ namespace Telegram.Views.Folders.Popups
         {
             if (args.ItemContainer == null)
             {
-                args.ItemContainer = new MultipleListViewItem(sender, false);
+                args.ItemContainer = new MultipleListViewItem(sender);
                 args.ItemContainer.Style = ScrollingHost.ItemContainerStyle;
                 args.ItemContainer.ContentTemplate = ScrollingHost.ItemTemplate;
             }

@@ -72,6 +72,8 @@ namespace Telegram.Controls
 
         public TextEntityClickEventArgs Args { get; set; }
 
+        public bool IsReused { get; set; }
+
         public ProjectedHyperlink(XamlDirect direct, Hyperlink element)
         {
             Element = element;
@@ -149,6 +151,7 @@ namespace Telegram.Controls
         public void PutHyperlink(ProjectedHyperlink hyperlink)
         {
             hyperlink.Args = null;
+            hyperlink.IsReused = true;
 
             if (_hyperlinks.Count < Capacity)
             {
@@ -265,7 +268,7 @@ namespace Telegram.Controls
         private Span _spanForInlines;
 
         // Null until the text actually carries one of these, which for most blocks is never.
-        private List<Hyperlink> _links;
+        private List<(Hyperlink Element, string ToolTip)> _links;
         private List<IXamlDirectObject> _dates;
 
         // The offset table entry each of _dates was emitted as, so a tick can shift the table
@@ -893,7 +896,7 @@ namespace Telegram.Controls
             {
                 foreach (var link in _links)
                 {
-                    ToolTipService.SetToolTip(link, null);
+                    ToolTipService.SetToolTip(link.Element, null);
                 }
 
                 _links.Clear();
@@ -1129,9 +1132,36 @@ namespace Telegram.Controls
         // pool still carries whatever the last message set on it.
         private void ApplyHyperlinkProperties(XamlDirect direct, ProjectedHyperlink hyperlink, Brush foreground, UnderlineStyle underline, FontWeight weight)
         {
-            direct.SetObjectProperty(hyperlink.Native, XamlPropertyIndex.TextElement_Foreground, foreground);
-            direct.SetObjectProperty(hyperlink.Native, XamlPropertyIndex.TextElement_FontWeight, weight);
-            direct.SetEnumProperty(hyperlink.Native, XamlPropertyIndex.Hyperlink_UnderlineStyle, (uint)underline);
+            try
+            {
+                direct.SetObjectProperty(hyperlink.Native, XamlPropertyIndex.TextElement_Foreground, foreground);
+                direct.SetObjectProperty(hyperlink.Native, XamlPropertyIndex.TextElement_FontWeight, weight);
+                direct.SetEnumProperty(hyperlink.Native, XamlPropertyIndex.Hyperlink_UnderlineStyle, (uint)underline);
+            }
+            catch (Exception ex) when (LogHyperlink(direct, hyperlink, ex))
+            {
+                throw;
+            }
+        }
+
+        // XAML only fails here when Native no longer is the Hyperlink it was taken from. Asking the
+        // element for its object again tells whether the element is gone too or only Native is.
+        private bool LogHyperlink(XamlDirect direct, ProjectedHyperlink hyperlink, Exception ex)
+        {
+            string state;
+
+            try
+            {
+                var native = direct.GetXamlDirectObject(hyperlink.Element);
+                state = native == null ? "detached" : native == hyperlink.Native ? "same" : "different";
+            }
+            catch
+            {
+                state = "failed";
+            }
+
+            Logger.Error(string.Format("0x{0:X8}, native: {1}, reused: {2}, pools: {3}, links: {4}", ex.HResult, state, hyperlink.IsReused, _pools != null, _activeHyperlinks.Count));
+            return false;
         }
 
         public TextEntityClickEventArgs GetEntityFromHyperlink(Hyperlink hyperlink)
@@ -1169,6 +1199,23 @@ namespace Telegram.Controls
 
             var hyperlink = TextBlock.GetHyperlinkFromPoint(point);
             return hyperlink != null ? GetEntityFromHyperlink(hyperlink) : null;
+        }
+
+        /// <summary>
+        /// Whether a tap at this point acts on something of the text's own, a link or a spoiler.
+        /// </summary>
+        public bool IsClickableAt(Point point)
+        {
+            if (_spanForInlines == null && _spoilerGeometry != null && _spoilerPresenter != null)
+            {
+                var position = TransformToVisual(_spoilerPresenter).TransformPoint(point);
+                if (IsPointerWithinSpoiler(position.ToVector2()))
+                {
+                    return true;
+                }
+            }
+
+            return GetEntityFromPoint(point) != null;
         }
 
         // A pooled Span is reset here rather than at the sites that build one, on the rule
@@ -1845,8 +1892,7 @@ namespace Telegram.Controls
 
                                         if (textUrl.Url.StartsWith("http"))
                                         {
-                                            (_links ??= new List<Hyperlink>()).Add(hyperlink.Element);
-                                            ToolTipService.SetToolTip(hyperlink.Element, textUrl.Url);
+                                            (_links ??= new List<(Hyperlink, string)>()).Add((hyperlink.Element, textUrl.Url));
                                         }
                                     }
                                     else
@@ -1872,8 +1918,7 @@ namespace Telegram.Controls
 
                                     if (entity.Type is TextEntityTypeDateTime dateTime)
                                     {
-                                        (_links ??= new List<Hyperlink>()).Add(hyperlink.Element);
-                                        ToolTipService.SetToolTip(hyperlink.Element, Formatter.LongDateAt(dateTime.UnixTime));
+                                        (_links ??= new List<(Hyperlink, string)>()).Add((hyperlink.Element, Formatter.LongDateAt(dateTime.UnixTime)));
                                     }
 
                                     hyperlink.Args = new TextEntityClickEventArgs(entity.Type, data);
@@ -2204,6 +2249,16 @@ namespace Telegram.Controls
 
             //_isFormatted = runs.Count > 0 || fontSize != 0;
             HasCodeBlocks = preformatted;
+
+            if (_links != null)
+            {
+                // Only now that the links have a parent. XAML registers a tooltip set before that when the
+                // link enters the tree, and clearing one that was never registered crashes it.
+                foreach (var link in _links)
+                {
+                    ToolTipService.SetToolTip(link.Element, link.ToolTip);
+                }
+            }
 
             var spoilerChanged = (_spoiler != null) || (spoiler != null);
             if (spoiler?.Ranges.Count > 0)

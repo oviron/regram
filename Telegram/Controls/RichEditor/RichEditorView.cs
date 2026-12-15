@@ -12,7 +12,7 @@ using Telegram.Common;
 using Telegram.Native;
 using Telegram.Services;
 using Windows.Foundation;
-using Windows.UI.Composition;
+using Windows.System;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation.Peers;
@@ -81,8 +81,8 @@ namespace Telegram.Controls.RichEditor
 
         private RichTextLeaf _placeholderLeaf;
 
-        private ScalarKeyFrameAnimation _blink;
-        private bool _blinking;
+        private DispatcherQueueTimer _blinkTimer;
+        private bool _blinkOff;
 
         // Whether the editor has focus, as GotFocus and LostFocus say. Not FocusState: a window
         // that is deactivated raises LostFocus but leaves FocusState as it was, and the caret
@@ -2274,51 +2274,55 @@ namespace Telegram.Controls.RichEditor
         /// <summary>
         /// Blinks the caret the way the system does, and starts the cycle again on every move:
         /// a caret that vanishes the instant it moved is the one thing that reads as lag.
+        /// A timer, because an animation that never ends keeps the compositor drawing every frame.
         /// </summary>
         private void RestartBlink()
         {
-            var visual = ElementCompositionPreview.GetElementVisual(Caret);
-
             _settings ??= new Windows.UI.ViewManagement.UISettings();
 
+            // Once unloaded there is nothing left to stop the timer, and it would keep the editor alive.
             var interval = _settings.CaretBlinkRate;
-            if (interval <= 0 || interval == uint.MaxValue)
+            if (interval <= 0 || interval == uint.MaxValue || !IsLoaded)
             {
                 StopBlink();
                 return;
             }
 
-            if (_blink == null)
+            if (_blinkTimer == null)
             {
-                var compositor = visual.Compositor;
-                var hold = compositor.CreateStepEasingFunction();
-                hold.IsFinalStepSingleFrame = true;
-
-                _blink = compositor.CreateScalarKeyFrameAnimation();
-                _blink.InsertKeyFrame(0, 1, hold);
-                _blink.InsertKeyFrame(0.5f, 0, hold);
-                _blink.InsertKeyFrame(1, 1, hold);
-                _blink.IterationBehavior = AnimationIterationBehavior.Forever;
-                _blink.Duration = TimeSpan.FromMilliseconds(interval * 2);
+                _blinkTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+                _blinkTimer.Interval = TimeSpan.FromMilliseconds(interval);
+                _blinkTimer.Tick += OnBlinkTick;
             }
 
-            visual.StopAnimation("Opacity");
-            visual.Opacity = 1;
-            visual.StartAnimation("Opacity", _blink);
+            SetBlinkOff(false);
 
-            // Started together, so the two keep time.
-            if (CaretFlag != null)
-            {
-                var flag = ElementCompositionPreview.GetElementVisual(CaretFlag);
-                flag.StopAnimation("Opacity");
-                flag.Opacity = 1;
-                flag.StartAnimation("Opacity", _blink);
-            }
-
-            _blinking = true;
+            _blinkTimer.Stop();
+            _blinkTimer.Start();
         }
 
-        // Collapsing the caret does not stop its animation, which runs forever on the compositor.
+        private void OnBlinkTick(DispatcherQueueTimer sender, object args)
+        {
+            SetBlinkOff(!_blinkOff);
+        }
+
+        private void SetBlinkOff(bool off)
+        {
+            if (_blinkOff == off || Caret == null)
+            {
+                return;
+            }
+
+            _blinkOff = off;
+
+            ElementCompositionPreview.GetElementVisual(Caret).Opacity = off ? 0 : 1;
+
+            if (CaretFlag != null)
+            {
+                ElementCompositionPreview.GetElementVisual(CaretFlag).Opacity = off ? 0 : 1;
+            }
+        }
+
         private void HideCaret()
         {
             Caret.Visibility = Visibility.Collapsed;
@@ -2333,23 +2337,14 @@ namespace Telegram.Controls.RichEditor
 
         private void StopBlink()
         {
-            if (!_blinking || Caret == null)
+            if (_blinkTimer != null)
             {
-                return;
+                _blinkTimer.Stop();
+                _blinkTimer.Tick -= OnBlinkTick;
+                _blinkTimer = null;
             }
 
-            _blinking = false;
-
-            var visual = ElementCompositionPreview.GetElementVisual(Caret);
-            visual.StopAnimation("Opacity");
-            visual.Opacity = 1;
-
-            if (CaretFlag != null)
-            {
-                var flag = ElementCompositionPreview.GetElementVisual(CaretFlag);
-                flag.StopAnimation("Opacity");
-                flag.Opacity = 1;
-            }
+            SetBlinkOff(false);
         }
 
         /// <summary>

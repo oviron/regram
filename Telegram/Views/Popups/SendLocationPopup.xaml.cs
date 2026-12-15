@@ -481,6 +481,12 @@ namespace Telegram.Views.Popups
                 var file = await FileItem.GetFileFromPathAsync(Path.Combine(AppPaths.InstalledPath, "Assets", "Map", "picker.html"));
                 var stream = await file.OpenReadAsync();
 
+                // Closed in the meantime, and nothing of the view can be used anymore.
+                if (_mapView == null)
+                {
+                    return;
+                }
+
                 args.Response = sender.Environment.CreateWebResourceResponse(stream, 200, "OK", "Content-Type: text/html; charset=utf-8");
             }
             catch (Exception ex)

@@ -44,9 +44,8 @@ namespace Telegram.Views.Folders
             EmojiPanel.DataContext = EmojiDrawerViewModel.Create(ViewModel.Session);
             TagPreviewText.DataContext = ViewModel;
 
-            TitleField.ViewModel = ViewModel;
+            TitleField.ClientService = ViewModel.ClientService;
             TitleField.AllowedEntities = FormattedTextEntity.CustomEmoji;
-            TitleField.CustomEmoji = CustomEmoji;
             TitleField.SetText(ViewModel.Title);
 
             ViewModel.PropertyChanged += OnPropertyChanged;

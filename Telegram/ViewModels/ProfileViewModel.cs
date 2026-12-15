@@ -241,6 +241,8 @@ namespace Telegram.ViewModels
                 .Subscribe<UpdateBasicGroupFullInfo>(Handle)
                 .Subscribe<UpdateSupergroup>(Handle)
                 .Subscribe<UpdateSupergroupFullInfo>(Handle)
+                .Subscribe<UpdateCommunity>(Handle)
+                .Subscribe<UpdateCommunityFullInfo>(Handle)
                 .Subscribe<UpdateUserStatus>(Handle)
                 .Subscribe<UpdateChatTitle>(Handle)
                 .Subscribe<UpdateChatPhoto>(Handle)
@@ -596,6 +598,25 @@ namespace Telegram.ViewModels
         }
 
 
+
+        public void Handle(UpdateCommunity update)
+        {
+            UpdateCommunity(update.Community.Id);
+        }
+
+        public void Handle(UpdateCommunityFullInfo update)
+        {
+            UpdateCommunity(update.CommunityId);
+        }
+
+        private void UpdateCommunity(long communityId)
+        {
+            var chat = _chat;
+            if (chat != null && ClientService.TryGetCommunity(chat, out Community community) && community.Id == communityId)
+            {
+                BeginOnUIThread(() => Delegate?.UpdateChatCommunity(chat));
+            }
+        }
 
         public void Handle(UpdateChatTitle update)
         {
@@ -1840,14 +1861,28 @@ namespace Telegram.ViewModels
                 return;
             }
 
-            var index = _members.IndexOf(member);
+            var members = _members;
+            var index = members.IndexOf(member);
+            var next = index >= 0 && index < members.Count - 1 ? members[index + 1] : null;
 
-            _members.Remove(member);
+            members.Remove(member);
 
             var response = await ClientService.SendAsync(new SetChatMemberStatus(chat.Id, member.MemberId, new ChatMemberStatusBanned()));
             if (response is Error)
             {
-                _members.Insert(index, member);
+                // The list can have changed meanwhile, and gone back to having them.
+                if (index < 0 || members.Contains(member))
+                {
+                    return;
+                }
+
+                var position = next != null ? members.IndexOf(next) : -1;
+                if (position < 0)
+                {
+                    position = Math.Min(index, members.Count);
+                }
+
+                members.Insert(position, member);
             }
         }
 

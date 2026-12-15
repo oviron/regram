@@ -69,6 +69,29 @@ namespace Telegram.Common
 
         #endregion
 
+        /// <summary>
+        /// Closes a stream at the end of a using block. A stream disposed through its own type
+        /// takes the process down on .NET Native when its query for IClosable fails, which no
+        /// catch sees. The cast answers null instead.
+        /// </summary>
+        public readonly struct StreamScope : IDisposable
+        {
+            private readonly object _stream;
+
+            public StreamScope(object stream)
+            {
+                _stream = stream;
+            }
+
+            public void Dispose()
+            {
+                if (_stream is IDisposable disposable)
+                {
+                    disposable.Dispose();
+                }
+            }
+        }
+
         public static async Task<SizeInt32> GetScaleAsync(FileItem file, bool allowMultipleFrames = false, int requestedMinSide = 1280, ImageGeneration generation = null)
         {
             try
@@ -130,7 +153,8 @@ namespace Telegram.Common
         /// </param>
         public static async Task<FileItem> ScaleAsync(Guid encoderId, FileItem sourceFile, FileItem resizedImageFile, int requestedMinSide, bool bestQuality = false, TimeSpan? trimStart = null)
         {
-            using (var source = await OpenReadAsync(sourceFile, trimStart))
+            var source = await OpenReadAsync(sourceFile, trimStart);
+            using (new StreamScope(source))
             {
                 return await ScaleAsync(encoderId, source, resizedImageFile, requestedMinSide, bestQuality);
             }
@@ -546,11 +570,15 @@ namespace Telegram.Common
         /// </summary>
         public static async Task<FileItem> CropRotatedAsync(FileItem sourceFile, FileItem file, ImageGeneration generation, int min = 1280, int max = 0)
         {
-            using (var source = await OpenReadAsync(sourceFile, generation.TrimStartTime))
+            var source = await OpenReadAsync(sourceFile, generation.TrimStartTime);
+            using (new StreamScope(source))
             using (var target = await RenderRotatedAsync(source, generation, min, max, true))
-            using (var destination = await file.OpenAsync(FileAccessMode.ReadWrite))
             {
-                await target.SaveAsync(destination, CanvasBitmapFileFormat.Jpeg);
+                var destination = await file.OpenAsync(FileAccessMode.ReadWrite);
+                using (new StreamScope(destination))
+                {
+                    await target.SaveAsync(destination, CanvasBitmapFileFormat.Jpeg);
+                }
             }
 
             return file;

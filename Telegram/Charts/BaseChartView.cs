@@ -886,7 +886,7 @@ namespace Telegram.Charts
 
             UpdateLineSignature();
             chartBottom = 100;
-            chartArea = CreateRect(chartStart - HORIZONTAL_PADDING, 0, chartEnd + HORIZONTAL_PADDING, MeasuredHeight - chartBottom);
+            chartArea = CreateRect(chartStart - HORIZONTAL_PADDING, 0, chartEnd + HORIZONTAL_PADDING, Math.Max(0, MeasuredHeight - chartBottom));
 
             if (chartData != null)
             {

@@ -5,6 +5,8 @@
 // file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
 //
 
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using Telegram.Td.Api;
 using Windows.Networking.Connectivity;
 
@@ -14,52 +16,138 @@ namespace Telegram.Services
     {
         void Reconnect();
 
+        /// <summary>
+        /// Null until the first update has run. A client attached before then is sent the type by
+        /// that update.
+        /// </summary>
         NetworkType Type { get; }
         bool IsMetered { get; }
+
+        void Attach(IClientService client);
+        void Detach(IClientService client);
     }
 
     public partial class NetworkService : INetworkService
     {
-        private readonly IClientService _clientService;
-        private readonly ISettingsService _settingsService;
-        private readonly IEventAggregator _aggregator;
+        private readonly object _lock = new();
+        private readonly object _updateLock = new();
+        private readonly List<IClientService> _clients = new();
 
-        public NetworkService(IClientService clientService, ISettingsService settingsService, IEventAggregator aggregator)
+        private NetworkType _type;
+        private bool _isMetered;
+
+        public NetworkService()
         {
-            _clientService = clientService;
-            _settingsService = settingsService;
-            _aggregator = aggregator;
-
+            // Never removed: the service lives as long as the process.
             NetworkInformation.NetworkStatusChanged += OnNetworkStatusChanged;
 
-            try
+            // GetInternetConnectionProfile is a cross-process call into the network list service.
+            Task.Run(Refresh);
+        }
+
+        public void Attach(IClientService client)
+        {
+            lock (_lock)
             {
-                Update(NetworkInformation.GetInternetConnectionProfile());
+                _clients.Add(client);
             }
-            catch { }
+        }
+
+        public void Detach(IClientService client)
+        {
+            lock (_lock)
+            {
+                _clients.Remove(client);
+            }
+        }
+
+        public NetworkType Type
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _type;
+                }
+            }
+        }
+
+        public bool IsMetered
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    return _isMetered;
+                }
+            }
         }
 
         public void Reconnect()
         {
-            _clientService.Send(new SetNetworkType(_type));
+            Task.Run(RefreshOrResend);
         }
 
         private void OnNetworkStatusChanged(object sender)
         {
-            try
+            Update(false);
+        }
+
+        private void Refresh()
+        {
+            Update(false);
+        }
+
+        private void RefreshOrResend()
+        {
+            Update(true);
+        }
+
+        private void Update(bool resend)
+        {
+            // Serialized so that two updates racing cannot leave the older answer as the last one sent.
+            lock (_updateLock)
             {
-                Update(NetworkInformation.GetInternetConnectionProfile());
+                NetworkType type;
+                IClientService[] clients;
+
+                try
+                {
+                    type = GetNetworkType(NetworkInformation.GetInternetConnectionProfile(), out bool metered);
+
+                    lock (_lock)
+                    {
+                        _type = type;
+                        _isMetered = metered;
+                        clients = _clients.ToArray();
+                    }
+                }
+                catch
+                {
+                    lock (_lock)
+                    {
+                        type = _type;
+                        clients = _clients.ToArray();
+                    }
+
+                    if (type == null || !resend)
+                    {
+                        return;
+                    }
+                }
+
+                // Every send counts as a network change to TDLib, which drops its connections.
+                foreach (var client in clients)
+                {
+                    client.Send(new SetNetworkType(type));
+                }
             }
-            catch { }
         }
 
-        private void Update(ConnectionProfile profile)
+        private static NetworkType GetNetworkType(ConnectionProfile profile, out bool metered)
         {
-            _clientService.Send(new SetNetworkType(_type = GetNetworkType(profile)));
-        }
+            metered = false;
 
-        private NetworkType GetNetworkType(ConnectionProfile profile)
-        {
             if (profile == null)
             {
                 //return new NetworkTypeNone();
@@ -69,11 +157,7 @@ namespace Telegram.Services
             var cost = profile.GetConnectionCost();
             if (cost != null)
             {
-                IsMetered = cost.NetworkCostType is not NetworkCostType.Unrestricted and not NetworkCostType.Unknown;
-            }
-            else
-            {
-                IsMetered = false;
+                metered = cost.NetworkCostType is not NetworkCostType.Unrestricted and not NetworkCostType.Unknown;
             }
 
             var level = profile.GetNetworkConnectivityLevel();
@@ -99,20 +183,6 @@ namespace Telegram.Services
             // This is most likely cable connection.
             //return new NetworkTypeOther();
             return new NetworkTypeWiFi();
-        }
-
-        private NetworkType _type = new NetworkTypeOther();
-        public NetworkType Type
-        {
-            get => _type;
-            private set => _type = value;
-        }
-
-        private bool _isMetered;
-        public bool IsMetered
-        {
-            get => _isMetered;
-            set => _isMetered = value;
         }
     }
 }

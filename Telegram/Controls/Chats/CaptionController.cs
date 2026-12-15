@@ -9,6 +9,7 @@ using System;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Telegram.Collections;
 using Telegram.Common;
+using Telegram.Controls.RichEditor;
 using Telegram.Navigation;
 using Telegram.Services;
 using Telegram.Td.Api;
@@ -102,9 +103,9 @@ namespace Telegram.Controls.Chats
             {
                 _view.Autocomplete = null;
             }
-            else if (_view.Autocomplete is not ChatTextBox.UsernameCollection prev || !prev.Query.Equals(query))
+            else if (_view.Autocomplete is not UsernameCollection prev || !prev.Query.Equals(query))
             {
-                _view.Autocomplete = new ChatTextBox.UsernameCollection(_viewModel.ClientService, chat.Id, _viewModel.TopicId, query, false, guestBots, members, false);
+                _view.Autocomplete = new UsernameCollection(_viewModel.ClientService, chat.Id, _viewModel.TopicId, query, false, guestBots, members, false);
             }
         }
 
@@ -123,9 +124,9 @@ namespace Telegram.Controls.Chats
             }
             else if (entity == AutocompleteEntity.Hashtag)
             {
-                if (_view.Autocomplete is not ChatTextBox.SearchHashtagsCollection prev || !prev.Query.Equals(query))
+                if (_view.Autocomplete is not SearchHashtagsCollection prev || !prev.Query.Equals(query))
                 {
-                    _view.Autocomplete = new ChatTextBox.SearchHashtagsCollection(_clientService, query);
+                    _view.Autocomplete = new SearchHashtagsCollection(_clientService, query);
                 }
             }
             else
@@ -195,7 +196,7 @@ namespace Telegram.Controls.Chats
                 if (string.IsNullOrEmpty(username))
                 {
                     var name = string.IsNullOrEmpty(user.FirstName) ? user.LastName : user.FirstName;
-                    if (FormattedTextBox.IsUnsafe(name))
+                    if (MessageTextBox.IsUnsafe(name))
                     {
                         name = Strings.Username;
                     }

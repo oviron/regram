@@ -5,8 +5,8 @@
                   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                   xmlns:common="using:Telegram.Common"
                   xmlns:controls="using:Telegram.Controls"
+                  xmlns:richeditor="using:Telegram.Controls.RichEditor"
                   xmlns:cells="using:Telegram.Controls.Cells"
-                  xmlns:messages="using:Telegram.Controls.Messages"
                   xmlns:local="using:Telegram.Views"
                   xmlns:drawers="using:Telegram.Controls.Drawers"
                   mc:Ignorable="d"
@@ -88,19 +88,13 @@
                                                                   Padding="0"
                                                                   Grid.Row="1">
                                             <Grid>
-                                                <controls:FormattedTextInputHost x:Name="TitleField"
-                                                                                 Kind="Caption"
-                                                                                 Tier="Popups"
-                                                                                 ContentChanged="TitleField_ContentChanged"
-                                                                                 FontFamily="{ThemeResource EmojiThemeFontFamily}"
-                                                                                 Padding="58,11,6,12"
-                                                                                 Height="44"
-                                                                                 MaxLength="12"
-                                                                                 AcceptsReturn="False" />
-
-                                                <messages:CustomEmojiCanvas x:Name="CustomEmoji"
-                                                                            IsHitTestVisible="False"
-                                                                            Margin="58,10,0,0" />
+                                                <richeditor:MessageTextBox x:Name="TitleField"
+                                                                           ContentChanged="TitleField_ContentChanged"
+                                                                           FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                                                           Padding="58,11,6,12"
+                                                                           Height="44"
+                                                                           MaxLength="12"
+                                                                           AcceptsReturn="False" />
 
                                                 <controls:GlyphButton x:Name="EmojiButton"
                                                                       Click="Emoji_Click"

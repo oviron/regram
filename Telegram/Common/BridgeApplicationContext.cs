@@ -35,32 +35,33 @@ namespace Telegram.Common
 
         public static async Task AddLoopbackExemptionAsync()
         {
-            if (ApiInfo.HasPackageIdentity && ApiInformation.IsTypePresent("Windows.ApplicationModel.FullTrustProcessLauncher"))
+            try
             {
-                try
+                if (ApiInfo.HasPackageIdentity && ApiInformation.IsTypePresent("Windows.ApplicationModel.FullTrustProcessLauncher"))
                 {
                     await FullTrustProcessLauncher.LaunchFullTrustProcessForCurrentAppAsync("LoopbackExemptGroup");
                 }
-                catch
-                {
-                    // The app has been compiled without desktop bridge
-                }
+            }
+            catch
+            {
+                // The app has been compiled without desktop bridge
             }
         }
 
         public static async Task LaunchAsync()
         {
-            if (ApiInfo.HasPackageIdentity && ApiInformation.IsTypePresent("Windows.ApplicationModel.FullTrustProcessLauncher"))
+            try
             {
-                try
+                // Inside the block too: the metadata lookup can fail, and the caller is async void.
+                if (ApiInfo.HasPackageIdentity && ApiInformation.IsTypePresent("Windows.ApplicationModel.FullTrustProcessLauncher"))
                 {
                     _connected = new();
                     await FullTrustProcessLauncher.LaunchFullTrustProcessForCurrentAppAsync("SystemTrayGroup");
                 }
-                catch
-                {
-                    // The app has been compiled without desktop bridge
-                }
+            }
+            catch
+            {
+                // The app has been compiled without desktop bridge
             }
         }
 

@@ -35,32 +35,12 @@ namespace Telegram.Views.Supergroups.Popups
 
             PrimaryButtonText = Strings.Save;
             SecondaryButtonText = Strings.Cancel;
-
-            CaptionInput.PreviewKeyDown += CaptionInput_PreviewKeyDown;
-        }
-
-        private void CaptionInput_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
-        {
-            if (e.Key >= Windows.System.VirtualKey.NavigationUp && e.Key <= Windows.System.VirtualKey.NavigationRight)
-            {
-                return;
-            }
-            else if (e.Key >= Windows.System.VirtualKey.Left && e.Key <= Windows.System.VirtualKey.Down)
-            {
-                return;
-            }
-            else if (e.Key == Windows.System.VirtualKey.Back || e.Key == Windows.System.VirtualKey.Delete)
-            {
-                return;
-            }
-
-            e.Handled = true;
         }
 
         public override void OnNavigatedTo(object parameter)
         {
             EmojiPanel.DataContext = EmojiDrawerViewModel.Create(ViewModel.Session, EmojiDrawerMode.Reactions);
-            CaptionInput.CustomEmoji = CustomEmoji;
+            CaptionInput.ClientService = ViewModel.ClientService;
 
             if (ViewModel.AllowCustomEmoji)
             {
@@ -133,7 +113,7 @@ namespace Telegram.Views.Supergroups.Popups
                 //text.Append('\uFE0F');
             }
 
-            CaptionInput.SetText(text.ToString(), entities);
+            CaptionInput.SetText(new FormattedText(text.ToString(), entities));
         }
 
         #region Binding
@@ -206,7 +186,7 @@ namespace Telegram.Views.Supergroups.Popups
             if (e.ClickedItem is StickerViewModel sticker)
             {
                 ToggleEmoji(sticker);
-                CaptionInput.Focus(FocusState.Programmatic);
+                CaptionInput.FocusInput(FocusState.Programmatic);
             }
         }
 
@@ -257,7 +237,10 @@ namespace Telegram.Views.Supergroups.Popups
             {
                 foreach (var emoji in Emoji.EnumerateByComposedCharacterSequence(text))
                 {
-                    reactions.Add(new ReactionTypeEmoji(emoji));
+                    if (Emoji.ContainsSingleEmoji(emoji))
+                    {
+                        reactions.Add(new ReactionTypeEmoji(emoji));
+                    }
                 }
             }
 

@@ -107,10 +107,9 @@
       <!-- 4146: WebRTC's clock.h divides an int64_t by the uint64_t kFractionsPerSecond, and the
            /sdl that AppContainer projects get by default makes the warning an error. -->
       <DisableSpecificWarnings>4996;4146</DisableSpecificWarnings>
-      <PreprocessorDefinitions>_WINRT_DLL;WIN32_LEAN_AND_MEAN;WINRT_LEAN_AND_MEAN;_SILENCE_CXX17_RESULT_OF_DEPRECATION_WARNING;_SILENCE_ALL_CXX20_DEPRECATION_WARNINGS;_USE_MATH_DEFINES;TGCALLS_UWP_DESKTOP;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_WINRT_DLL;WIN32_LEAN_AND_MEAN;WINRT_LEAN_AND_MEAN;_SILENCE_CXX17_RESULT_OF_DEPRECATION_WARNING;_SILENCE_ALL_CXX20_DEPRECATION_WARNINGS;_USE_MATH_DEFINES;TGCALLS_UWP_DESKTOP;TGCALLS_ENABLE_OPUS_DRED;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <AdditionalUsingDirectories>$(WindowsSDK_WindowsMetadata);$(AdditionalUsingDirectories)</AdditionalUsingDirectories>
-      <!-- webrtc.lib carries BoringSSL, so <openssl/...> has to resolve to its headers rather than
-           to the vcpkg openssl port's, which this project does not link. -->
+      <!-- webrtc.lib carries BoringSSL, and <openssl/...> has to resolve to its headers. -->
       <AdditionalIncludeDirectories>.\rnnoise\include;..\Libraries\tgcalls\tgcalls;..\Libraries\tgcalls;$(TelegramVcpkgInstalledDir)include\third_party\boringssl\src\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
@@ -239,6 +238,7 @@
       <SubType>Code</SubType>
     </ClInclude>
     <ClInclude Include="VoipLoopbackCapture.h" />
+    <ClInclude Include="OpusDnnWeights.h" />
     <ClInclude Include="MediaChannelDescriptionsRequestedEventArgs.h" />
     <ClInclude Include="RemoteMediaStateUpdatedEventArgs.h">
       <DependentUpon>RemoteMediaStateUpdatedEventArgs.idl</DependentUpon>

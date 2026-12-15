@@ -14,11 +14,50 @@ using Windows.UI.Xaml;
 
 namespace Telegram.Controls
 {
+    [Flags]
+    public enum FormattedTextEntity
+    {
+        None = 0,
+        Bold = 1,
+        Italic = 2,
+        Underline = 4,
+        Strikethrough = 8,
+        Mono = 16,
+        Spoiler = 32,
+        Quote = 64,
+        TextUrl = 128,
+        CustomEmoji = 256,
+        Mention = 512,
+        Date = 1024,
+        All = Bold | Italic | Underline | Strikethrough | Mono | Spoiler | Quote | TextUrl | CustomEmoji | Mention | Date,
+        Checklist = Bold | Italic | Underline | Strikethrough | Spoiler | CustomEmoji
+    }
+
     /// <summary>
-    /// A box for a message's text, whichever implements it: <see cref="FormattedTextBox"/> over
-    /// RichEdit, or <see cref="RichEditor.MessageTextBox"/> over the native editor. Only what
-    /// callers need is here, and nothing shaped like either; a caller written against this does
-    /// not care which one the diagnostics switch picked.
+    /// Text taken out of a box for sending, carrying the one thing about it that only the box can
+    /// know: whether the user picked any of its custom emoji out of an installed pack, rather than
+    /// typing, pasting or restoring them from a draft.
+    /// </summary>
+    public partial class PreparedText : FormattedText
+    {
+        public PreparedText(FormattedText formattedText, bool updateOrderOfInstalledStickerSets)
+        {
+            Text = formattedText?.Text ?? string.Empty;
+            Entities = formattedText?.Entities;
+
+            UpdateOrderOfInstalledStickerSets = updateOrderOfInstalledStickerSets;
+        }
+
+        /// <summary>
+        /// Maps to messageSendOptions.update_order_of_installed_sticker_sets. Whether the user's
+        /// setting allows acting on it is not the box's business.
+        /// </summary>
+        public bool UpdateOrderOfInstalledStickerSets { get; }
+    }
+
+    /// <summary>
+    /// What callers need of a box for a message's text, <see cref="RichEditor.MessageTextBox"/>,
+    /// and nothing shaped like the editor under it.
     /// </summary>
     public interface IFormattedTextInput
     {

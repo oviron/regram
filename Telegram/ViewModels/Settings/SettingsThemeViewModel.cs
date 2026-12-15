@@ -7,6 +7,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Telegram.Collections;
@@ -174,8 +175,16 @@ namespace Telegram.ViewModels.Settings
 
         private async Task CommitAsync()
         {
-            _file ??= await FileItem.GetFileFromPathAsync(_theme.Path);
-            await _themeService.SerializeAsync(_file, _theme);
+            try
+            {
+                _file ??= await FileItem.GetFileFromPathAsync(_theme.Path);
+                await _themeService.SerializeAsync(_file, _theme);
+            }
+            catch (FileNotFoundException ex)
+            {
+                // The theme can be deleted from the list of themes while it's being edited.
+                Logger.Error(ex);
+            }
         }
     }
 

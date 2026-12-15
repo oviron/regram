@@ -1,6 +1,6 @@
 {
   "name": "webrtc",
-  "version-date": "2026-11-25",
+  "version-date": "2026-12-11",
   "description": "WebRTC built for UWP and desktop Windows from UnigramDev/webrtc-uwp, as consumed by tgcalls.",
   "homepage": "https://github.com/UnigramDev/webrtc-uwp",
   "license": "BSD-3-Clause",

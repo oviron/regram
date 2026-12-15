@@ -565,16 +565,15 @@ namespace Telegram.Controls.RichEditor
             args.Request.Selection = GetContextSelection();
         }
 
-        // The service's edits go through these: an exception here ends the process, so a
-        // message box that throws sends every box back to RichEdit on the next launch, before
-        // the user has to find the diagnostics page.
+        // The service's edits go through these: an exception here ends the process, so it is
+        // noted on its way out.
         private void OnTextUpdatingGuarded(CoreTextEditContext sender, CoreTextTextUpdatingEventArgs args)
         {
             try
             {
                 OnTextUpdating(sender, args);
             }
-            catch (Exception ex) when (FallBackFromNative(ex))
+            catch (Exception ex) when (NoteException(ex))
             {
                 // Never reached: the filter only takes note.
             }
@@ -586,7 +585,7 @@ namespace Telegram.Controls.RichEditor
             {
                 OnSelectionUpdating(sender, args);
             }
-            catch (Exception ex) when (FallBackFromNative(ex))
+            catch (Exception ex) when (NoteException(ex))
             {
                 // Never reached: the filter only takes note.
             }
@@ -598,31 +597,33 @@ namespace Telegram.Controls.RichEditor
             {
                 OnFormatUpdating(sender, args);
             }
-            catch (Exception ex) when (FallBackFromNative(ex))
+            catch (Exception ex) when (NoteException(ex))
             {
                 // Never reached: the filter only takes note.
             }
         }
 
         /// <summary>
-        /// Notes an exception on its way out of the editor, for a box the diagnostics switch put
-        /// it in, and returns false so it carries on as it would have: in a filter, the stack is
-        /// left as it was for the crash report.
+        /// Notes an exception on its way out of the editor, and returns false so it carries on as
+        /// it would have: in a filter, the stack is left as it was for the crash report.
         /// </summary>
-        private bool FallBackFromNative(Exception ex)
+        private bool NoteException(Exception ex)
         {
-            if (_engine?.Schema != null && AppSettings.Diagnostics.NativeTextInput != NativeTextInputMode.Off)
-            {
-                Logger.Error(ex);
-                AppSettings.Diagnostics.NativeTextInput = NativeTextInputMode.Off;
-            }
-
+            Logger.Exception(ex);
             return false;
         }
 
         private void OnTextUpdating(CoreTextEditContext sender, CoreTextTextUpdatingEventArgs args)
         {
             var text = args.Text ?? string.Empty;
+
+            // Refused here rather than filtered in the engine, which would leave the service
+            // believing the text went in.
+            if (_engine.Schema != null && !_engine.Schema.AllowsText(text))
+            {
+                args.Result = CoreTextTextUpdatingResult.Failed;
+                return;
+            }
 
             // What the service holds once this is applied, whatever the editor makes of it.
             var held = _contextLength - (args.Range.EndCaretPosition - args.Range.StartCaretPosition) + text.Length;

@@ -33,5 +33,18 @@ namespace Telegram.Controls
                 element = null;
             }
         }
+
+        protected void UpdateTemplateChild<T>(ref T element, bool visible, [CallerArgumentExpression("element")] string name = null)
+            where T : UIElement
+        {
+            if (visible)
+            {
+                LoadTemplateChild(ref element, name);
+            }
+
+            element?.Visibility = visible
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
     }
 }

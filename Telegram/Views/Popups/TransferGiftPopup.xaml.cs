@@ -70,6 +70,12 @@ namespace Telegram.Views.Popups
 
             InitializePhotos(clientService, gift, chat);
 
+            if (chat != null)
+            {
+                InitializeAttributes(gift);
+                Heading.Visibility = Visibility.Visible;
+            }
+
             PrimaryButtonStyle = BootStrapper.Current.Resources["AccentButtonStyle"] as Style;
             SecondaryButtonContent = Strings.Cancel;
 
@@ -275,6 +281,21 @@ namespace Telegram.Views.Popups
                 return false;
             }
 
+            var accepted = await CanReceiveUpgradedGiftsAsync(clientService, navigationService, chat);
+            if (!accepted)
+            {
+                return false;
+            }
+
+            var confirm = await navigationService.ShowPopupAsync(new TransferGiftPopup(clientService, gift, chat));
+            return confirm == ModalPopupResult.Primary;
+        }
+
+        /// <summary>
+        /// False, after saying so, when the chat takes no upgraded gifts.
+        /// </summary>
+        public static async Task<bool> CanReceiveUpgradedGiftsAsync(IClientService clientService, INavigationService navigationService, Chat chat)
+        {
             if (chat.Type is ChatTypeSupergroup supergroup)
             {
                 if (!clientService.TryGetSupergroupFull(supergroup.SupergroupId, out SupergroupFullInfo fullInfo))
@@ -316,8 +337,7 @@ namespace Telegram.Views.Popups
                 }
             }
 
-            var confirm = await navigationService.ShowPopupAsync(new TransferGiftPopup(clientService, gift, chat));
-            return confirm == ModalPopupResult.Primary;
+            return true;
         }
 
         /// <summary>

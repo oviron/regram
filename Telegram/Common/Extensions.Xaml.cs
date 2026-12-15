@@ -73,6 +73,11 @@ namespace Telegram.Common
         // Must be removed at some point.
         public static void ShowPopup(this UserControl frame, ISession session, ModalPopup popup, object parameter = null)
         {
+            _ = frame.ShowPopupAsync(session, popup, parameter);
+        }
+
+        public static Task<ModalPopupResult> ShowPopupAsync(this UserControl frame, ISession session, ModalPopup popup, object parameter = null)
+        {
             var viewModel = BootStrapper.Current.ViewModelForPage(popup, session);
             if (viewModel != null)
             {
@@ -92,7 +97,7 @@ namespace Telegram.Common
                 popup.Closed += OnClosed;
             }
 
-            _ = popup.ShowQueuedAsync(frame.XamlRoot);
+            return popup.ShowQueuedAsync(frame.XamlRoot);
         }
 
         public static void AddCubicBezier(this PathFigure figure, Point controlPoint1, Point controlPoint2, Point endPoint)

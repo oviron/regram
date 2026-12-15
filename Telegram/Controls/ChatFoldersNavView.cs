@@ -8,6 +8,7 @@
 using System;
 using System.Collections;
 using System.Threading.Tasks;
+using Telegram.Common;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -194,7 +195,7 @@ namespace Telegram.Controls
                     return;
                 }
 
-                if (HasFormats(e.DataView))
+                if (HasFormats(e))
                 {
                     _switchToItem = ItemFromContainer(sender as DependencyObject);
                     _switchTimer.Start();
@@ -212,11 +213,11 @@ namespace Telegram.Controls
             }
         }
 
-        private static bool HasFormats(DataPackageView data)
+        private static bool HasFormats(DragEventArgs e)
         {
             try
             {
-                return data.AvailableFormats.Count > 0;
+                return MessageHelper.GetDataView(e).AvailableFormats.Count > 0;
             }
             catch
             {

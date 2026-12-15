@@ -5,7 +5,7 @@
                      xmlns:common="using:Telegram.Common"
                      xmlns:controls="using:Telegram.Controls"
                      xmlns:drawers="using:Telegram.Controls.Drawers"
-                     xmlns:messages="using:Telegram.Controls.Messages"
+                     xmlns:richeditor="using:Telegram.Controls.RichEditor"
                      xmlns:viewModels="using:Telegram.ViewModels.Supergroups"
                      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -54,12 +54,14 @@
                                Margin="0,0,0,8" />
 
                     <Grid>
-                        <controls:FormattedTextBox x:Name="CaptionInput"
-                                                   InputScope="Chat"
+                        <richeditor:MessageTextBox x:Name="CaptionInput"
+                                                   TextInputScope="Chat"
                                                    AllowedEntities="CustomEmoji"
+                                                   IsEmojiOnly="True"
+                                                   AcceptsReturn="False"
                                                    FontFamily="{ThemeResource EmojiThemeFontFamily}"
                                                    PlaceholderText="{CustomResource AddCaption}"
-                                                   TextChangedForRealNoCap="CaptionInput_TextChanged"
+                                                   ContentChanged="CaptionInput_TextChanged"
                                                    Padding="10,6,36,5"
                                                    Grid.Row="1">
                             <FlyoutBase.AttachedFlyout>
@@ -78,11 +80,7 @@
                                     </controls:MenuFlyoutContent>
                                 </MenuFlyout>
                             </FlyoutBase.AttachedFlyout>
-                        </controls:FormattedTextBox>
-
-                        <messages:CustomEmojiCanvas x:Name="CustomEmoji"
-                                                    IsHitTestVisible="False"
-                                                    Margin="10,4,-2,-2" />
+                        </richeditor:MessageTextBox>
 
                         <controls:GlyphButton x:Name="EmojiButton"
                                               AutomationProperties.Name="{CustomResource Emoji}"

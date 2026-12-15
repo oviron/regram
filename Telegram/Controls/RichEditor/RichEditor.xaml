@@ -1160,22 +1160,4 @@
         </Setter>
     </Style>
 
-    <!--  Only a place for the box it makes, which stretches to fill it as a text box would.  -->
-    <Style TargetType="controls:FormattedTextInputHost">
-        <Setter Property="IsTabStop"
-                Value="False" />
-        <Setter Property="HorizontalContentAlignment"
-                Value="Stretch" />
-        <Setter Property="VerticalContentAlignment"
-                Value="Stretch" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="controls:FormattedTextInputHost">
-                    <ContentPresenter Content="{TemplateBinding Content}"
-                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
 </ResourceDictionary>

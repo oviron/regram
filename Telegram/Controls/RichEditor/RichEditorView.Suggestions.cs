@@ -92,7 +92,7 @@ namespace Telegram.Controls.RichEditor
 
             IAutocompleteCollection collection = entity switch
             {
-                AutocompleteEntity.Emoji => new ChatTextBox.EmojiCollection(_clientService, context.Settings.RecentEmoji, result, context.ChatId, AllowsCustomEmoji),
+                AutocompleteEntity.Emoji => new EmojiCollection(_clientService, context.Settings.RecentEmoji, result, context.ChatId, AllowsCustomEmoji),
                 AutocompleteEntity.Sticker when AllowsCustomEmoji => new SearchStickersCollection(_clientService, true, result, context.ChatId),
                 _ => null
             };
@@ -171,9 +171,8 @@ namespace Telegram.Controls.RichEditor
             _suggestions.Opened += OnSuggestionsOpened;
             _suggestions.Closed += OnSuggestionsClosed;
 
-            // Over the query's line with a gap, its first item over the query. The old boxes'
-            // "+ 6" is from RichEdit's text area, which starts below the box's top: here the
-            // point is the line's own top, so the gap is taken off it instead.
+            // Over the query's line with a gap, its first item over the query. The point is the
+            // line's own top, so the gap is taken off it.
             ChatTextFlyout.ShowAt(_suggestions, this, new Point(origin.X - 8, origin.Y - 6));
         }
 
@@ -352,7 +351,7 @@ namespace Telegram.Controls.RichEditor
 
         /// <summary>
         /// The same emoji typed several times over goes in as the custom emoji picked for the
-        /// last of them, as the old boxes did. Each is its own replacement, so Backspace gives
+        /// last of them. Each is its own replacement, so Backspace gives
         /// them back one at a time.
         /// </summary>
         private void SubstitutePreceding(RichTextLeaf leaf, int end, string emoji, RichInlineObject inline)

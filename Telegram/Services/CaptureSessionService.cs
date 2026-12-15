@@ -35,17 +35,24 @@ namespace Telegram.Services
     {
         public override CaptureSessionOptions ToOptions(bool includeAudio)
         {
-            var item = GraphicsCaptureItem.TryCreateFromWindowId(WindowId);
-            if (item != null)
+            try
             {
-                if (includeAudio)
+                var item = GraphicsCaptureItem.TryCreateFromWindowId(WindowId);
+                if (item != null)
                 {
-                    return new CaptureSessionOptions(item, WindowVisual.GetWindowProcessId(WindowId));
+                    if (includeAudio)
+                    {
+                        return new CaptureSessionOptions(item, WindowVisual.GetWindowProcessId(WindowId));
+                    }
+                    else
+                    {
+                        return new CaptureSessionOptions(item, 0);
+                    }
                 }
-                else
-                {
-                    return new CaptureSessionOptions(item, 0);
-                }
+            }
+            catch
+            {
+                // All the remote procedure calls must be wrapped in a try-catch block
             }
 
             return null;
@@ -187,10 +194,17 @@ namespace Telegram.Services
 
             foreach (var display in displays)
             {
-                var item = GraphicsCaptureItem.TryCreateFromDisplayId(display);
-                if (item != null)
+                try
                 {
-                    items.Add(new DisplayCaptureSessionItem(item, display));
+                    var item = GraphicsCaptureItem.TryCreateFromDisplayId(display);
+                    if (item != null)
+                    {
+                        items.Add(new DisplayCaptureSessionItem(item, display));
+                    }
+                }
+                catch
+                {
+                    // All the remote procedure calls must be wrapped in a try-catch block
                 }
             }
 

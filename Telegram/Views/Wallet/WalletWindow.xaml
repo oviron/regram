@@ -233,30 +233,86 @@
                                              Visibility="Collapsed"
                                              Margin="24,0,24,0" />
 
+                    <!-- Unstaked grams that come back with the end of the round. The runs are filled
+                         in rather than written as markdown, because the time left ticks. -->
+                    <controls:SettingsButton x:Name="UnlockButton"
+                                             Click="Unlock_Click"
+                                             IsChevronVisible="True"
+                                             IsGlyphVisible="False"
+                                             BorderThickness="1"
+                                             CornerRadius="4"
+                                             Visibility="Collapsed"
+                                             Margin="24,0,24,0">
+                        <TextBlock FontFamily="{ThemeResource EmojiThemeFontFamilyWithSymbols}"><Run x:Name="UnlockBefore" /><Run x:Name="UnlockAmount"
+                                                                                                                                 Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" /><Run x:Name="UnlockAfter" /></TextBlock>
+                    </controls:SettingsButton>
+
                     <controls:WalletCard x:Name="Card"
                                          Margin="24,0"
                                          MaxWidth="360" />
-                    <Grid MaxWidth="360"
-                          ColumnSpacing="8"
-                          Margin="24,-8,24,16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition />
-                            <ColumnDefinition />
-                        </Grid.ColumnDefinitions>
-                        <Button Click="AddFunds_Click"
-                                Content="{CustomResource WalletAddFunds}"
-                                Style="{StaticResource AccentButtonStyle}"
-                                HorizontalAlignment="Stretch"
-                                Height="40"
-                                CornerRadius="20" />
-                        <Button Click="Send_Click"
-                                Content="{CustomResource WalletSend}"
-                                Style="{StaticResource AccentButtonStyle}"
-                                HorizontalAlignment="Stretch"
-                                Height="40"
-                                CornerRadius="20"
-                                Grid.Column="1" />
-                    </Grid>
+                    <StackPanel MaxWidth="360"
+                                Margin="24,-8,24,16">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <Button Click="AddFunds_Click"
+                                    Content="{CustomResource WalletAddFunds}"
+                                    Style="{StaticResource AccentButtonStyle}"
+                                    HorizontalAlignment="Stretch"
+                                    Height="40" />
+                            <Button Click="Send_Click"
+                                    Content="{CustomResource WalletSend}"
+                                    Style="{StaticResource AccentButtonStyle}"
+                                    HorizontalAlignment="Stretch"
+                                    Height="40"
+                                    Grid.Column="1" />
+                        </Grid>
+
+                        <controls:SettingsButton x:Name="StakingButton"
+                                                 Click="Staking_Click"
+                                                 IsChevronVisible="True"
+                                                 IsGlyphVisible="False"
+                                                 BorderThickness="1"
+                                                 CornerRadius="4"
+                                                 Visibility="Collapsed"
+                                                 Margin="0,8,0,0">
+                            <!-- The margins put it in line with the rows of the list below. -->
+                            <Grid ColumnSpacing="10"
+                                  Margin="-4,0,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition />
+                                </Grid.ColumnDefinitions>
+
+                                <controls:ProfilePicture x:Name="StakingPhoto"
+                                                         Size="36"
+                                                         IsEnabled="False" />
+
+                                <StackPanel VerticalAlignment="Center"
+                                            Margin="0,-2,0,2"
+                                            Grid.Column="1">
+                                    <TextBlock x:Name="StakingTitle"
+                                               Style="{StaticResource BodyTextBlockStyle}" />
+
+                                    <TextBlock x:Name="StakingSubtitle"
+                                               Style="{StaticResource InfoCaptionTextBlockStyle}" />
+
+                                    <TextBlock x:Name="StakingReward"
+                                               Style="{StaticResource InfoCaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                               Visibility="Collapsed" />
+                                </StackPanel>
+                            </Grid>
+                        </controls:SettingsButton>
+
+                        <controls:SettingsFooter x:Name="StakingFooter"
+                                                 Click="StakingFooter_Click"
+                                                 IsLink="True"
+                                                 Visibility="Collapsed"
+                                                 Margin="0,8,0,0" />
+                    </StackPanel>
 
                     <controls:StickyHeaderTabs x:Name="HeaderTabs"
                                                x:Load="{x:Bind ViewModel.HasCollectibles, Mode=OneWay}"

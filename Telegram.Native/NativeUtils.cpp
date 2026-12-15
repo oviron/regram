@@ -360,6 +360,50 @@ namespace winrt::Telegram::Native::implementation
         s_RoFailFastWithErrorContextInternal2(result, count, stowed);
     }
 
+    static std::wstring FormatAddress(void* address)
+    {
+        void* moduleBase = nullptr;
+        RtlPcToFileHeader(address, &moduleBase);
+
+        wchar_t modulePath[MAX_PATH];
+        if (moduleBase == nullptr || GetModuleFileName((HMODULE)moduleBase, modulePath, MAX_PATH) == 0)
+        {
+            return {};
+        }
+
+        auto moduleFilename = std::wstring(modulePath);
+        moduleFilename = moduleFilename.substr(moduleFilename.find_last_of(L"\\") + 1);
+
+        return wstrprintf(L"%s+0x%08lx", moduleFilename.c_str(), (uint32_t)((unsigned char*)address - (unsigned char*)moduleBase));
+    }
+
+    // The walk from here ends at the exception dispatcher when the fault was a call through a bad
+    // pointer, and the return address is then the only thing left that names the caller.
+    static std::wstring GetFaultCaller(const CONTEXT* context)
+    {
+        if (context == nullptr || (context->ContextFlags & CONTEXT_CONTROL) != CONTEXT_CONTROL)
+        {
+            return {};
+        }
+
+        void* caller = nullptr;
+
+#if defined(_M_X64)
+        ULONG_PTR low, high;
+        GetCurrentThreadStackLimits(&low, &high);
+
+        if (context->Rsp >= low && context->Rsp + sizeof(void*) <= high)
+        {
+            caller = *reinterpret_cast<void**>(context->Rsp);
+        }
+#elif defined(_M_ARM64)
+        caller = reinterpret_cast<void*>(context->Lr);
+#endif
+
+        auto location = FormatAddress(caller);
+        return location.empty() ? location : L"\nCalled from " + location;
+    }
+
     /// <summary>
     /// The catch-all. Every fail-fast that is not a WinRT one - the runtime's, the CRT's, the V1
     /// and plain RoFailFastWithErrorContext overloads - arrives here with no stowed records, so
@@ -371,7 +415,16 @@ namespace winrt::Telegram::Native::implementation
         {
             auto code = exceptionRecord != nullptr ? exceptionRecord->ExceptionCode : 0;
             auto address = exceptionRecord != nullptr ? exceptionRecord->ExceptionAddress : nullptr;
-            ReportFailFast(GetBackTrace(L"FailFastException", hstring(wstrprintf(L"Fail-fast 0x%08X", (ULONG)code)), address));
+            auto message = wstrprintf(L"Fail-fast 0x%08X", (ULONG)code);
+
+            // The system's dispatchers fail fast over any exception that escapes a callback, and
+            // hand over the record and the context of that exception.
+            if (exceptionRecord != nullptr)
+            {
+                message += GetExceptionAccess(exceptionRecord) + GetFaultCaller(contextRecord);
+            }
+
+            ReportFailFast(GetBackTrace(L"FailFastException", hstring(message), address, code == EXCEPTION_STACK_OVERFLOW, exceptionRecord != nullptr ? contextRecord : nullptr));
         }
 
         s_RaiseFailFastException(exceptionRecord, contextRecord, flags);
@@ -631,9 +684,11 @@ namespace winrt::Telegram::Native::implementation
 
         // ResultCode is the HRESULT the error was stowed with, before propagation flattened it to
         // E_FAIL, and ThreadId is the thread it came from - not necessarily the one whose stack
-        // ends up in the report.
+        // ends up in the report. The record keeps it without its two low bits, which are always 0.
+        const ULONG threadId = (ULONG)stowed->ThreadId << 2;
+
         std::wstring detail = wstrprintf(L"Stowed HRESULT 0x%08X on thread %u",
-            (ULONG)stowed->ResultCode, (ULONG)stowed->ThreadId);
+            (ULONG)stowed->ResultCode, threadId);
 
         FatalErrorFrame fault{};
 
@@ -696,7 +751,7 @@ namespace winrt::Telegram::Native::implementation
 
         // Also a property, not only text in the trace: the caller has to be able to tell a record
         // stowed on this thread from one that came back over RPC, which reports zero.
-        error.ThreadId(stowed->ThreadId);
+        error.ThreadId(threadId);
         error.Fault(fault);
 
         // Likewise for the code: this is the one place the pre-propagation HRESULT survives, and
@@ -712,14 +767,105 @@ namespace winrt::Telegram::Native::implementation
         return error;
     }
 
+#if defined(_M_ARM64) || defined(_M_X64)
+    static int CaptureContextBackTrace(CONTEXT context, void** stack, int count)
+    {
+#if defined(_M_ARM64)
+        auto& pc = context.Pc;
+        auto& sp = context.Sp;
+#else
+        auto& pc = context.Rip;
+        auto& sp = context.Rsp;
+#endif
+
+        ULONG_PTR low, high;
+        GetCurrentThreadStackLimits(&low, &high);
+
+        int numFrames = 0;
+
+        // The stack of a thread that has crashed is not to be trusted.
+        __try
+        {
+            // A call through a null pointer leaves nothing in the first one, and only its return
+            // address says who made it.
+            while (numFrames < count && (pc != 0 || numFrames == 0) && sp >= low && sp < high)
+            {
+                stack[numFrames++] = reinterpret_cast<void*>(pc);
+
+                ULONG_PTR imageBase;
+                auto function = RtlLookupFunctionEntry(pc, &imageBase, nullptr);
+
+                if (function != nullptr)
+                {
+                    void* handlerData;
+                    ULONG_PTR establisherFrame;
+                    RtlVirtualUnwind(UNW_FLAG_NHANDLER, imageBase, pc, function, &context, &handlerData, &establisherFrame, nullptr);
+                }
+#if defined(_M_ARM64)
+                else if (context.Pc != context.Lr)
+                {
+                    context.Pc = context.Lr;
+                }
+                else
+                {
+                    break;
+                }
+#else
+                else
+                {
+                    pc = *reinterpret_cast<DWORD64*>(sp);
+                    sp += sizeof(DWORD64);
+                }
+#endif
+            }
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+        }
+
+        return numFrames;
+    }
+#endif
+
     // From http://davidpritchard.org/archives/907
-    winrt::Telegram::Native::FatalError NativeUtils::GetBackTrace(hstring type, hstring message, void* faultAddress)
+    winrt::Telegram::Native::FatalError NativeUtils::GetBackTrace(hstring type, hstring message, void* faultAddress, bool outermost, const CONTEXT* context)
     {
         constexpr uint32_t TRACE_MAX_STACK_FRAMES = 99;
+        constexpr uint32_t TRACE_OUTERMOST_FRAMES = 40;
         void* stack[TRACE_MAX_STACK_FRAMES];
 
         ULONG hash;
-        const int numFrames = CaptureStackBackTrace(1, TRACE_MAX_STACK_FRAMES, stack, &hash);
+        int numFrames = CaptureStackBackTrace(1, TRACE_MAX_STACK_FRAMES, stack, &hash);
+
+#if defined(_M_ARM64) || defined(_M_X64)
+        // The walk out of an exception filter skips the code that faulted on ARM64, and on x64 it
+        // comes back with nothing on some systems.
+        if (context != nullptr)
+        {
+            void* faulting[TRACE_MAX_STACK_FRAMES];
+            const int depth = CaptureContextBackTrace(*context, faulting, TRACE_MAX_STACK_FRAMES);
+
+            if (depth > numFrames)
+            {
+                memcpy(stack, faulting, depth * sizeof(void*));
+                numFrames = depth;
+            }
+        }
+#endif
+
+        // A stack overflow is the same few frames thousands of times over, and what started it is
+        // at the far end, so that end takes the place of the last of the repetitions.
+        if (outermost && numFrames == TRACE_MAX_STACK_FRAMES)
+        {
+            std::vector<void*> deep(USHRT_MAX);
+            const int depth = CaptureStackBackTrace(1, USHRT_MAX, deep.data(), &hash);
+
+            if (depth > numFrames)
+            {
+                memcpy(stack + TRACE_MAX_STACK_FRAMES - TRACE_OUTERMOST_FRAMES, deep.data() + depth - TRACE_OUTERMOST_FRAMES, TRACE_OUTERMOST_FRAMES * sizeof(void*));
+            }
+        }
+
         auto frames = winrt::single_threaded_vector<FatalErrorFrame>();
 
         std::wstring trace;

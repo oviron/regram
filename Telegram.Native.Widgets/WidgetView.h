@@ -4,7 +4,11 @@
 
 #include "SurfaceRenderer.h"
 #include "WidgetTypes.h"
-#include "twidget/widget_host.h"
+#include "telegram_widgets.h"
+#include "twidget/icu_intl.h"
+
+#include <map>
+#include <string_view>
 
 namespace winrt::Telegram::Native::Widgets::implementation
 {
@@ -50,52 +54,69 @@ namespace winrt::Telegram::Native::Widgets::implementation
         void CopyTextRequested(event_token const& token) noexcept;
 
     private:
-        // What the host is built from, held from the constructor to Start().
-        struct HostArgs
+        // The engine's widget, for the answers of requests, which can outlive the view.
+        struct Handle
         {
-            std::string html;
-            twidget::WidgetTheme theme;
-            double width = 0;
-            twidget::WidgetHostOptions options;
-            std::shared_ptr<twidget::SandboxResources> resources;
-            std::string stoppedLabel;
-            UIComposition::CompositionSurfaceBrush brush{ nullptr };
+            std::mutex lock;
+            TgwWidget* widget = nullptr;
         };
 
-        // On m_creator: building a host loads the validator's runtime and bundle and starts its threads,
+        // On m_creator: building a widget loads the validator's runtime and bundle and starts its threads,
         // about 10 ms that would otherwise land on the caller's thread, which is the UI thread.
-        void Create(HostArgs args);
-        void OnHostChanged(const twidget::WidgetDiagnostics& diagnostics);
-        void OnAction(const twidget::WidgetAction& action);
-        void OnStorageCommit(const std::string& area, const std::map<std::string, std::string>& values);
+        void Create();
+        // The engine's callbacks (TgwHost).
+        TgwHost Host();
+        void* CreateRenderer(bool dark, double width);
+        void OnLog(std::string_view level, std::string_view text);
+        void OnDiag(std::string_view kind, std::string_view detail);
+        void OnStats(const TgwStats& stats);
+        void OnDied(std::string_view reason);
+        void OnRendered();
+        void OnAction(int32_t kind, TgwBytes url, TgwBytes hapticKind, TgwBytes hapticValue);
+        void OnStorage(TgwBytes area, const TgwPair* values, size_t count);
+        bool OnRequest(int64_t id, TgwBytes data, bool wallet);
+        bool OnWallet(int64_t id, bool signData, TgwBytes json, TgwBytes data);
+        WidgetResponder::Respond Responder(int64_t id) const;
+        double Elapsed() const;
 
         UIComposition::SpriteVisual m_visual{ nullptr };
         // The thread that made the view, where frames of a new height go up.
         UIDispatching::DispatcherQueue m_ui{ nullptr };
         double m_dpr;
-        std::unique_ptr<HostArgs> m_args;
+        UIComposition::CompositionSurfaceBrush m_brush{ nullptr };
+        std::unique_ptr<twidget::IcuIntl> m_intl;
         std::thread m_creator;
 
-        // m_host, m_renderer and what was asked of them before they existed. Every call into them holds it,
-        // so Close cannot destroy them in the middle of one.
+        // Every call into m_widget and m_renderer holds it, so Close cannot destroy them in the middle of one.
         std::mutex m_lock;
-        std::unique_ptr<twidget::WidgetHost> m_host;
-        // Owned by m_host, built by its factory.
+        TgwWidget* m_widget = nullptr;
+        // The engine's, built and released by its callbacks.
         ::Widgets::SurfaceRenderer* m_renderer = nullptr;
+        std::shared_ptr<Handle> m_handle = std::make_shared<Handle>();
         bool m_closing = false;
         bool m_visible = true;
-        std::optional<double> m_pendingWidth;
-        std::optional<twidget::WidgetTheme> m_pendingTheme;
-        std::optional<twidget::WidgetData> m_pendingData;
-        std::optional<twidget::WidgetContentSafeArea> m_pendingSafeArea;
 
         std::atomic<double> m_height{ 0 };
         std::atomic<bool> m_keepsBottom{ false };
         std::atomic<bool> m_loaded{ false };
         std::atomic<bool> m_dead{ false };
         std::atomic<bool> m_watchesPublicData{ false };
-        std::mutex m_errorLock;
-        std::string m_error;
+
+        // What the engine reported.
+        struct Diagnostics
+        {
+            std::string error;
+            int tasksAtError = 0;
+            int errors = 0;
+            double loadedMs = 0;
+            double renderedMs = 0;
+            TgwStats stats{};
+            // Each kind's count and first detail.
+            std::map<std::string, std::pair<int, std::string>, std::less<>> diags;
+        };
+        std::mutex m_diagnosticsLock;
+        Diagnostics m_diagnostics;
+        std::chrono::steady_clock::time_point m_createdAt = std::chrono::steady_clock::now();
 
         event<Windows::Foundation::TypedEventHandler<Telegram::Native::Widgets::WidgetView, Windows::Foundation::IInspectable>> m_changed;
         event<Windows::Foundation::TypedEventHandler<Telegram::Native::Widgets::WidgetView, Telegram::Native::Widgets::WidgetAction>> m_actionRequested;

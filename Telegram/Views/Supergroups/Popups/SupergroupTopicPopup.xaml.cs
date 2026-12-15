@@ -8,15 +8,12 @@
 using System;
 using Telegram.Common;
 using Telegram.Controls;
-using Telegram.Controls.Cells;
 using Telegram.Controls.Drawers;
-using Telegram.Converters;
 using Telegram.Services;
 using Telegram.Td.Api;
 using Telegram.ViewModels.Drawers;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
-using Windows.UI.Xaml.Media;
 
 namespace Telegram.Views.Supergroups.Popups
 {
@@ -25,6 +22,7 @@ namespace Telegram.Views.Supergroups.Popups
         private readonly IClientService _clientService;
 
         private readonly bool _creating;
+        private readonly bool _general;
 
         private int _colorIndex;
         private long _customEmojiId;
@@ -35,21 +33,22 @@ namespace Telegram.Views.Supergroups.Popups
 
             _clientService = clientService;
             _creating = topic == null;
+            _general = topic?.IsGeneral is true;
 
             if (topic != null)
             {
-                _colorIndex = ForumTopicCell.FindIconColorIndex(topic.Icon.Color);
+                _colorIndex = TopicIcon.FindColorIndex(topic.Icon.Color);
             }
             else
             {
-                _colorIndex = new Random().Next(0, ForumTopicCell.ServerSupportedColors.Length);
+                _colorIndex = new Random().Next(0, TopicIcon.ServerSupportedColors.Length);
             }
 
             _customEmojiId = topic?.Icon?.CustomEmojiId ?? 0;
 
             Title = topic == null ? Strings.NewTopic : Strings.EditTopic;
 
-            Header.Text = topic?.IsGeneral is true ? Strings.CreateGeneralTopicTitle : Strings.CreateTopicTitle;
+            Header.Text = _general ? Strings.CreateGeneralTopicTitle : Strings.CreateTopicTitle;
 
             PrimaryButtonText = topic == null ? Strings.Create : Strings.Done;
             SecondaryButtonText = Strings.Cancel;
@@ -57,49 +56,33 @@ namespace Telegram.Views.Supergroups.Popups
             NameLabel.Text = topic?.Name ?? string.Empty;
             NameLabel.SelectionStart = NameLabel.Text.Length;
 
-            if (topic?.IsGeneral is true)
+            if (_general)
             {
                 EmojiRoot.Visibility = Visibility.Collapsed;
                 RootGrid.Margin = new Thickness(0);
                 Padding = new Thickness(24);
                 VerticalContentAlignment = VerticalAlignment.Center;
-
-                Identity.SetStatus(_clientService, new ForumTopicIcon(0, 0));
             }
             else
             {
                 Emoji.DataContext = EmojiDrawerViewModel.Create(clientService.Session, EmojiDrawerMode.Topics);
                 Emoji.ViewModel.Update();
                 Emoji.ItemClick += OnItemClick;
-
-                UpdateTopicIcon();
             }
+
+            UpdateTopicIcon();
         }
 
         private void UpdateTopicIcon()
         {
-            var color = ForumTopicCell.ServerSupportedColors[_colorIndex % ForumTopicCell.ServerSupportedColors.Length].ToValue();
-            var brush = ForumTopicCell.GetIconGradient(new ForumTopicIcon(color, 0));
+            var icon = SelectedIcon;
 
-            if (_customEmojiId == 0)
-            {
-                IconPath.Fill = brush;
-                IconPath.Stroke = new SolidColorBrush(brush.GradientStops[1].Color);
-                IconText.Text = InitialNameStringConverter.Convert(NameLabel.Text);
-
-                IconRoot.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                IconRoot.Visibility = Visibility.Collapsed;
-            }
-
-            Emoji.UpdateTopicIcon(NameLabel.Text, color);
-            Identity.SetStatus(_clientService, new ForumTopicIcon(0, _customEmojiId));
+            TopicIcon.SetTopic(_clientService, icon, NameLabel.Text, _general);
+            Emoji.UpdateTopicIcon(NameLabel.Text, icon.Color);
         }
 
         public string SelectedName => NameLabel.Text;
-        public ForumTopicIcon SelectedIcon => new(ForumTopicCell.ServerSupportedColors[_colorIndex % ForumTopicCell.ServerSupportedColors.Length].ToValue(), _customEmojiId);
+        public ForumTopicIcon SelectedIcon => new(TopicIcon.ServerSupportedColors[_colorIndex % TopicIcon.ServerSupportedColors.Length].ToValue(), _customEmojiId);
 
         private void OnItemClick(object sender, EmojiDrawerItemClickEventArgs e)
         {
@@ -123,6 +106,19 @@ namespace Telegram.Views.Supergroups.Popups
                 NameLabel.Focus(FocusState.Keyboard);
                 args.Cancel = true;
             }
+        }
+
+        // The drawer's view model stays subscribed to the aggregator, and an update to the installed
+        // sets would rebuild it into a list that is gone.
+        private void OnClosed(ModalPopup sender, ModalPopupClosedEventArgs args)
+        {
+            if (_general)
+            {
+                return;
+            }
+
+            Emoji.ItemClick -= OnItemClick;
+            Emoji.Deactivate();
         }
 
         private void NameLabel_TextChanged(object sender, TextChangedEventArgs e)

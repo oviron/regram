@@ -154,6 +154,8 @@ namespace Telegram.ViewModels.Wallet
             Currency = state.Currency;
             CurrencyRate = state.CurrencyRate;
             ArchivedBalance = state.ArchivedBalanceNanograms;
+            IsStakingUpdating = state.IsStakingUpdating;
+            Staking = state.Staking;
 
             Mirror(state);
 
@@ -380,6 +382,22 @@ namespace Telegram.ViewModels.Wallet
         {
             get => _archivedBalance;
             set => Set(ref _archivedBalance, value);
+        }
+
+        // Null where staking is not available.
+        private TonWalletStakingInfo _staking;
+        public TonWalletStakingInfo Staking
+        {
+            get => _staking;
+            set => Set(ref _staking, value);
+        }
+
+        // A stake or an unstake is on its way, which the amounts do not say yet.
+        private bool _isStakingUpdating;
+        public bool IsStakingUpdating
+        {
+            get => _isStakingUpdating;
+            set => Set(ref _isStakingUpdating, value);
         }
 
         private string _currency;

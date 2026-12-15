@@ -96,6 +96,12 @@ namespace Telegram.Native
         void ClearColors();
         void AddColors(Int32[] offsets, Int32[] lengths, Windows.UI.Color[] colors);
 
+        // An underline the text did not ask for - a link's - drawn in the colour of its range.
+        // Apart from the entities, so taking these off leaves an underline the text has. The text
+        // is laid out again after either; SetText clears them.
+        void SetUnderline(Int32 offset, Int32 length);
+        void ClearUnderlines();
+
         // An element the text flows around: the caller draws it, the layout only reserves the
         // box. A fixed one - an emoji - declares its size; a variable one - a button - is
         // measured by the caller first.

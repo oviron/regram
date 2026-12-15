@@ -131,7 +131,7 @@
     it; the sites a global using cannot reach are #if WINUI3 in the sources.
 
     The markup needs no remap: the default XAML namespace URI is the same string in both frameworks,
-    and `xmlns:muxc="using:Microsoft.UI.Xaml.Controls"` resolves to the built-in controls here. Two
+    and `xmlns:muxc="using:Microsoft.UI.Xaml.Controls"` resolves to the built-in controls here. A few
     files are patched, because XAML has no #if; see the Markup table in the rewriter.
   -->
   <PropertyGroup>
@@ -170,6 +170,8 @@
     <ApplicationDefinition Include="$(WinUISourceDir)App.xaml" Link="App.xaml" />
     <Page Remove="Themes\Generic.xaml" />
     <Page Include="$(WinUISourceDir)Themes\Generic.xaml" Link="Themes\Generic.xaml" />
+    <Page Remove="Themes\ScrollBar_themeresources.xaml" />
+    <Page Include="$(WinUISourceDir)Themes\ScrollBar_themeresources.xaml" Link="Themes\ScrollBar_themeresources.xaml" />
   </ItemGroup>
 
   <!--
@@ -374,9 +376,9 @@
     <Content Update="Assets\**\*.*" CopyToOutputDirectory="PreserveNewest" />
     <!-- Content rather than ReferenceCopyLocalPaths, for the reason Telegram.Modern.csproj gives:
          the engine has no project to arrive from, and copy-local never reaches the package layout. -->
-    <Content Include="$(TelegramRoot)Libraries\wallet-engine\$(Platform)\wallet_engine.dll" Link="wallet_engine.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="..\Libraries\libprisma\libprisma\grammars.dat" Link="Assets\grammars.dat" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\Libraries\MicroTeX\res\fonts\**\*.ttf" Link="res\fonts\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(TelegramRoot)Telegram.Rust\bin\$(Platform)\wallet_engine.dll" Link="wallet_engine.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\Libraries\libprisma\rust\grammars.dat" Link="Assets\grammars.dat" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Libraries\tmath\replay\fonts\**\*.ttf" Link="Assets\Fonts\Math\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- The widget sandbox's bundles, which WidgetView.LoadResources reads. -->
     <Content Include="..\Libraries\widget-sandbox\packages\desktop\WidgetJS\**\*.*" Link="WidgetJS\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="Assets\i420.hlsl" />
@@ -514,18 +516,12 @@
     <ProjectReference Include="..\Telegram.WinUI.Rewriter\Telegram.WinUI.Rewriter.csproj" ReferenceOutputAssembly="false" Private="false" GlobalPropertiesToRemove="Platform;RuntimeIdentifier;PublishAot;SelfContained" />
   </ItemGroup>
 
-  <PropertyGroup>
-    <OpenSSLPlatform>-$(Platform)</OpenSSLPlatform>
-  </PropertyGroup>
-
   <!-- tdjson.pdb by name, like the other flavours: it arrives as a copy local path rather than a
        Reference, so RAR never runs its related-file discovery and without this the symbols are
        missing from every TDLib crash. -->
   <ItemGroup>
     <ReferenceCopyLocalPaths Include="$(TelegramRoot)Libraries\tdjson\$(TelegramVcpkgTriplet)\tdjson.dll" />
     <ReferenceCopyLocalPaths Include="$(TelegramRoot)Libraries\tdjson\$(TelegramVcpkgTriplet)\tdjson.pdb" />
-    <ReferenceCopyLocalPaths Include="$(TelegramRoot)Libraries\tdjson\$(TelegramVcpkgTriplet)\libcrypto-3$(OpenSSLPlatform).dll" />
-    <ReferenceCopyLocalPaths Include="$(TelegramRoot)Libraries\tdjson\$(TelegramVcpkgTriplet)\libssl-3$(OpenSSLPlatform).dll" />
     <ReferenceCopyLocalPaths Include="$(TelegramRoot)Libraries\tdjson\$(TelegramVcpkgTriplet)\zlib1.dll" />
   </ItemGroup>
 

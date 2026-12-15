@@ -91,7 +91,8 @@
             </controls:HeaderedControl>
         </controls:SettingsPanel>
 
-        <Grid Margin="24,0,24,0"
+        <Grid x:Name="JoinSeparator"
+              Margin="24,0,24,0"
               Grid.Row="2">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition />
@@ -113,7 +114,8 @@
         </Grid>
 
 
-        <controls:SettingsFooter IsLink="True"
+        <controls:SettingsFooter x:Name="JoinLink"
+                                 IsLink="True"
                                  Click="Join_Click"
                                  Text="{CustomResource GroupCallCreatedLinkJoinText}"
                                  TextStyle="{StaticResource BodyTextBlockStyle}"

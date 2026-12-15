@@ -167,7 +167,7 @@ namespace Telegram.Services
 
         public Task<Object> TranslateAsync(FormattedText text, string toLanguage, string tone)
         {
-            return ClientService.SendAsync(new TranslateText(text, toLanguage, tone));
+            return ClientService.SendAsync(new TranslateText(PageBlockHelper.GetMessageText(text), toLanguage, tone));
         }
 
         public Task<Object> TranslateAsync(long chatId, long messageId, string toLanguage, string tone)

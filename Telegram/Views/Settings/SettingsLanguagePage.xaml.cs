@@ -74,15 +74,17 @@ namespace Telegram.Views.Settings
             {
                 return;
             }
-            else if (args.ItemContainer.ContentTemplateRoot is RadioButton content && args.Item is LanguagePackInfo language)
+            else if (args.ItemContainer.ContentTemplateRoot is ListRadioButton content && args.Item is LanguagePackInfo language)
             {
                 content.Checked -= RadioButton_Checked;
+                content.ToggleFailed -= RadioButton_Checked;
 
                 // Justified because Checked
                 content.Tag = language;
                 ToggleHelper.SetIsChecked(content, language == ViewModel.SelectedItem);
 
                 content.Checked += RadioButton_Checked;
+                content.ToggleFailed += RadioButton_Checked;
 
                 var grid = content.Content as Grid;
                 if (grid != null)

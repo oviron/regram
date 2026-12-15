@@ -225,14 +225,6 @@ namespace Telegram.Common
             }
         }
 
-        public static void Clear(this ITextDocument document)
-        {
-            using (var stream = new InMemoryRandomAccessStream())
-            {
-                document.LoadFromStream(TextSetOptions.None, stream);
-            }
-        }
-
         public static FormattedText ReplacePremiumLink(string text, PremiumFeature feature)
         {
             var markdown = ClientEx.ParseMarkdown(text);

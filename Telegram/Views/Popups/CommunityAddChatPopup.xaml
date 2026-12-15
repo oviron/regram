@@ -1,0 +1,48 @@
+﻿<controls:ModalPopup x:Class="Telegram.Views.Popups.CommunityAddChatPopup"
+                     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                     xmlns:controls="using:Telegram.Controls"
+                     xmlns:cells="using:Telegram.Controls.Cells"
+                     mc:Ignorable="d"
+                     DefaultButton="None"
+                     VerticalContentAlignment="Stretch"
+                     Padding="0,20,0,0"
+                     IsDismissButtonVisible="True">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+        <TextBox x:Name="SearchField"
+                 TextChanged="OnTextChanged"
+                 PlaceholderText="{CustomResource Search}"
+                 AutomationProperties.LandmarkType="Search"
+                 CornerRadius="16"
+                 Margin="24,0,24,8" />
+
+        <ListView x:Name="ScrollingHost"
+                  ItemsSource="{x:Bind Items}"
+                  ItemContainerStyle="{StaticResource DefaultListViewItemStyle}"
+                  IsItemClickEnabled="True"
+                  ItemClick="OnItemClick"
+                  ChoosingItemContainer="OnChoosingItemContainer"
+                  ContainerContentChanging="OnContainerContentChanging"
+                  SelectionMode="None"
+                  Padding="12,0,12,12"
+                  Grid.Row="1">
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <cells:ProfileCell />
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+
+        <controls:ScrollViewerScrim Background="{ThemeResource ContentDialogTopOverlaySolid}"
+                                    ScrollingHost="{x:Bind ScrollingHost}"
+                                    BottomInset="0"
+                                    Grid.Row="1" />
+    </Grid>
+</controls:ModalPopup>

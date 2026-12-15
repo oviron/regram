@@ -14,9 +14,6 @@
       Telegram.Native.Calls  webrtc (static, and the source of its libyuv and opus), avcodec,
                              avformat, avutil, zlib
 
-    boost-regex appears in neither: it is header-only at this version and produces no .lib, which
-    is why libprisma compiles against it without linking anything.
-
     Only lz4 and zlib differ by configuration.
   -->
   <ItemDefinitionGroup Condition="'$(MSBuildProjectName)' == 'Telegram.Native'">
@@ -101,10 +98,9 @@
     produce a package with missing DLLs. ResolveReferences runs after the project references have
     been built, by which point vcpkg has restored the tree.
 
-    openssl and zlib are excluded: they are in the manifest for TDLib's sake, and tdjson.dll ships
-    the copies it was linked against from Libraries/tdjson, which Telegram.csproj already copies by
-    name. Letting both in would put two different builds of libcrypto-3-x64.dll under the same
-    name in the package. Neither native component links openssl.
+    zlib is excluded: tdjson.dll ships the copy it was linked against from Libraries/tdjson, which
+    Telegram.csproj already copies by name. Letting both in would put two different builds of
+    zlib1.dll under the same name in the package.
 
     pkgconf is a build tool. It lands in the bin folder only when the host triplet is the target
     one, which x64-windows is: the host tools of every other triplet install into a root of their
@@ -114,7 +110,7 @@
           Condition="'$(TelegramUsesVcpkg)' == 'true'">
     <ItemGroup>
       <TelegramVcpkgRuntimeDll Include="$(TelegramVcpkgBinDir)*.dll"
-                              Exclude="$(TelegramVcpkgBinDir)zlib1.dll;$(TelegramVcpkgBinDir)libcrypto-3*.dll;$(TelegramVcpkgBinDir)libssl-3*.dll;$(TelegramVcpkgBinDir)legacy.dll;$(TelegramVcpkgBinDir)pkgconf-*.dll" />
+                              Exclude="$(TelegramVcpkgBinDir)zlib1.dll;$(TelegramVcpkgBinDir)pkgconf-*.dll" />
       <ReferenceCopyLocalPaths Include="@(TelegramVcpkgRuntimeDll)" />
     </ItemGroup>
     <!-- Only the app projects warn. A native project reaches ResolveReferences before its own

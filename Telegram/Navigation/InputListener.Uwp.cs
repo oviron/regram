@@ -44,6 +44,12 @@ namespace Telegram.Services.Keyboard
                 return;
             }
 
+            if (_window.RaiseAcceleratorKeyActivated(args.VirtualKey))
+            {
+                args.Handled = true;
+                return;
+            }
+
             if (args.VirtualKey is VirtualKey.GoBack
                                 or VirtualKey.NavigationLeft
                                 or VirtualKey.GamepadLeftShoulder

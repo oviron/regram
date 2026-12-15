@@ -13,6 +13,7 @@ using Telegram.Common;
 using Telegram.Controls;
 using Telegram.Controls.Drawers;
 using Telegram.Controls.Messages;
+using Telegram.Controls.RichEditor;
 using Telegram.Navigation;
 using Telegram.Services;
 using Telegram.Td;
@@ -254,7 +255,7 @@ namespace Telegram.Views.Popups
 
         private void Task_ContentChanged(object sender, EventArgs e)
         {
-            if (sender is FormattedTextInputHost textBox && textBox.Tag is ChecklistTaskViewModel task)
+            if (sender is MessageTextBox textBox && textBox.Tag is ChecklistTaskViewModel task)
             {
                 task.Text = textBox.GetFormattedText(parseMarkdown: false);
             }
@@ -264,7 +265,7 @@ namespace Telegram.Views.Popups
 
         private void Task_Loaded(object sender, RoutedEventArgs e)
         {
-            if (sender is FormattedTextInputHost text && text.Tag is ChecklistTaskViewModel task)
+            if (sender is MessageTextBox text && text.Tag is ChecklistTaskViewModel task)
             {
                 if (task.FocusOnLoaded)
                 {
@@ -278,7 +279,7 @@ namespace Telegram.Views.Popups
 
         private void Task_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
         {
-            if (sender is not FormattedTextInputHost text || text.Tag is not ChecklistTaskViewModel task)
+            if (sender is not MessageTextBox text || text.Tag is not ChecklistTaskViewModel task)
             {
                 return;
             }
@@ -324,7 +325,7 @@ namespace Telegram.Views.Popups
         {
             AddTask.IsReadOnly = false;
 
-            if (sender is FormattedTextInputHost textBox && textBox.Parent != null)
+            if (sender is MessageTextBox textBox && textBox.Parent != null)
             {
                 OnVisibleChanged(textBox.Parent.GetChild<GlyphButton>(), true);
             }
@@ -332,7 +333,7 @@ namespace Telegram.Views.Popups
 
         private void Task_LostFocus(object sender, RoutedEventArgs e)
         {
-            if (sender is FormattedTextInputHost textBox && textBox.Parent != null)
+            if (sender is MessageTextBox textBox && textBox.Parent != null)
             {
                 OnVisibleChanged(textBox.Parent.GetChild<GlyphButton>(), false);
             }
@@ -384,7 +385,7 @@ namespace Telegram.Views.Popups
                 return;
             }
 
-            var inner = container.GetChild<FormattedTextInputHost>();
+            var inner = container.GetChild<MessageTextBox>();
             if (inner == null)
             {
                 return;
@@ -400,11 +401,11 @@ namespace Telegram.Views.Popups
             }
         }
 
-        private FormattedTextInputHost _target;
+        private MessageTextBox _target;
 
         private void Emoji_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is not Button { Tag: FormattedTextInputHost textBox })
+            if (sender is not Button { Tag: MessageTextBox textBox })
             {
                 return;
             }
@@ -453,8 +454,7 @@ namespace Telegram.Views.Popups
 
             if (args.ItemContainer.ContentTemplateRoot is Grid content && args.Item is ChecklistTaskViewModel task)
             {
-                var text = content.FindName("Text") as FormattedTextInputHost;
-                var customEmoji = content.FindName("CustomEmoji") as CustomEmojiCanvas;
+                var text = content.FindName("Text") as MessageTextBox;
                 var emoji = content.FindName("Emoji") as Button;
                 var handle = content.FindName("Handle") as Border;
                 var remove = content.FindName("Remove") as Button;
@@ -462,7 +462,6 @@ namespace Telegram.Views.Popups
                 text.Tag = task;
                 text.DataContext = _viewModel;
                 text.MaxLength = (int)_viewModel.ClientService.Options.ChecklistTaskTextLengthMax;
-                text.CustomEmoji = customEmoji;
 
                 text.SetText(task.Text);
                 text.IsEnabled = !task.IsReadOnly;

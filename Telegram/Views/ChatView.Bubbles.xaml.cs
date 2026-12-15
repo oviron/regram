@@ -935,31 +935,14 @@ namespace Telegram.Views
 
                 ForumTopicHeaderLabel.Text = forumTopic.Info.Name;
                 ForumTopicHeaderPhoto.Source = null;
-
-                if (forumTopic.Info.IsGeneral || forumTopic.Info.Icon.CustomEmojiId != 0)
-                {
-                    ForumTopicHeaderTypeIcon.SetStatus(ViewModel.ClientService, forumTopic.Info.Icon);
-                    ForumTopicHeaderIconRoot.Visibility = Visibility.Collapsed;
-                }
-                else
-                {
-                    ForumTopicHeaderTypeIcon.ClearStatus();
-                    ForumTopicHeaderIconRoot.Visibility = Visibility.Visible;
-
-                    var brush = ForumTopicCell.GetIconGradient(forumTopic.Info.Icon);
-
-                    ForumTopicHeaderIconPath.Fill = brush;
-                    ForumTopicHeaderIconPath.Stroke = new SolidColorBrush(brush.GradientStops[1].Color);
-                    ForumTopicHeaderIconText.Text = InitialNameStringConverter.Convert(forumTopic.Info.Name);
-                }
+                ForumTopicHeaderIcon.SetTopic(ViewModel.ClientService, forumTopic.Info);
             }
             else if (ViewModel.ClientService.TryGetDirectMessagesChatTopic(ViewModel.ChatId, messageTopic, out DirectMessagesChatTopic directMessagesChatTopic))
             {
                 ForumTopicHeaderLabel.Text = ViewModel.ClientService.GetTitle(directMessagesChatTopic.SenderId);
                 ForumTopicHeaderPhoto.Source = ProfilePictureSource.MessageSender(ViewModel.ClientService, directMessagesChatTopic.SenderId);
 
-                ForumTopicHeaderTypeIcon.ClearStatus();
-                ForumTopicHeaderIconRoot.Visibility = Visibility.Collapsed;
+                ForumTopicHeaderIcon.Clear();
             }
         }
 
@@ -976,7 +959,7 @@ namespace Telegram.Views
                     GalleryViewModelBase viewModel;
                     if (message.Content is MessageAnimation)
                     {
-                        viewModel = new ChatGalleryViewModel(ViewModel.ClientService, ViewModel.StorageService, ViewModel.Aggregator, message.ChatId, ViewModel.TopicId, message, null);
+                        viewModel = new ChatGalleryViewModel(ViewModel.ClientService, ViewModel.StorageService, ViewModel.Aggregator, message.ChatId, ViewModel.TopicId, message, null, thread: ViewModel.Thread);
                     }
                     else
                     {
@@ -1771,6 +1754,7 @@ namespace Telegram.Views
                     MessageChatHasProtectedContentDisableRequested => ChatHistoryViewItemType.ServiceChatHasProtectedContentDisableRequested,
                     MessageChatChangePhoto or MessageSuggestProfilePhoto or MessageAsyncStory => ChatHistoryViewItemType.ServicePhoto,
                     MessageSuggestBirthdate => ChatHistoryViewItemType.ServiceBirthdate,
+                    MessageChatAddedToCommunity => ChatHistoryViewItemType.ServiceChatAddedToCommunity,
                     MessageChatSetBackground { OldBackgroundMessageId: 0 } or MessageChatEvent { Action: ChatEventBackgroundChanged { NewBackground: not null } } => ChatHistoryViewItemType.ServiceBackground,
                     MessageHeaderUnread => ChatHistoryViewItemType.ServiceUnread,
                     MessageHeaderMessageTopic => ChatHistoryViewItemType.ServiceForumTopic,

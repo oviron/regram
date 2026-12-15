@@ -893,7 +893,7 @@ namespace Telegram.Controls.Chats
 
             if (entity == AutocompleteEntity.Username)
             {
-                if (prev is ChatTextBox.UsernameCollection && prev.Query.Equals(result))
+                if (prev is UsernameCollection && prev.Query.Equals(result))
                 {
                     autocomplete = prev;
                     return true;
@@ -902,20 +902,20 @@ namespace Telegram.Controls.Chats
                 var guestBots = chat.Type is not ChatTypeSecret;
                 var members = chat.Type is /*ChatTypePrivate or ChatTypeSecret or*/ ChatTypeBasicGroup or ChatTypeSupergroup { IsChannel: false };
 
-                autocomplete = new ChatTextBox.UsernameCollection(viewModel.ClientService, chat.Id, viewModel.TopicId, result, index == 0, guestBots, members, false);
-                recycle = prev is ChatTextBox.UsernameCollection;
+                autocomplete = new UsernameCollection(viewModel.ClientService, chat.Id, viewModel.TopicId, result, index == 0, guestBots, members, false);
+                recycle = prev is UsernameCollection;
                 return true;
             }
             else if (entity == AutocompleteEntity.Hashtag)
             {
-                if (prev is ChatTextBox.SearchHashtagsCollection && prev.Query.Equals(result))
+                if (prev is SearchHashtagsCollection && prev.Query.Equals(result))
                 {
                     autocomplete = prev;
                     return true;
                 }
 
-                autocomplete = new ChatTextBox.SearchHashtagsCollection(viewModel.ClientService, result);
-                recycle = prev is ChatTextBox.SearchHashtagsCollection;
+                autocomplete = new SearchHashtagsCollection(viewModel.ClientService, result);
+                recycle = prev is SearchHashtagsCollection;
                 return true;
             }
             else if (entity == AutocompleteEntity.Sticker)
@@ -1032,7 +1032,7 @@ namespace Telegram.Controls.Chats
                 if (string.IsNullOrEmpty(username))
                 {
                     var name = string.IsNullOrEmpty(user.FirstName) ? user.LastName : user.FirstName;
-                    if (FormattedTextBox.IsUnsafe(name))
+                    if (MessageTextBox.IsUnsafe(name))
                     {
                         name = Strings.Username;
                     }

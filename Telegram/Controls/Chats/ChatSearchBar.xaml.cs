@@ -24,7 +24,6 @@ using Windows.UI.Xaml.Documents;
 using Windows.UI.Xaml.Hosting;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
-using static Telegram.Controls.Chats.ChatTextBox;
 
 namespace Telegram.Controls.Chats
 {
@@ -302,6 +301,12 @@ namespace Telegram.Controls.Chats
         {
             var viewModel = ViewModel;
             if (viewModel == null)
+            {
+                return;
+            }
+
+            // There are no members to pick from until the chat has loaded.
+            if (state == ChatSearchState.Members && viewModel.Dialog.Chat == null)
             {
                 return;
             }

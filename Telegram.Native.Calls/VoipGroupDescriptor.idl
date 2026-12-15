@@ -23,5 +23,11 @@ namespace Telegram.Native.Calls
         Boolean IsStream;
 
         Int64 AudioProcessId;
+
+        // The file with the neural weights Opus needs for DRED, empty to go without it.
+        String OpusDnnWeightsPath;
+
+        // The loss figure Opus is told to size DRED for, 0 to send none.
+        Int32 DredFixedPacketLossPercent;
     }
 }

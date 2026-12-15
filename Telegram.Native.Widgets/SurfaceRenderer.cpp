@@ -2,12 +2,11 @@
 #include "SurfaceRenderer.h"
 
 #include "GraphicsDevice.h"
-#include "twidget/json.h"
+#include "wire.h"
 
 #include <format>
 #include <set>
 
-using twidget::Json;
 using namespace winrt::UIComposition;
 
 namespace Widgets
@@ -21,14 +20,105 @@ namespace Widgets
         constexpr uint32_t kSurfaceSlack = 384;
         // How long a frame of a new height waits for the UI thread before it goes up from the clock thread.
         constexpr auto kPresentTimeout = std::chrono::milliseconds(50);
+
+        std::string_view View(TgwBytes bytes)
+        {
+            return { reinterpret_cast<const char*>(bytes.data), bytes.size };
+        }
+
+        std::string String(TgwBytes bytes)
+        {
+            return std::string(View(bytes));
+        }
+
+        TgwBytes Bytes(std::string_view text)
+        {
+            return { reinterpret_cast<const uint8_t*>(text.data()), text.size() };
+        }
+
+        // Appends to a std::string.
+        TgwSink Sink(std::string& out)
+        {
+            return { &out, [](void* context, TgwBytes bytes) { static_cast<std::string*>(context)->append(View(bytes)); } };
+        }
+
+        double nowMs()
+        {
+            return tgw_clock() * 1000;
+        }
+
+        // The engine calls these from Rust, which an exception must not reach.
+        template <class R, class Call> R Guard(R fallback, Call&& call) noexcept
+        {
+            try
+            {
+                return call();
+            }
+            catch (...)
+            {
+                return fallback;
+            }
+        }
+
+        twlite::D2DBackend& Backend(void* context)
+        {
+            return *static_cast<twlite::D2DBackend*>(context);
+        }
     }
 
-    double SurfaceRenderer::nowMs()
+    TgwBackend SurfaceRenderer::backend(twlite::D2DBackend* self)
     {
-        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        TgwBackend backend{};
+        backend.context = self;
+        backend.create_font = [](void* context, TgwBytes families, float size, int32_t weight, int32_t italic, TgwBytes features, TgwFontMetrics* metrics)
+        {
+            return Guard(0, [&]
+            {
+                twlite::FontMetrics m;
+                int font = Backend(context).create_font(String(families), size, weight, italic != 0, String(features), m);
+                *metrics = { m.ascent, m.descent, m.height, m.x_height, m.zero_width, m.em_ascent, m.em_descent };
+                return font;
+            });
+        };
+        backend.delete_font = [](void* context, int32_t font)
+        {
+            Guard(0, [&] { Backend(context).delete_font(font); return 0; });
+        };
+        backend.text_width = [](void* context, int32_t font, TgwBytes text)
+        {
+            return Guard(0.0f, [&] { return Backend(context).text_width(font, String(text)); });
+        };
+        backend.load_image = [](void* context, int32_t id, TgwBytes url, float* width, float* height)
+        {
+            return Guard(0, [&] { return Backend(context).load_image(id, String(url), *width, *height) ? 1 : 0; });
+        };
+        backend.canvas_run = [](void* context, int32_t id, int32_t width, int32_t height, TgwBytes batch)
+        {
+            Guard(0, [&]
+            {
+                std::vector<twlite::CanvasOp> ops;
+                if (twlite::wire::decode(View(batch), {}, ops)) Backend(context).canvas_run(id, width, height, ops);
+                return 0;
+            });
+        };
+        backend.canvas_read = [](void* context, int32_t id, int32_t x, int32_t y, int32_t width, int32_t height, TgwSink pixels)
+        {
+            return Guard(0, [&]
+            {
+                std::vector<uint8_t> rgba;
+                if (!Backend(context).canvas_read(id, x, y, width, height, rgba)) return 0;
+                pixels.put(pixels.context, { rgba.data(), rgba.size() });
+                return 1;
+            });
+        };
+        backend.canvas_release = [](void* context, int32_t id)
+        {
+            Guard(0, [&] { Backend(context).canvas_release(id); return 0; });
+        };
+        return backend;
     }
 
-    SurfaceRenderer::SurfaceRenderer(const std::string& theme, double width, double dpr, CompositionSurfaceBrush brush, ContainerVisual root)
+    SurfaceRenderer::SurfaceRenderer(bool dark, double width, double dpr, CompositionSurfaceBrush brush, ContainerVisual root)
         : m_dpr(dpr)
         , m_backend(GraphicsDevice::Current().D2DDevice(), GraphicsDevice::Current().DWrite(), GraphicsDevice::Current().Wic())
         , m_brush(std::move(brush))
@@ -36,100 +126,88 @@ namespace Widgets
         , m_root(std::move(root))
     {
         m_interop = m_surface.as<winrt::UICompositionInterop::ICompositionDrawingSurfaceInterop>();
-        m_core = std::make_unique<twlite::Renderer>(width, dpr, theme == "dark", m_backend);
         if (m_root)
         {
             // A layer moves on its own and must not leave the bubble.
             m_root.Clip(m_root.Compositor().CreateInsetClip());
-            m_core->set_compositing(true);
         }
+
+        auto calls = backend(&m_backend);
+        m_document = tgw_document_create(width, dpr, dark, m_root != nullptr, &calls);
+        if (!m_document)
+        {
+            throw winrt::hresult_error(E_FAIL);
+        }
+
         m_clock = std::thread([this] { clockLoop(); });
     }
 
     SurfaceRenderer::~SurfaceRenderer()
     {
         destroy();
+        tgw_link_free(m_link);
+    }
+
+    void SurfaceRenderer::connect(TgwLink* link)
+    {
+        m_link = link;
     }
 
     void SurfaceRenderer::load()
     {
-        if (onMessage) onMessage("{\"type\":\"ready\"}");
+        dispatch({ { {}, "{\"type\":\"ready\"}" } });
         schedulePaint();
     }
 
-    void SurfaceRenderer::send(const std::string& json)
+    void SurfaceRenderer::send(std::string_view json)
     {
-        if (json.rfind("{\"type\":\"requestFrame\"", 0) == 0)
+        if (json.starts_with("{\"type\":\"requestFrame\""))
         {
             requestFrame();
             return;
         }
 
-        if (json.rfind("{\"type\":\"frozen\"", 0) == 0)
+        if (json.starts_with("{\"type\":\"frozen\""))
         {
             std::lock_guard l(m_clockMutex);
             m_frozen = true;
         }
 
-        auto msg = Json::parse(json);
-        if (!msg)
+        run([&](const TgwOutput& output, TgwState& state)
         {
-            if (onDiag) onDiag("renderer-violation", "bad message");
-            return;
-        }
-
-        run([&](std::vector<Json>& out)
-        {
-            try
-            {
-                out = m_core->receive(*msg);
-            }
-            catch (const std::exception& e)
-            {
-                if (onDiag) onDiag("renderer", std::string("receive: ") + e.what());
-            }
-            m_lastBuildMs = m_core->stats().parse_ms;
-            m_builds = m_core->stats().builds;
-            m_patched = m_core->stats().patched;
+            tgw_document_receive(m_document, Bytes(json), &output, &state);
+            m_lastBuildMs = state.parse_ms;
+            m_builds = state.builds;
+            m_patched = state.patched;
         });
     }
 
-    template <class Call> void SurfaceRenderer::run(Call call)
+    template <class Call> std::optional<TgwState> SurfaceRenderer::call(Call&& call)
     {
-        std::vector<Json> out;
-        bool dirty, ticking;
-        double wake;
-        std::optional<twlite::Renderer::EditorSpec> editor;
-        bool editorChanged;
+        std::vector<Output> said;
+        TgwState state{};
         {
             std::lock_guard l(m_mutex);
-            if (m_destroyed) return;
-            call(out);
-            dirty = m_core->dirty();
-            ticking = m_core->wants_tick();
-            wake = m_core->next_tick_in();
-            editorChanged = takeEditor(editor);
+            if (m_destroyed) return std::nullopt;
+
+            TgwOutput output{ &said,
+                [](void* context, TgwBytes json) { static_cast<std::vector<Output>*>(context)->push_back({ {}, String(json) }); },
+                [](void* context, TgwBytes kind, TgwBytes detail) { static_cast<std::vector<Output>*>(context)->push_back({ String(kind), String(detail) }); } };
+            call(output, state);
         }
 
-        if (editorChanged && onEditor) onEditor(std::move(editor));
-        dispatch(std::move(out));
-        setWake(wake);
-        setTicking(ticking);
-        if (dirty) schedulePaint();
+        dispatch(said);
+        setWake(state.next_tick);
+        return state;
     }
 
-    bool SurfaceRenderer::takeEditor(std::optional<twlite::Renderer::EditorSpec>& spec)
+    template <class Call> void SurfaceRenderer::run(Call&& call)
     {
-        const twlite::Renderer::EditorSpec* current = m_core->editor();
-        uint64_t generation = current ? current->generation : 0;
-        if (generation == m_editorGeneration) return false;
-        m_editorGeneration = generation;
-        if (current)
+        if (auto state = this->call(std::forward<Call>(call)))
         {
-            spec = *current;
-            spec->font_family = winrt::to_string(m_backend.resolve_family(current->font_family));
+            setTicking(state->ticking);
+            if (state->dirty) schedulePaint();
         }
-        return true;
     }
 
     void SurfaceRenderer::setWake(double seconds)
@@ -147,74 +225,44 @@ namespace Widgets
         m_clockCv.notify_all();
     }
 
-    void SurfaceRenderer::setTheme(const std::string& theme)
+    void SurfaceRenderer::setTheme(bool dark)
     {
-        run([&](std::vector<Json>& out) { m_core->set_theme(theme == "dark", out); });
+        run([&](const TgwOutput& output, TgwState& state) { tgw_document_set_theme(m_document, dark, &output, &state); });
     }
 
     void SurfaceRenderer::setWidth(double width)
     {
-        run([&](std::vector<Json>& out) { m_core->set_width(width, out); });
+        run([&](const TgwOutput& output, TgwState& state) { tgw_document_set_width(m_document, width, &output, &state); });
     }
 
     int SurfaceRenderer::touch(int action, double x, double y, int pointer, bool primary, bool mouse, int modifiers, int button)
     {
         int claim = -1;
-        run([&](std::vector<Json>& out)
+        run([&](const TgwOutput& output, TgwState& state)
         {
-            out = m_core->touch(action, x, y, pointer, primary, mouse, modifiers, button);
-            for (const Json& msg : out)
-            {
-                if (msg["type"].asString() == "gesture") claim = (msg["x"].asBool() ? 1 : 0) | (msg["y"].asBool() ? 2 : 0) | (msg["hold"].asBool() ? 4 : 0);
-            }
+            claim = tgw_document_touch(m_document, action, x, y, pointer, primary, mouse, modifiers, button, &output, &state);
         });
-
-        // The core's arbiter drops the claim there too, but its gesture message reports the element's. The renderer gets
-        // no `arbitrate` message, so its leading edge is the left one.
-        if (claim > 0 && !mouse && x < twidget::gesture::EDGE_STRIP_PX)
-        {
-            claim = 0;
-        }
-
         return claim;
     }
 
     std::string SurfaceRenderer::selectedText()
     {
+        std::string text;
         std::lock_guard l(m_mutex);
-        return m_destroyed ? std::string() : m_core->selected_text();
+        if (!m_destroyed) tgw_document_selected_text(m_document, Sink(text));
+        return text;
     }
 
     bool SurfaceRenderer::clearSelection()
     {
         bool had = false;
-        run([&](std::vector<Json>&) { had = m_core->clear_selection(); });
+        run([&](const TgwOutput& output, TgwState& state) { had = tgw_document_clear_selection(m_document, &output, &state); });
         return had;
     }
 
     void SurfaceRenderer::hover(int action, double x, double y, int modifiers)
     {
-        run([&](std::vector<Json>& out) { out = m_core->hover(action, x, y, modifiers); });
-    }
-
-    void SurfaceRenderer::wheel(double x, double y, double dx, double dy, int mode, int modifiers)
-    {
-        run([&](std::vector<Json>& out) { out = m_core->wheel(x, y, dx, dy, mode, modifiers); });
-    }
-
-    void SurfaceRenderer::key(const std::string& type, const std::string& key, const std::string& code, bool repeat, int modifiers)
-    {
-        run([&](std::vector<Json>& out) { out = m_core->key(type, key, code, repeat, modifiers); });
-    }
-
-    void SurfaceRenderer::edit(uint64_t generation, const std::string& text)
-    {
-        run([&](std::vector<Json>& out) { out = m_core->edit(generation, text); });
-    }
-
-    void SurfaceRenderer::endEditing()
-    {
-        run([&](std::vector<Json>& out) { out = m_core->end_editing(); });
+        run([&](const TgwOutput& output, TgwState& state) { tgw_document_hover(m_document, action, x, y, modifiers, &output, &state); });
     }
 
     void SurfaceRenderer::setVisible(bool visible)
@@ -250,7 +298,8 @@ namespace Widgets
 
         std::lock_guard l(m_mutex);
         m_destroyed = true;
-        m_core.reset();
+        tgw_document_free(m_document);
+        m_document = nullptr;
         for (auto& [id, layer] : m_layers)
         {
             if (layer.clipVisual) m_root.Children().Remove(layer.clipVisual);
@@ -259,13 +308,14 @@ namespace Widgets
         m_layers.clear();
     }
 
-    void SurfaceRenderer::dispatch(std::vector<Json> messages)
+    void SurfaceRenderer::dispatch(const std::vector<Output>& output)
     {
-        if (!onMessage) return;
-        for (const Json& msg : messages)
+        const TgwLink* link = m_link;
+        if (!link) return;
+        for (const Output& said : output)
         {
-            if (msg["type"].asString() == "violation" && onDiag) onDiag("renderer-violation", msg["detail"].asString());
-            onMessage(msg.dump());
+            if (said.kind.empty()) tgw_link_message(link, Bytes(said.text));
+            else tgw_link_diag(link, Bytes(said.kind), Bytes(said.text));
         }
     }
 
@@ -302,11 +352,13 @@ namespace Widgets
         std::unique_lock l(m_mutex);
         if (m_destroyed) return;
 
-        uint32_t w = m_core->px_width();
-        uint32_t h = m_core->px_height();
+        TgwState state{};
+        tgw_document_state(m_document, &state);
+        uint32_t w = state.width;
+        uint32_t h = state.height;
         if (w == 0 || h == 0) return;
 
-        double cssHeight = m_core->viewport_height();
+        double cssHeight = state.viewport_height;
         std::optional<Presentation> presentation;
         if (postToUi && cssHeight != m_presentedHeight)
         {
@@ -316,7 +368,11 @@ namespace Widgets
         }
 
         double t0 = nowMs();
-        twlite::DisplayList list = m_core->paint();
+        std::string bytes;
+        uint64_t version = tgw_document_paint(m_document, Sink(bytes));
+        twlite::DisplayList list;
+        // Nothing to decode: the document failed, and the frame on screen stays.
+        if (!twlite::wire::decode(bytes, {}, list)) return;
 
         std::lock_guard draw(GraphicsDevice::Current().DrawLock());
 
@@ -361,9 +417,13 @@ namespace Widgets
             // Layers that appear draw before the document drops their elements, and layers that go
             // after it draws them again: Composition may show any step on its own, and none of them
             // may leave a hole.
-            const twlite::Composition& composition = m_core->composition();
-            bool recompose = m_root && composition.version != m_compositionVersion;
-            if (recompose) applyComposition(composition);
+            bool recompose = m_root && version != m_compositionVersion;
+            std::vector<twlite::Layer> layers;
+            if (recompose)
+            {
+                layers = layersOf();
+                applyComposition(layers);
+            }
 
             winrt::com_ptr<ID2D1DeviceContext> ctx;
             POINT offset;
@@ -386,13 +446,13 @@ namespace Widgets
 
             if (recompose)
             {
-                pruneLayers(composition);
-                m_compositionVersion = composition.version;
+                pruneLayers(layers);
+                m_compositionVersion = version;
             }
         }
         catch (winrt::hresult_error const& e)
         {
-            if (onDiag) onDiag("renderer", std::format("paint failed: 0x{:08X}", uint32_t(e.code().value)));
+            dispatch({ { "renderer", std::format("paint failed: 0x{:08X}", uint32_t(e.code().value)) } });
             return;
         }
 
@@ -457,11 +517,42 @@ namespace Widgets
         m_presentedHeight = frame.cssHeight;
     }
 
+    std::vector<twlite::Layer> SurfaceRenderer::layersOf() const
+    {
+        std::vector<twlite::Layer> layers;
+        tgw_document_layers(m_document, &layers, [](void* context, const TgwLayer* source)
+        {
+            auto& layer = static_cast<std::vector<twlite::Layer>*>(context)->emplace_back();
+            auto rect = [](const float* r) { return twlite::Rect{ r[0], r[1], r[2], r[3] }; };
+            const float* q = source->clip_radii;
+            layer.id = source->id;
+            layer.parent = source->parent;
+            layer.bounds = rect(source->bounds);
+            layer.content_version = source->content_version;
+            layer.raster_scale = source->raster_scale;
+            layer.has_clip = source->has_clip;
+            layer.clip = rect(source->clip);
+            layer.clip_radii = { q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7] };
+            layer.track_version = source->track_version;
+            layer.track.start = source->track_start;
+            layer.track.duration = source->track_duration;
+            layer.track.repeat = source->track_repeat;
+            layer.track.keys.reserve(source->key_count);
+            for (size_t i = 0; i < source->key_count; i++)
+            {
+                const TgwLayerKey& key = source->keys[i];
+                const float* m = key.matrix;
+                layer.track.keys.push_back({ key.t, { m[0], m[1], m[2], m[3], m[4], m[5] }, key.opacity });
+            }
+        });
+        return layers;
+    }
+
     // Under m_mutex and the draw lock, on the clock thread: composition objects are agile.
-    void SurfaceRenderer::applyComposition(const twlite::Composition& composition)
+    void SurfaceRenderer::applyComposition(const std::vector<twlite::Layer>& layers)
     {
         auto compositor = m_root.Compositor();
-        for (const twlite::Layer& source : composition.layers)
+        for (const twlite::Layer& source : layers)
         {
             LayerVisual& layer = m_layers[source.id];
             bool fresh = !layer.visual;
@@ -520,7 +611,7 @@ namespace Widgets
         }
 
         // Paint order, bottom first, above the document's own surface (the root's brush).
-        for (const twlite::Layer& source : composition.layers)
+        for (const twlite::Layer& source : layers)
         {
             auto it = m_layers.find(source.id);
             if (it == m_layers.end()) continue;
@@ -530,10 +621,10 @@ namespace Widgets
         }
     }
 
-    void SurfaceRenderer::pruneLayers(const twlite::Composition& composition)
+    void SurfaceRenderer::pruneLayers(const std::vector<twlite::Layer>& layers)
     {
         std::set<int64_t> alive;
-        for (const twlite::Layer& source : composition.layers) alive.insert(source.id);
+        for (const twlite::Layer& source : layers) alive.insert(source.id);
         for (auto it = m_layers.begin(); it != m_layers.end();)
         {
             if (alive.count(it->first))
@@ -554,6 +645,11 @@ namespace Widgets
         LONG pw = LONG(std::ceil(source.bounds.w * scale)), ph = LONG(std::ceil(source.bounds.h * scale));
         if (pw <= 0 || ph <= 0) return false;
 
+        std::string bytes;
+        tgw_document_layer_content(m_document, source.id, Sink(bytes));
+        twlite::DisplayList content;
+        if (!twlite::wire::decode(bytes, {}, content)) return false;
+
         // As for the document's surface: a new size is a new surface, swapped in once drawn.
         CompositionDrawingSurface target = layer.surface;
         if (!target || pw != layer.surfaceWidth || ph != layer.surfaceHeight)
@@ -570,7 +666,7 @@ namespace Widgets
         ctx->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
         ctx->SetTransform(D2D1::Matrix3x2F::Translation(-source.bounds.x, -source.bounds.y) * D2D1::Matrix3x2F::Scale(scale, scale) *
                           D2D1::Matrix3x2F::Translation(float(offset.x), float(offset.y)));
-        m_backend.paint(source.content, ctx.get());
+        m_backend.paint(content, ctx.get());
         winrt::check_hresult(interop->EndDraw());
 
         if (target != layer.surface)
@@ -597,7 +693,7 @@ namespace Widgets
     {
         auto compositor = m_root.Compositor();
         double duration = 0;
-        auto keys = twlite::resume_track(source.track, twlite::Renderer::clock() - source.track.start, duration);
+        auto keys = twlite::resume_track(source.track, tgw_clock() - source.track.start, duration);
         if (keys.empty()) return;
 
         // The content is drawn from the bounds' top left: the key's matrix takes document
@@ -703,33 +799,17 @@ namespace Widgets
                 m_paintScheduled = false;
             }
 
-            if (frame && onMessage) onMessage("{\"type\":\"frame\",\"time\":" + Json::number(nowMs()) + "}");
+            if (frame) dispatch({ { {}, std::format("{{\"type\":\"frame\",\"time\":{}}}", nowMs()) } });
             if (tick)
             {
                 // Animations advance and coalesced moves go out once per frame, before the paint.
-                std::vector<Json> out;
-                bool dirty = false, ticking = false;
-                double wake;
-                std::optional<twlite::Renderer::EditorSpec> editor;
-                bool editorChanged;
-                {
-                    std::lock_guard l(m_mutex);
-                    if (m_destroyed) return;
-                    out = m_core->tick();
-                    dirty = m_core->dirty();
-                    ticking = m_core->wants_tick();
-                    wake = m_core->next_tick_in();
-                    // An animation can move the control under the editor.
-                    editorChanged = takeEditor(editor);
-                }
-                if (editorChanged && onEditor) onEditor(std::move(editor));
-                dispatch(std::move(out));
-                setWake(wake);
+                auto state = call([&](const TgwOutput& output, TgwState& after) { tgw_document_tick(m_document, &output, &after); });
+                if (!state) return;
                 {
                     std::lock_guard l(m_clockMutex);
-                    m_ticking = ticking;
+                    m_ticking = state->ticking;
                 }
-                paint = paint || dirty;
+                paint = paint || state->dirty;
             }
             if (paint) this->paint();
         }

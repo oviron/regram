@@ -19,6 +19,7 @@ using Telegram.ViewModels.Settings;
 using Telegram.ViewModels.Supergroups;
 using Telegram.Views.Supergroups.Popups;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Navigation;
 
@@ -173,7 +174,7 @@ namespace Telegram.Views.Supergroups
         {
             if (args.ItemContainer == null)
             {
-                args.ItemContainer = new MultipleListViewItem(sender, false);
+                args.ItemContainer = new MultipleListViewItem(sender);
                 args.ItemContainer.Style = sender.ItemContainerStyle;
                 args.ItemContainer.ContentTemplate = sender.ItemTemplate;
             }
@@ -195,6 +196,7 @@ namespace Telegram.Views.Supergroups
             else if (args.Item is ChatThemeViewModel theme)
             {
                 content.Update(theme);
+                AutomationProperties.SetName(args.ItemContainer, theme.ToName());
                 args.Handled = true;
             }
         }

@@ -19,6 +19,11 @@ namespace Telegram.Controls.RichEditor
         /// <summary>Inserts text at the selection, replacing it. What every keystroke and the IME end in.</summary>
         public void InsertText(string text)
         {
+            if (Schema != null)
+            {
+                text = Schema.FilterText(text);
+            }
+
             if (string.IsNullOrEmpty(text))
             {
                 return;

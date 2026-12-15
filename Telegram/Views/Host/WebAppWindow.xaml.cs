@@ -938,7 +938,11 @@ namespace Telegram.Views.Host
 
         private async void ProcessSetEmojiStatus(JsonObject eventData)
         {
-            var customEmoji = eventData.GetNamedString("custom_emoji_id", string.Empty);
+            // The page decides what it sends, and GetNamedString throws for anything but a string.
+            var customEmoji = eventData.TryGetValue("custom_emoji_id", out IJsonValue value) && value.ValueType == JsonValueType.String
+                ? value.GetString()
+                : string.Empty;
+
             var expirationDate = eventData.GetNamedInt32("expiration_date", 0);
 
             if (string.IsNullOrEmpty(customEmoji) || !long.TryParse(customEmoji, out long customEmojiId))
@@ -1664,14 +1668,19 @@ namespace Telegram.Views.Host
         private bool _mainProgressCollapsed = true;
         private bool _secondaryProgressCollapsed = true;
 
-        private void ShowHideProgress(bool show, UIElement button, UIElement progress, ref bool collapsed)
+        private void ShowHideProgress(bool show, UIElement button, Microsoft.UI.Xaml.Controls.ProgressRing progress, ref bool collapsed)
         {
-            if (collapsed == show)
+            if (collapsed != show)
             {
                 return;
             }
 
-            collapsed = show;
+            collapsed = !show;
+
+            if (show)
+            {
+                progress.IsActive = true;
+            }
 
             var visualShow = ElementComposition.GetElementVisual(show ? progress : button);
             var visualHide = ElementComposition.GetElementVisual(show ? button : progress);
@@ -1682,13 +1691,11 @@ namespace Telegram.Views.Host
             var batch = BootStrapper.Current.Compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
             batch.Completed += (s, args) =>
             {
-                button.Visibility = (button == MainButton ? _mainProgressCollapsed : _secondaryProgressCollapsed)
-                    ? Visibility.Visible
-                    : Visibility.Collapsed;
-
-                progress.Visibility = (button == MainButton ? _mainProgressCollapsed : _secondaryProgressCollapsed)
-                    ? Visibility.Collapsed
-                    : Visibility.Visible;
+                // At opacity 0 the ring still spins. A later call may have shown it again.
+                if (button == MainButton ? _mainProgressCollapsed : _secondaryProgressCollapsed)
+                {
+                    progress.IsActive = false;
+                }
             };
 
             var hide1 = BootStrapper.Current.Compositor.CreateVector3KeyFrameAnimation();
@@ -1712,6 +1719,8 @@ namespace Telegram.Views.Host
 
             visualShow.StartAnimation("Scale", show1);
             visualShow.StartAnimation("Opacity", show2);
+
+            batch.End();
         }
 
         private bool _mainButtonCollapsed = true;
@@ -1728,6 +1737,15 @@ namespace Telegram.Views.Host
 
         private void ShowHideButtons(bool main1, bool secondary1, SecondaryButtonPosition position)
         {
+            // Before the batch: one that is never ended never completes, and its handler holds the window.
+            if (_mainButtonCollapsed != main1 && _secondaryButtonCollapsed != secondary1)
+            {
+                if (_secondaryButtonPosition == position || _secondaryButtonCollapsed || _mainButtonCollapsed)
+                {
+                    return;
+                }
+            }
+
             var batch = BootStrapper.Current.Compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
             batch.Completed += (s, args) =>
             {
@@ -1743,12 +1761,6 @@ namespace Telegram.Views.Host
             if (_mainButtonCollapsed != main1 && _secondaryButtonCollapsed != secondary1)
             {
                 // Both buttons were already visible, position may have changed
-
-                if (_secondaryButtonPosition == position || _secondaryButtonCollapsed || _mainButtonCollapsed)
-                {
-                    return;
-                }
-
                 _secondaryButtonPosition = position;
 
                 var panel = ElementComposition.GetElementVisual(BottomBarPanel);

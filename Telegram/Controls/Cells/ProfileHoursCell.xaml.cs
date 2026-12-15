@@ -51,13 +51,14 @@ namespace Telegram.Controls.Cells
                 ? Strings.BusinessHoursProfileSwitchMy
                 : Strings.BusinessHoursProfileSwitchLocal;
 
-            clientService.TryGetTimeZone(hours.TimeZoneId, out Td.Api.TimeZone timeZone);
-
             var intervals = new List<BusinessOpeningHoursInterval>();
             var local = new List<BusinessOpeningHoursInterval>();
 
             var today = DateTimeOffset.Now;
-            var offset = today.Offset - TimeSpan.FromSeconds(timeZone.UtcTimeOffset);
+            // Unknown until the list of time zones has loaded, and then the hours are shown unconverted.
+            var offset = clientService.TryGetTimeZone(hours.TimeZoneId, out Td.Api.TimeZone timeZone)
+                ? today.Offset - TimeSpan.FromSeconds(timeZone.UtcTimeOffset)
+                : TimeSpan.Zero;
             var offsetMinute = (int)offset.TotalMinutes;
 
             foreach (var interval in hours.OpeningHours)

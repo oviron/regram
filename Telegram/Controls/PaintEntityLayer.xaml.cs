@@ -915,7 +915,28 @@ namespace Telegram.Controls
             {
                 canvas.Draw -= Element_Draw;
                 canvas.RemoveFromVisualTree();
+
+                // Not done above, which does not know about borders.
+                if (element.Child is CanvasControl)
+                {
+                    element.Child = null;
+                }
             }
+        }
+
+        /// <summary>
+        /// Releases the canvases for good, see <see cref="PencilCanvas.Close"/>.
+        /// </summary>
+        public void Close()
+        {
+            foreach (var element in _elements.Values)
+            {
+                DetachElement(element);
+            }
+
+            Canvas.CreateResources -= Canvas_CreateResources;
+            Canvas.Draw -= Canvas_Draw;
+            Canvas.RemoveFromVisualTree();
         }
 
         private void RemoveEntity(PaintEntity entity, bool deleted)

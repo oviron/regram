@@ -1787,7 +1787,7 @@ namespace Telegram.Controls
         }
 
         public static readonly DependencyProperty BlankPageTypeProperty =
-            DependencyProperty.Register("BlankPageType", typeof(Type), typeof(MasterDetailView), new PropertyMetadata(typeof(BlankPage)));
+            DependencyProperty.Register("BlankPageType", typeof(Type), typeof(MasterDetailView), new PropertyMetadata(typeof(LandingPage)));
         #endregion
 
         #region AllowCompact

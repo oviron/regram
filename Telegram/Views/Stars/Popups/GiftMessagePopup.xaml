@@ -2,8 +2,8 @@
                      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                      xmlns:controls="using:Telegram.Controls"
+                     xmlns:richeditor="using:Telegram.Controls.RichEditor"
                      xmlns:chats="using:Telegram.Controls.Chats"
-                     xmlns:messages="using:Telegram.Controls.Messages"
                      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                      xmlns:drawers="using:Telegram.Controls.Drawers"
@@ -47,18 +47,15 @@
 
                 <Grid x:Name="CaptionPanel"
                       Background="{ThemeResource ContentDialogBackground}">
-                    <controls:FormattedTextInputHost x:Name="CaptionInput"
-                                                     Kind="Caption"
-                                                     Tier="Popups"
-                                                     ContentChanged="OnContentChanged"
-                                                     InputScope="Chat"
-                                                     FontFamily="{ThemeResource EmojiThemeFontFamily}"
-                                                     LegacyStyle="{StaticResource DefaultChatTextBoxStyle}"
-                                                     NativeStyle="{StaticResource DefaultChatMessageTextBoxStyle}"
-                                                     Background="Transparent"
-                                                     Padding="24,0,0,0"
-                                                     BorderThickness="0"
-                                                     Grid.Row="1">
+                    <richeditor:MessageTextBox x:Name="CaptionInput"
+                                               ContentChanged="OnContentChanged"
+                                               TextInputScope="Chat"
+                                               FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                               Style="{StaticResource DefaultChatMessageTextBoxStyle}"
+                                               Background="Transparent"
+                                               Padding="24,0,0,0"
+                                               BorderThickness="0"
+                                               Grid.Row="1">
                         <FlyoutBase.AttachedFlyout>
                             <MenuFlyout x:Name="EmojiFlyout">
                                 <MenuFlyout.MenuFlyoutPresenterStyle>
@@ -75,15 +72,11 @@
                                 </controls:MenuFlyoutContent>
                             </MenuFlyout>
                         </FlyoutBase.AttachedFlyout>
-                    </controls:FormattedTextInputHost>
+                    </richeditor:MessageTextBox>
 
                     <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
                             BorderThickness="0,0,0,1"
                             Grid.ColumnSpan="3" />
-
-                    <messages:CustomEmojiCanvas x:Name="CustomEmoji"
-                                                IsHitTestVisible="False"
-                                                Margin="22,11,0,0" />
 
                     <controls:GlyphButton x:Name="EmojiButton"
                                           Click="Emoji_Click"

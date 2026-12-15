@@ -208,13 +208,22 @@ namespace Telegram.Controls
                 return;
             }
 
-            if (enabled)
+            try
             {
-                await task.RequestEnableAsync();
+                if (enabled)
+                {
+                    await task.RequestEnableAsync();
+                }
+                else
+                {
+                    task.Disable();
+                }
             }
-            else
+            catch (Exception ex)
             {
-                task.Disable();
+                // Windows can fail to find its own registration of the task. The caller reads the
+                // state back, so the switch goes to where it really is.
+                Logger.Error(ex);
             }
         }
 

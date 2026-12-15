@@ -1,0 +1,89 @@
+<local:WalletPopup x:Class="Telegram.Views.Wallet.Popups.WalletStakeAmountPopup"
+                   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                   xmlns:local="using:Telegram.Views.Wallet.Popups"
+                   xmlns:controls="using:Telegram.Controls"
+                   xmlns:wallet="using:Telegram.Views.Wallet"
+                   xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                   mc:Ignorable="d"
+                   Padding="12,24,12,24"
+                   IsDismissButtonVisible="True"
+                   PrimaryButtonClick="OnPrimaryButtonClick"
+                   ButtonsLayout="Vertical">
+
+    <Grid MinHeight="320">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Background="{ThemeResource ContentDialogBackground}"
+              CornerRadius="8"
+              Padding="8"
+              ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <controls:ProfilePicture x:Name="Photo"
+                                     Size="36"
+                                     IsEnabled="False"
+                                     VerticalAlignment="Top" />
+
+            <StackPanel Grid.Column="1">
+                <TextBlock x:Name="InfoTitle"
+                           Style="{StaticResource BaseTextBlockStyle}" />
+
+                <TextBlock x:Name="InfoText"
+                           Style="{StaticResource InfoCaptionTextBlockStyle}" />
+            </StackPanel>
+
+            <controls:GlyphButton x:Name="InfoButton"
+                                  Click="Info_Click"
+                                  Glyph="&#xE9CE;"
+                                  AutomationProperties.Name="{CustomResource WalletStakingTitle}"
+                                  Width="32"
+                                  Height="32"
+                                  Padding="0"
+                                  CornerRadius="16"
+                                  VerticalAlignment="Center"
+                                  Grid.Column="2" />
+        </Grid>
+
+        <StackPanel VerticalAlignment="Center"
+                    Margin="0,48,0,0"
+                    Grid.Row="1">
+            <wallet:WalletAmountBox x:Name="Amount"
+                                    Changed="Amount_Changed" />
+
+            <Button x:Name="TopUpButton"
+                    Click="TopUp_Click"
+                    Content="{CustomResource WalletDepositFunds}"
+                    Style="{StaticResource AccentTextButtonStyle}"
+                    HorizontalAlignment="Center"
+                    Visibility="Collapsed" />
+        </StackPanel>
+
+        <StackPanel Margin="0,0,0,-12"
+                    Grid.Row="2">
+            <Button x:Name="AllButton"
+                    Click="All_Click"
+                    Style="{StaticResource AccentTextButtonStyle}"
+                    HorizontalAlignment="Center" />
+
+            <TextBlock x:Name="BalanceLabel"
+                       Style="{StaticResource InfoBodyTextBlockStyle}"
+                       TextAlignment="Center" />
+
+            <TextBlock x:Name="UpdatingLabel"
+                       Text="{CustomResource WalletStakingUpdating}"
+                       Style="{StaticResource InfoCaptionTextBlockStyle}"
+                       TextAlignment="Center"
+                       Visibility="Collapsed" />
+        </StackPanel>
+    </Grid>
+</local:WalletPopup>

@@ -291,10 +291,7 @@ namespace Telegram.Views.Popups
             //    return;
             //}
 
-            AddToProfileText.Visibility = Visibility.Collapsed;
-            AddToProfileRing.Visibility = Visibility.Visible;
-            RemoveFromProfileText.Visibility = Visibility.Collapsed;
-            RemoveFromProfileRing.Visibility = Visibility.Visible;
+            ShowHideProfileRings(true);
 
             var response = await item.ClientService.SendAsync(new IsProfileAudio(item.Document.Id));
 
@@ -312,10 +309,22 @@ namespace Telegram.Views.Popups
                 ShowHideRemove(false);
             }
 
-            AddToProfileText.Visibility = Visibility.Visible;
-            AddToProfileRing.Visibility = Visibility.Collapsed;
-            RemoveFromProfileText.Visibility = Visibility.Visible;
-            RemoveFromProfileRing.Visibility = Visibility.Collapsed;
+            ShowHideProfileRings(false);
+        }
+
+        private void ShowHideProfileRings(bool show)
+        {
+            var text = show ? Visibility.Collapsed : Visibility.Visible;
+            var ring = show ? Visibility.Visible : Visibility.Collapsed;
+
+            AddToProfileText.Visibility = text;
+            AddToProfileRing.Visibility = ring;
+            RemoveFromProfileText.Visibility = text;
+            RemoveFromProfileRing.Visibility = ring;
+
+            // A collapsed ring keeps spinning, and with it the compositor.
+            AddToProfileRing.IsActive = show;
+            RemoveFromProfileRing.IsActive = show;
         }
 
         private bool _removeCollapsed;

@@ -159,6 +159,7 @@ namespace Telegram.Views
             AddStrategy(ChatHistoryViewItemType.ServiceUnread, ServiceMessageUnreadTemplate);
             AddStrategy(ChatHistoryViewItemType.ServicePhoto, ServiceMessagePhotoTemplate);
             AddStrategy(ChatHistoryViewItemType.ServiceBirthdate, ServiceMessageBirthdateTemplate);
+            AddStrategy(ChatHistoryViewItemType.ServiceChatAddedToCommunity, ServiceMessageChatAddedToCommunityTemplate);
             AddStrategy(ChatHistoryViewItemType.ServiceBackground, ServiceMessageBackgroundTemplate);
             AddStrategy(ChatHistoryViewItemType.ServiceGiftCode, ServiceMessageGiftCodeTemplate);
             AddStrategy(ChatHistoryViewItemType.ServiceGift, ServiceMessageGiftTemplate);
@@ -180,7 +181,7 @@ namespace Telegram.Views
                 Transition = TextFieldTransition
             };
 
-            ((IFormattedTextInput)TextField).ContentChanged += TextField_ContentChanged;
+            TextField.ContentChanged += TextField_ContentChanged;
 
             // Handled ones too: either box marks a tap as its own.
             TextField.AddHandler(TappedEvent, _textFieldTapped = new TappedEventHandler(TextField_Tapped), true);
@@ -346,6 +347,12 @@ namespace Telegram.Views
         ~ChatView()
         {
             Logger.Info();
+
+            // Deactivate clears it: without that, the view model still calls into a view that is gone.
+            if (_viewModel?.Delegate == this)
+            {
+                Logger.Error($"Never deactivated: {_viewModel.Type}");
+            }
         }
 
         private ThemeShadow _shadow;
@@ -617,6 +624,7 @@ namespace Telegram.Views
             ClearTrackedContainers();
 
             ButtonStickers.Collapse();
+            PinnedMessage.Deactivate();
 
             _loader.Disconnect();
             Messages.Suspend(true);
@@ -991,34 +999,6 @@ namespace Telegram.Views
             }
         }
 
-        public void AnimateEntrance()
-        {
-            try
-            {
-                ConnectedAnimationServiceEx.TryStart("Photo", PhotoRoot, new BasicConnectedAnimationConfiguration());
-                ConnectedAnimationServiceEx.TryStart("Title", TitleRoot, new BasicConnectedAnimationConfiguration());
-                ConnectedAnimationServiceEx.TryStart("Subtitle", Subtitle, new BasicConnectedAnimationConfiguration());
-            }
-            catch
-            {
-                //
-            }
-        }
-
-        public void PrepareExit()
-        {
-            try
-            {
-                ConnectedAnimationServiceEx.PrepareToAnimate("Photo", PhotoRoot);
-                ConnectedAnimationServiceEx.PrepareToAnimate("Title", TitleRoot);
-                ConnectedAnimationServiceEx.PrepareToAnimate("Subtitle", Subtitle);
-            }
-            catch
-            {
-                //
-            }
-        }
-
         public double HeaderHeight
         {
             get => SavedMessagesTabHeader.Height;
@@ -1083,7 +1063,11 @@ namespace Telegram.Views
                     await tsc.Task;
                 }
 
-                var withinViewport = panel.FirstVisibleIndex <= args.NewStartingIndex && panel.LastVisibleIndex >= args.NewStartingIndex;
+                // The index in the event is stale by now: inserting into a full window trims the oldest message right after it.
+                var items = sender as MessageCollection;
+                var index = items.IndexOf(message);
+
+                var withinViewport = panel.FirstVisibleIndex <= index && panel.LastVisibleIndex >= index;
                 if (withinViewport is false)
                 {
                     if (pending && ViewModel.ComposerHeader == null)
@@ -1156,7 +1140,7 @@ namespace Telegram.Views
                 anim.DelayTime = TimeSpan.FromMilliseconds(delay);
                 anim.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
 
-                for (int i = panel.FirstCacheIndex; i <= args.NewStartingIndex; i++)
+                for (int i = panel.FirstCacheIndex; i <= index; i++)
                 {
                     var container = Messages.ContainerFromIndex(i) as SelectorItem;
                     if (container == null)
@@ -1172,7 +1156,7 @@ namespace Telegram.Views
 
                     var visual = ElementComposition.GetElementVisual(child);
 
-                    if (i == args.NewStartingIndex && animateSendout)
+                    if (i == index && animateSendout)
                     {
                         var bubble = owner.GetChild<MessageBubble>();
                         var reply = message.ReplyToState != MessageReplyToState.Hidden && message.ReplyTo != null;
@@ -1405,6 +1389,10 @@ namespace Telegram.Views
 
                     return new Rect(point.X + 4, point.Y + 4, 28, 28);
                 });
+            }
+            else if (_community != null)
+            {
+                ViewModel.ShowPopup(new CommunityPopup(), _community.Id);
             }
             else
             {
@@ -1673,7 +1661,7 @@ namespace Telegram.Views
             ButtonAttach = null;
             if (_composer != null)
             {
-                ((IFormattedTextInput)TextField).ContentChanged -= TextField_ContentChanged;
+                TextField.ContentChanged -= TextField_ContentChanged;
                 TextField.RemoveHandler(TappedEvent, _textFieldTapped);
 
                 _composer.Detach();
@@ -1745,7 +1733,7 @@ namespace Telegram.Views
                 }
 
                 var element = FocusManagerEx.TryGetFocusedElement(XamlRoot);
-                if (element is not TextBox and not RichEditBox and not RichEditorView)
+                if (element is not TextBox and not RichEditorView)
                 {
                     TrySetFocusState(FocusState.Programmatic, true);
                 }
@@ -1838,9 +1826,10 @@ namespace Telegram.Views
             }
 
             // The focus check and the popup allow-list are both gone: the event is raised from
-            // the window root, so a focused TextBox or RichEditBox has already handled it, and a
-            // popup only swallows it when it took focus. That is what the allow-list encoded by
-            // hand - a ToolTip or a TeachingTip takes no focus, so typing over one still lands here.
+            // the window root, so a focused TextBox has already handled it, WindowContext drops
+            // what the message editor leaves unhandled, and a popup only swallows it when it took
+            // focus. That is what the allow-list encoded by hand - a ToolTip or a TeachingTip takes
+            // no focus, so typing over one still lands here.
             // The composer itself is asked as well: the native editor takes its text from the
             // input service, and some characters still reach here unhandled after it has.
             if (TextField.InputFocusState != FocusState.Unfocused)
@@ -1887,7 +1876,7 @@ namespace Telegram.Views
                     // Pressing a widget leaves the focus where it was, often in the composer: its selection wins unless
                     // the focused box has one of its own.
                     var focused = FocusManagerEx.TryGetFocusedElement(XamlRoot);
-                    if (focused is not (RichEditBox { Document.Selection.Length: not 0 } or TextBox { SelectionLength: > 0 }) && WidgetContent.TryCopySelection(XamlRoot))
+                    if (focused is not (RichEditorView { Engine.IsSelectionEmpty: false } or TextBox { SelectionLength: > 0 }) && WidgetContent.TryCopySelection(XamlRoot))
                     {
                         args.Handled = true;
                     }
@@ -2001,7 +1990,7 @@ namespace Telegram.Views
                     return;
                 }
 
-                if (args.Key == VirtualKey.Up && (focused is TextBox or RichEditBox or RichEditorView or ReactionButton))
+                if (args.Key == VirtualKey.Up && (focused is TextBox or RichEditorView or ReactionButton))
                 {
                     return;
                 }
@@ -2044,7 +2033,7 @@ namespace Telegram.Views
                     return;
                 }
 
-                if (args.Key == VirtualKey.Down && (focused is TextBox or RichEditBox or RichEditorView or ReactionButton))
+                if (args.Key == VirtualKey.Down && (focused is TextBox or RichEditorView or ReactionButton))
                 {
                     return;
                 }
@@ -2396,19 +2385,20 @@ namespace Telegram.Views
                 return;
             }
 
-            var text = TextField.Text;
+            var formatted = TextField.PeekFormattedText();
+            var text = formatted.Text;
             var embedded = viewModel.ComposerHeader;
 
             // getLinkPreview means serializing the whole message to JSON, a trip through the
             // TDLib queue and a dispatcher hop back, on every keystroke. A text that can't
             // contain a URL can't produce a preview either, so it's asked for nothing.
-            if (string.IsNullOrEmpty(text) || (embedded?.LinkPreviewOptions?.Url == null && !MayContainUrl(text)))
+            if (string.IsNullOrEmpty(text) || (embedded?.LinkPreviewOptions?.Url == null && !HasTextUrl(formatted.Entities) && !MayContainUrl(text)))
             {
                 ClearLinkPreview(viewModel, embedded);
                 return;
             }
 
-            TryGetWebPagePreview(viewModel.ClientService, viewModel.Chat, text, embedded?.LinkPreviewOptions?.Url, result =>
+            TryGetWebPagePreview(viewModel.ClientService, viewModel.Chat, formatted, embedded?.LinkPreviewOptions?.Url, result =>
             {
                 this.BeginOnUIThread(() =>
                 {
@@ -2494,8 +2484,34 @@ namespace Telegram.Views
             return false;
         }
 
-        private void TryGetWebPagePreview(IClientService clientService, Chat chat, string text, string url, Action<Object> result)
+        private static bool HasTextUrl(IReadOnlyList<TextEntity> entities)
         {
+            if (entities == null)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < entities.Count; i++)
+            {
+                if (entities[i].Type is TextEntityTypeTextUrl)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void AppendUrl(ref string urls, string url)
+        {
+            urls = urls.Length > 0
+                ? urls + " " + url
+                : url;
+        }
+
+        private void TryGetWebPagePreview(IClientService clientService, Chat chat, FormattedText formatted, string url, Action<Object> result)
+        {
+            var text = formatted.Text;
             if (chat == null || string.IsNullOrWhiteSpace(text))
             {
                 result(null);
@@ -2508,19 +2524,37 @@ namespace Telegram.Views
             }
             else if (chat.Type is ChatTypeSecret)
             {
+                // TDLib previews the first link, so bare and text urls are merged in text order.
+                // The composer emits its text urls in document order; at the same offset the text
+                // url goes first, as it is the link that offset carries.
                 var entities = ClientEx.GetTextEntities(text);
+                var textUrls = formatted.Entities;
                 var urls = string.Empty;
+                var next = 0;
 
                 foreach (var entity in entities)
                 {
-                    if (entity.Type is TextEntityTypeUrl)
+                    if (entity.Type is not TextEntityTypeUrl)
                     {
-                        if (urls.Length > 0)
-                        {
-                            urls += " ";
-                        }
+                        continue;
+                    }
 
-                        urls += text.Substring(entity.Offset, entity.Length);
+                    for (; next < textUrls?.Count && textUrls[next].Offset <= entity.Offset; next++)
+                    {
+                        if (textUrls[next].Type is TextEntityTypeTextUrl textUrl)
+                        {
+                            AppendUrl(ref urls, textUrl.Url);
+                        }
+                    }
+
+                    AppendUrl(ref urls, text.Substring(entity.Offset, entity.Length));
+                }
+
+                for (; next < textUrls?.Count; next++)
+                {
+                    if (textUrls[next].Type is TextEntityTypeTextUrl textUrl)
+                    {
+                        AppendUrl(ref urls, textUrl.Url);
                     }
                 }
 
@@ -2531,6 +2565,12 @@ namespace Telegram.Views
                 }
 
                 clientService.Send(new GetLinkPreview(urls.AsFormattedText(false), null), result);
+            }
+            else if (HasTextUrl(formatted.Entities))
+            {
+                // Sent untrimmed: TDLib trims the text itself and moves the entities with it,
+                // which Format() would not. The vector is the composer's shared one, only read.
+                clientService.Send(new GetLinkPreview(formatted, null), result);
             }
             else
             {
@@ -2738,7 +2778,7 @@ namespace Telegram.Views
             var deferral = e.GetDeferral();
             await Task.Yield();
 
-            var package = e.DataView;
+            var package = MessageHelper.GetDataView(e);
             deferral.Complete();
 
             await ViewModel.HandlePackageAsync(package);
@@ -4453,11 +4493,11 @@ namespace Telegram.Views
                     mention = $"\"tg-user://{user.Id}\"";
                     mentionUserId = user.Id;
 
-                    if (FormattedTextBox.IsSafe(user.FirstName))
+                    if (MessageTextBox.IsSafe(user.FirstName))
                     {
                         mentionName = user.FirstName;
                     }
-                    else if (FormattedTextBox.IsSafe(user.LastName))
+                    else if (MessageTextBox.IsSafe(user.LastName))
                     {
                         mentionName = user.LastName;
                     }
@@ -6189,6 +6229,47 @@ namespace Telegram.Views
             TrySetFocusState(FocusState.Programmatic, false);
         }
 
+        // The News membership button opens its menu over itself; every other footer acts at once.
+        private void ButtonAction_Click(object sender, RoutedEventArgs e)
+        {
+            if (_footer?.Action == ChatFooterAction.NewsMembership)
+            {
+                ShowNewsMembershipMenu();
+            }
+            else
+            {
+                ViewModel.Action();
+            }
+        }
+
+        private void ShowNewsMembershipMenu()
+        {
+            var chat = ViewModel.Chat;
+            if (chat == null || !ViewModel.ClientService.TryGetSupergroup(chat, out Supergroup supergroup))
+            {
+                return;
+            }
+
+            var flyout = new MenuFlyout();
+
+            if (supergroup.IsHiddenFromChatLists)
+            {
+                flyout.CreateFlyoutItem(ViewModel.AddChannelToChats, Strings.ChannelAddToChats, Icons.ChatMultiple);
+                flyout.CreateFlyoutItem(ViewModel.RemoveChannelFromNews, Strings.ChannelRemoveFromNews, Icons.Delete, destructive: true);
+            }
+            else
+            {
+                var muted = ViewModel.ClientService.Notifications.IsMuted(chat);
+                var archived = ViewModel.IsChannelArchived;
+
+                flyout.CreateFlyoutItem(ViewModel.ToggleChannelNotify, muted ? Strings.ChannelNotify : Strings.ChannelDoNotNotify, muted ? Icons.Alert : Icons.AlertOff);
+                flyout.CreateFlyoutItem(ViewModel.ToggleChannelArchive, archived ? Strings.Unarchive : Strings.Archive, archived ? Icons.Unarchive : Icons.Archive);
+                flyout.CreateFlyoutItem(ViewModel.RemoveChannelFromChats, Strings.ChannelRemoveFromChats, Icons.ChatOff, destructive: true);
+            }
+
+            flyout.ShowAt(ButtonAction, FlyoutPlacementMode.Top);
+        }
+
         private void ButtonAction_LosingFocus(UIElement sender, LosingFocusEventArgs args)
         {
             if (_actionCollapsed && TextField.FocusTarget != null && !AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged))
@@ -6205,14 +6286,11 @@ namespace Telegram.Views
 
         #region UI delegate
 
-        // The native box draws custom emoji with the chat's client, and finds them for its chat.
+        // The box draws custom emoji with the chat's client, and finds them for its chat.
         private void UpdateComposerChat()
         {
-            if (TextField.Input is MessageTextBox native)
-            {
-                native.ClientService = ViewModel.ClientService;
-                native.ChatId = ViewModel.Chat?.Id ?? 0;
-            }
+            TextField.ClientService = ViewModel.ClientService;
+            TextField.ChatId = ViewModel.Chat?.Id ?? 0;
         }
 
         public void UpdateChat(Chat chat)
@@ -6223,6 +6301,7 @@ namespace Telegram.Views
             UpdateChatEmojiStatus(chat);
 
             UpdateChatActiveStories(chat);
+            UpdateChatCommunity(chat);
 
             if (ViewModel.ForumTopic is ForumTopic forumTopic)
             {
@@ -6609,54 +6688,21 @@ namespace Telegram.Views
             if (ViewModel.ForumTopic is ForumTopic topic)
             {
                 Photo.Source = null;
-
-                if (topic.Info.Icon.CustomEmojiId != 0)
-                {
-                    Icon.Source = new CustomEmojiFileSource(ViewModel.ClientService, topic.Info.Icon.CustomEmojiId);
-                    TopicIconRoot.Visibility = Visibility.Collapsed;
-                    TopicIconGeneral.Visibility = Visibility.Collapsed;
-                }
-                else if (topic.Info.IsGeneral)
-                {
-                    Icon.Source = null;
-                    TopicIconRoot.Visibility = Visibility.Collapsed;
-                    TopicIconGeneral.Visibility = Visibility.Visible;
-                }
-                else
-                {
-                    Icon.Source = null;
-                    TopicIconRoot.Visibility = Visibility.Visible;
-                    TopicIconGeneral.Visibility = Visibility.Collapsed;
-
-                    var brush = ForumTopicCell.GetIconGradient(topic.Info.Icon);
-
-                    TopicIconPath.Fill = brush;
-                    TopicIconPath.Stroke = new SolidColorBrush(brush.GradientStops[1].Color);
-                    TopicIconText.Text = InitialNameStringConverter.Convert(topic.Info.Name);
-                }
+                Icon.SetTopic(ViewModel.ClientService, topic.Info);
             }
             else if (ViewModel.DirectMessagesChatTopic != null)
             {
-                TopicIconRoot.Visibility = Visibility.Collapsed;
-                TopicIconGeneral.Visibility = Visibility.Collapsed;
-
-                Icon.Source = null;
+                Icon.Clear();
                 Photo.Source = ProfilePictureSource.MessageSender(ViewModel.ClientService, ViewModel.DirectMessagesChatTopic.SenderId);
             }
             else if (ViewModel.Thread != null)
             {
-                TopicIconRoot.Visibility = Visibility.Collapsed;
-                TopicIconGeneral.Visibility = Visibility.Collapsed;
-
-                Icon.Source = null;
+                Icon.Clear();
                 Photo.Source = ProfilePictureSourceText.GetGlyph(Icons.ArrowReplyFilled, 5);
             }
             else if (ViewModel.SavedMessagesTopic != null)
             {
-                TopicIconRoot.Visibility = Visibility.Collapsed;
-                TopicIconGeneral.Visibility = Visibility.Collapsed;
-
-                Icon.Source = null;
+                Icon.Clear();
 
                 if (ViewModel.SavedMessagesTopic?.Type is SavedMessagesTopicTypeMyNotes)
                 {
@@ -6673,10 +6719,7 @@ namespace Telegram.Views
             }
             else
             {
-                TopicIconRoot.Visibility = Visibility.Collapsed;
-                TopicIconGeneral.Visibility = Visibility.Collapsed;
-
-                Icon.Source = null;
+                Icon.Clear();
                 Photo.Source = ProfilePictureSource.Chat(ViewModel.ClientService, chat);
             }
         }
@@ -6735,6 +6778,88 @@ namespace Telegram.Views
             else
             {
                 Segments.Clear();
+            }
+        }
+
+        // The community the header shows the chat as part of.
+        private Community _community;
+        private string _communityName;
+        private CompositionClip _communityClip;
+
+        public void UpdateChatCommunity(Chat chat)
+        {
+            Community community = null;
+            if (ViewModel.Type == DialogType.History
+                && ViewModel.ForumTopic == null
+                && ViewModel.SavedMessagesTopic == null
+                && ViewModel.DirectMessagesChatTopic == null
+                && ViewModel.ClientService.TryGetCommunity(chat, out Community value)
+                && value.HaveAccess)
+            {
+                community = value;
+            }
+
+            if ((community != null) != (_community != null))
+            {
+                ShowHideCommunityBadge(community != null);
+            }
+
+            // The badge is the only sign of the community, and the photo opens it.
+            if (community?.Name != _communityName)
+            {
+                _communityName = community?.Name;
+                AutomationProperties.SetHelpText(Segments, community != null
+                    ? $"{Strings.CommunityTitle}, {community.Name}"
+                    : string.Empty);
+            }
+
+            _community = community;
+
+            if (community != null && CommunityHelper.IsHidden(ViewModel.ClientService, community, chat))
+            {
+                if (CommunityHidden == null)
+                {
+                    FindName(nameof(CommunityHidden));
+                }
+
+                CommunityHidden.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                CommunityHidden?.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private void ShowHideCommunityBadge(bool show)
+        {
+            var visual = ElementComposition.GetElementVisual(Segments);
+
+            if (show)
+            {
+                if (CommunityBadge == null)
+                {
+                    FindName(nameof(CommunityBadge));
+
+                    // Cuts a ring around the badge. Larger than the photo, as the stories are
+                    // drawn outside of it.
+                    var clip = Direct2D.Current.GetEllipticalClip(44, 44, 7, 34, 34);
+                    _communityClip = visual.Compositor.CreateGeometricClip(visual.Compositor.CreatePathGeometry(clip));
+                    _communityClip.Offset = new Vector2(-4, -4);
+                }
+
+                CommunityBadge.Visibility = Visibility.Visible;
+                visual.Clip = _communityClip;
+
+                AutoDeleteBadge.VerticalAlignment = VerticalAlignment.Top;
+                AutoDeleteBadge.Margin = new Thickness(0, -2, -2, 0);
+            }
+            else
+            {
+                CommunityBadge.Visibility = Visibility.Collapsed;
+                visual.Clip = null;
+
+                AutoDeleteBadge.VerticalAlignment = VerticalAlignment.Bottom;
+                AutoDeleteBadge.Margin = new Thickness(0, 0, -2, -2);
             }
         }
 
@@ -7626,6 +7751,7 @@ namespace Telegram.Views
             UpdateChatTextPlaceholder(chat);
 
             UpdateUserStatus(chat, user);
+            UpdateChatCommunity(chat);
 
             ButtonSuggest.Visibility = Visibility.Collapsed;
 
@@ -7783,6 +7909,7 @@ namespace Telegram.Views
             }
 
             UpdateChatTextPlaceholder(chat);
+            UpdateChatCommunity(chat);
 
             if (ViewModel.Type == DialogType.History)
             {
@@ -7972,11 +8099,6 @@ namespace Telegram.Views
         {
             ButtonStickers.Collapse();
             RemoveMessageEffect();
-
-            if (TextField.IsEmpty)
-            {
-                Messages.ScrollToBottom();
-            }
         }
 
         private void ButtonMore_Click(object sender, RoutedEventArgs e)

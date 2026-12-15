@@ -32,6 +32,7 @@ using Windows.Foundation;
 using Windows.Graphics.Imaging;
 using Windows.UI.Composition;
 using Windows.UI.Xaml;
+using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Controls.Primitives;
 using Windows.UI.Xaml.Hosting;
@@ -109,6 +110,8 @@ namespace Telegram.Views.Wallet
 
             StateLabel.Text = Strings.WalletTitle;
 
+            StakingPhoto.Source = ProfilePictureSourceText.GetGlyph(Icons.ArrowTrendingLinesFilled, 3);
+
             Card.Stickers.HomeResolver = GetHome;
             Card.Stickers.Changed += OnStickersChanged;
             Card.Stickers.StickerLeft += OnStickerLeft;
@@ -149,6 +152,7 @@ namespace Telegram.Views.Wallet
 
             UpdateCard();
             UpdateEmpty(ViewModel.IsEmpty);
+            UpdateStaking();
 
             _ = LoadStickersAsync();
         }
@@ -158,6 +162,7 @@ namespace Telegram.Views.Wallet
             ViewModel.PropertyChanged -= OnPropertyChanged;
 
             _unpinTimer?.Stop();
+            _unlockTimer?.Stop();
         }
 
         protected override void OnWindowClosed()
@@ -192,6 +197,16 @@ namespace Telegram.Views.Wallet
                 || e.PropertyName == nameof(ViewModel.CurrencyRate))
             {
                 UpdateCard();
+
+                if (e.PropertyName == nameof(ViewModel.Balance))
+                {
+                    UpdateStaking();
+                }
+            }
+            else if (e.PropertyName == nameof(ViewModel.Staking)
+                || e.PropertyName == nameof(ViewModel.IsStakingUpdating))
+            {
+                UpdateStaking();
             }
             else if (e.PropertyName == nameof(ViewModel.IsEmpty))
             {
@@ -296,6 +311,7 @@ namespace Telegram.Views.Wallet
         private void UpdateTransaction(SelectorItem container, WalletTransactionCell cell, TonWalletTransaction transaction)
         {
             cell.UpdateInfo(_clientService, transaction);
+            cell.UpdatePayout(_wallet.State);
 
             // The key the list holds the row under, which a transaction that replaced a pending
             // row shares with it.
@@ -523,6 +539,12 @@ namespace Telegram.Views.Wallet
 
         private void AddFunds_Click(object sender, RoutedEventArgs e)
         {
+            // There is no address to share until the wallet's state has arrived, or while there is no wallet.
+            if (string.IsNullOrEmpty(_wallet.State.Address))
+            {
+                return;
+            }
+
             _navigationService.ShowPopup(new WalletSharePopup(_clientService, _wallet, _navigationService));
         }
 
@@ -537,6 +559,210 @@ namespace Telegram.Views.Wallet
                 await SendAsync(0, recipient.Address, recipient.Domain);
             }
         }
+
+        #region Staking
+
+        private static readonly TimeSpan UnlockRefreshInterval = TimeSpan.FromSeconds(30);
+
+        private DispatcherTimer _unlockTimer;
+        private DateTime _unlockRefreshed;
+
+        private void UpdateStaking()
+        {
+            UpdateUnlock();
+
+            var staking = ViewModel.Staking;
+            var staked = staking is { StakedAmount: > 0 };
+            var updating = ViewModel.IsStakingUpdating;
+
+            // With nothing staked and the pool taking nothing, there is nothing to show.
+            if (staking == null || (!staked && (staking.IsHalted || staking.AreDepositsClosed)))
+            {
+                StakingButton.Visibility = Visibility.Collapsed;
+                StakingFooter.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            var rate = WalletHelper.StakingRate(staking);
+
+            if (staked)
+            {
+                StakingTitle.Text = string.Format(Strings.WalletStakingStaked, WalletHelper.GramsSummary(staking.StakedAmount));
+                StakingReward.Text = string.Format(Strings.WalletStakingAprPerYear, rate, WalletHelper.GramsEstimate(WalletHelper.StakingReward(staking, staking.StakedAmount)));
+            }
+            else
+            {
+                StakingTitle.Text = string.Format(Strings.WalletStakingCardEarn, rate);
+            }
+
+            var rewarding = staked && !updating;
+
+            StakingSubtitle.Text = staked ? Strings.WalletStakingUpdating : Strings.WalletStakingCardWithdrawAnyTime;
+            StakingSubtitle.Visibility = rewarding ? Visibility.Collapsed : Visibility.Visible;
+            StakingReward.Visibility = rewarding ? Visibility.Visible : Visibility.Collapsed;
+
+            AutomationProperties.SetName(StakingButton, StakingTitle.Text + ", " + (rewarding ? StakingReward.Text : StakingSubtitle.Text));
+            StakingButton.Visibility = Visibility.Visible;
+
+            var footer = StakingFooterText(staking);
+
+            StakingFooter.Text = footer ?? string.Empty;
+            StakingFooter.Visibility = footer != null
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        private string StakingFooterText(TonWalletStakingInfo staking)
+        {
+            if (staking.IsHalted)
+            {
+                return Strings.WalletStakingHalted;
+            }
+            else if (staking.AreDepositsClosed)
+            {
+                return Strings.WalletStakingDepositsClosed;
+            }
+            else if (staking.StakedAmount <= 0 || ViewModel.IsStakingUpdating)
+            {
+                return null;
+            }
+
+            var remaining = WalletHelper.StakingMax(ViewModel.Balance);
+
+            return remaining >= WalletHelper.StakingMin
+                ? string.Format(Strings.WalletStakingFooterMore, WalletHelper.GramsEstimate(WalletHelper.StakingReward(staking, remaining)))
+                : null;
+        }
+
+        private void UpdateUnlock()
+        {
+            UpdatePayouts();
+
+            if (ViewModel.Staking is not { PendingAmount: > 0 } staking)
+            {
+                _unlockTimer?.Stop();
+
+                UnlockButton.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            UpdateUnlockTime(staking);
+            UnlockButton.Visibility = Visibility.Visible;
+
+            if (_unlockTimer == null)
+            {
+                _unlockTimer = new DispatcherTimer();
+                _unlockTimer.Interval = TimeSpan.FromSeconds(1);
+                _unlockTimer.Tick += OnUnlockTick;
+            }
+
+            _unlockTimer.Start();
+        }
+
+        private void UpdatePayouts()
+        {
+            if (TransactionsList.ItemsPanelRoot is not Panel panel)
+            {
+                return;
+            }
+
+            var state = _wallet.State;
+
+            foreach (var child in panel.Children)
+            {
+                if (child is SelectorItem { ContentTemplateRoot: WalletTransactionCell cell })
+                {
+                    cell.UpdatePayout(state);
+                }
+            }
+        }
+
+        private void UpdateUnlockTime(TonWalletStakingInfo staking)
+        {
+            var left = WalletHelper.StakingTimeLeft(staking);
+
+            // Split around the amount, which is a run of its own.
+            var text = left > TimeSpan.Zero
+                ? string.Format(Strings.WalletStakingUnlocks, "{0}", WalletHelper.StakingCountdown(left))
+                : Strings.WalletStakingUnlocksSoon;
+            var index = Math.Max(text.IndexOf("{0}", StringComparison.Ordinal), 0);
+
+            UnlockBefore.Text = text.Substring(0, index);
+            UnlockAmount.Text = string.Format("{0} {1}", Icons.Ton, Formatter.GramSummary(staking.PendingAmount).Join());
+            UnlockAfter.Text = text.Substring(index).Replace("{0}", string.Empty);
+        }
+
+        private void OnUnlockTick(object sender, object e)
+        {
+            if (ViewModel?.Staking is not { PendingAmount: > 0 } staking)
+            {
+                return;
+            }
+
+            UpdateUnlockTime(staking);
+            UpdatePayouts();
+
+            // Nothing announces the round ending, so past it the account is asked until the grams
+            // are back.
+            if (WalletHelper.StakingTimeLeft(staking) < -UnlockRefreshInterval && DateTime.UtcNow - _unlockRefreshed > UnlockRefreshInterval)
+            {
+                _unlockRefreshed = DateTime.UtcNow;
+                _ = _wallet.RefreshStakingAsync();
+            }
+        }
+
+        private void Unlock_Click(object sender, RoutedEventArgs e)
+        {
+            _navigationService.ShowPopup(new WalletStakingPendingPopup(_clientService, _wallet, _navigationService));
+        }
+
+        private async void Staking_Click(object sender, RoutedEventArgs e)
+        {
+            var staking = ViewModel.Staking;
+            if (staking == null)
+            {
+                return;
+            }
+
+            if (staking.StakedAmount > 0)
+            {
+                var confirm = await _navigationService.ShowPopupAsync(new WalletStakePopup(_clientService, _wallet, _navigationService));
+                if (confirm == ModalPopupResult.Primary)
+                {
+                    ShowStakeAmount(false);
+                }
+                else if (confirm == ModalPopupResult.Secondary)
+                {
+                    ShowStakeAmount(true);
+                }
+            }
+            else
+            {
+                var confirm = await _navigationService.ShowPopupAsync(new WalletStakingAboutPopup(staking, true));
+                if (confirm == ModalPopupResult.Primary)
+                {
+                    ShowStakeAmount(false);
+                }
+            }
+        }
+
+        private void StakingFooter_Click(object sender, TextUrlClickEventArgs e)
+        {
+            ShowStakeAmount(false);
+        }
+
+        private void ShowStakeAmount(bool unstake)
+        {
+            if (_wallet.State.IsStakingUpdating)
+            {
+                _navigationService.ShowToast(Strings.WalletStakingUpdating, ToastPopupIcon.Info);
+                return;
+            }
+
+            _navigationService.ShowPopup(new WalletStakeAmountPopup(_clientService, _wallet, _navigationService, unstake));
+        }
+
+        #endregion
 
         private void Navigation_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
@@ -1010,7 +1236,7 @@ namespace Telegram.Views.Wallet
             _carried = collectible.Address;
 
             args.AllowedOperations = DataPackageOperation.Copy;
-            args.Data.RequestedOperation = DataPackageOperation.Copy;
+            MessageHelper.GetDragPackage(args).RequestedOperation = DataPackageOperation.Copy;
             args.DragUI.SetContentFromSoftwareBitmap(_emptyDragContent ??= new SoftwareBitmap(BitmapPixelFormat.Bgra8, 1, 1, BitmapAlphaMode.Premultiplied));
 
             Card.Stickers.Deselect();

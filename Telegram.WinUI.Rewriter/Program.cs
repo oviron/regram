@@ -16,15 +16,15 @@ namespace Telegram.WinUI.Rewriter
     /// <summary>
     /// The build-time half of the WinUI 3 flavour. The shared sources compile in place, through
     /// the global usings <c>--usings</c> writes (see <see cref="Usings"/>); what XAML cannot say
-    /// with a using, two markup files, is patched into the flavour's obj tree.
+    /// with a using, a few markup files, is patched into the flavour's obj tree.
     /// </summary>
     internal static class Program
     {
         /// <summary>
         /// The markup, which is a different problem from the sources and a much smaller one: the
         /// default XAML namespace URI is the same string in both frameworks and the muxc prefix
-        /// resolves to the built-in controls, so all but two files are framework-agnostic already.
-        /// Those two are not, and XAML has no <c>#if</c> - hence a patch per file.
+        /// resolves to the built-in controls, so all but a few files are framework-agnostic already.
+        /// Those are not, and XAML has no <c>#if</c> - hence a patch per file.
         ///
         /// Every rule carries the number of matches it expects, and the build fails if it does not
         /// find exactly that many. These are edits to somebody else's file, made from a distance:
@@ -39,6 +39,11 @@ namespace Telegram.WinUI.Rewriter
             // The EdgeHTML WebView, and the presenter it templates. Both are #if'd out of
             // WebViewer.cs for this flavour; this is the markup half of the same removal.
             (@"Themes\Generic.xaml", @"\s*<Style TargetType=""local:EdgeWebPresenter"">.*?</Style>", "", 1),
+
+            // ScrollBarManager hides the indicators when the pointer leaves a bar. The ScrollViewer
+            // in our WinUI build does that itself, so the manager would only cost a managed call
+            // on every ScrollBar state change.
+            (@"Themes\ScrollBar_themeresources.xaml", @"\s*<VisualStateManager\.CustomVisualStateManager>.*?</VisualStateManager\.CustomVisualStateManager>", "", 1),
         ];
 
         private static int Main(string[] args)

@@ -167,6 +167,19 @@ namespace Telegram.Services.Wallet
         Task<WalletTransactionResult> SendTransactionAsync(IReadOnlyList<TonWalletMessage> messages, IReadOnlyList<TonWalletMessage> gaslessMessages, WalletVault.WalletVaultLease lease);
 
         /// <summary>
+        /// Signs a staking transaction TDLib prepared, exactly as given, and sends it with
+        /// <c>sendTonWalletTransaction</c>.
+        /// </summary>
+        /// <param name="type">What the history shows until the account reports the transaction.</param>
+        Task<WalletTransactionResult> SendStakingTransactionAsync(TonWalletStakingTransaction transaction, TonWalletTransactionType type, WalletVault.WalletVaultLease lease);
+
+        /// <summary>
+        /// Reads <see cref="WalletState.Staking"/> again. Nothing announces a change to it. The
+        /// object is a new one after every read, even if nothing in it is.
+        /// </summary>
+        Task RefreshStakingAsync();
+
+        /// <summary>
         /// Builds the TEP-62 transfer of the NFT at <paramref name="nftAddress"/> to
         /// <paramref name="recipient"/> and emulates it, or null when the wallet does not hold it
         /// directly, it is on sale, or the emulation fails.

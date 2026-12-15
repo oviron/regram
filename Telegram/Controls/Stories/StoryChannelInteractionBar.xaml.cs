@@ -29,6 +29,8 @@ namespace Telegram.Controls.Stories
         private StoryViewModel _viewModel;
         public StoryViewModel ViewModel => _viewModel;
 
+        public StoryReactionButton ReactionButton => ReactButton;
+
         public StoryChannelInteractionBar()
         {
             InitializeComponent();
@@ -53,46 +55,29 @@ namespace Telegram.Controls.Stories
                 Visibility = Visibility.Visible;
             }
 
+            ShareButton.Visibility = story.CanBeForwarded
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
             if (story.Chat.Type is ChatTypeSupergroup)
             {
                 ReplyDisabled.Visibility = Visibility.Collapsed;
 
-                if (story.InteractionInfo != null)
-                {
-                    ViewersCount.Text = story.InteractionInfo.ViewCount.ToString("N0");
-
-                    //ReactionCount.Text = story.InteractionInfo.ReactionCount.ToString("N0");
-                    //ReactionCount.Visibility = story.InteractionInfo.ReactionCount > 0
-                    //        ? Visibility.Visible
-                    //        : Visibility.Collapsed;
-                }
-                else
-                {
-                    //Viewers.Items.Clear();
-                    //Viewers.Visibility = Visibility.Collapsed;
-
-                    //ViewersCount.Text = Strings.NobodyViews;
-
-                    //ReactionCount.Visibility =
-                    //    ReactionIcon.Visibility = Visibility.Collapsed;
-                }
-
-                ReactButton.SetReaction(story);
+                // Never 0: whoever is looking at it has seen it.
+                ViewersCount.Text = Formatter.ShortNumber(Math.Max(1, story.InteractionInfo?.ViewCount ?? 0));
+                ViewersIcon.Visibility =
+                    ViewersCount.Visibility = Visibility.Visible;
             }
             else
             {
                 ReplyDisabled.Visibility = Visibility.Visible;
 
-                ViewersIcon.Visibility = Visibility.Collapsed;
-                ViewersCount.Visibility = Visibility.Collapsed;
-
-                ReactButton.Visibility = Visibility.Collapsed;
+                ViewersIcon.Visibility =
+                    ViewersCount.Visibility = Visibility.Collapsed;
             }
-        }
 
-        private void Viewers_RecentUserHeadChanged(ProfilePicture sender, MessageSender messageSender)
-        {
-            sender.Source = ProfilePictureSource.MessageSender(ViewModel.ClientService, messageSender);
+            ReactButton.Visibility = Visibility.Visible;
+            ReactButton.SetReaction(story);
         }
     }
 }

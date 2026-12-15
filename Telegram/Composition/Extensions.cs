@@ -7,7 +7,6 @@
 
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Geometry;
-using Microsoft.Graphics.Canvas.UI.Composition;
 using System;
 using System.Numerics;
 using Telegram.Common;
@@ -57,9 +56,7 @@ namespace Windows.UI.Xaml.Hosting
         /// </summary>
         public static CanvasDevice GetSharedDevice()
         {
-            // Not cached: Win2D finds the live wrapper of a device by itself, and a cached one would
-            // keep the old device alive once Direct2D has moved to a new one.
-            return CanvasComposition.GetCanvasDevice(Direct2D.Current.Device);
+            return Direct2D.GetCanvasDevice();
         }
 
         /// <summary>
@@ -299,14 +296,16 @@ namespace Telegram.Composition
 
         // The blob and curve shapes rebuild their paths a few times a second each, so the
         // intermediate points go in a buffer that is reused rather than a list that is allocated.
-        // Every caller is on the UI thread and none of them keeps the buffer past the call.
-        private static SmoothPoint[] _smoothPoints = Array.Empty<SmoothPoint>();
+        // Every caller is on a UI thread, of which each window has its own, and none of them keeps
+        // the buffer past the call.
+        [ThreadStatic]
+        private static SmoothPoint[] _smoothPoints;
 
         // An open curve clamps its neighbours at the ends: wrapping around turns the end tangents
         // outwards, and the curve overshoots the edge of the bar in a diagonal beak.
         private static SmoothPoint[] ToSmoothPoints(Vector2[] points, float smoothness, bool clampEnds = false)
         {
-            if (_smoothPoints.Length < points.Length)
+            if (_smoothPoints == null || _smoothPoints.Length < points.Length)
             {
                 _smoothPoints = new SmoothPoint[points.Length];
             }

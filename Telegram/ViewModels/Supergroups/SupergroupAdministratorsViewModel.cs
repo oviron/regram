@@ -166,18 +166,25 @@ namespace Telegram.ViewModels.Supergroups
                 return;
             }
 
-            var index = Members.Source.IndexOf(member);
+            var source = Members.Source;
+            if (source == null)
+            {
+                return;
+            }
+
+            var index = source.IndexOf(member);
             if (index == -1)
             {
                 return;
             }
 
-            Members.Source.Remove(member);
+            source.Remove(member);
 
             var response = await ClientService.SendAsync(new SetChatMemberStatus(chat.Id, member.MemberId, new ChatMemberStatusMember()));
             if (response is Error)
             {
-                Members.Source.Insert(index, member);
+                // The list may have been reloaded, or have lost other members, in the meantime
+                source.Insert(index < source.Count ? index : source.Count, member);
             }
         }
 

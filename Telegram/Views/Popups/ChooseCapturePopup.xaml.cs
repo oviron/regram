@@ -35,7 +35,7 @@ namespace Telegram.Views.Popups
             _items.ReplaceDiff(CaptureSessionService.FindAll(excluded));
 
             ScrollingHost.ItemsSource = _items;
-            ScrollingHost.SelectedIndex = 0;
+            ScrollingHost.SelectedIndex = _items.Count > 0 ? 0 : -1;
 
             ShareSystemAudio.Visibility = canShareAudio
                 ? Visibility.Visible

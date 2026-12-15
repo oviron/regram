@@ -48,6 +48,7 @@ namespace Telegram.Services
         private readonly IShortcutsService _shortcuts;
         private readonly IProxyService _proxy;
         private readonly IDownloadFolderService _downloads;
+        private readonly INetworkService _network;
         private readonly VoipCoordinator _voip;
 
         public IPasscodeService Passcode => _passcode;
@@ -56,6 +57,7 @@ namespace Telegram.Services
         public IShortcutsService Shortcuts => _shortcuts;
         public IProxyService Proxy => _proxy;
         public IDownloadFolderService Downloads => _downloads;
+        public INetworkService Network => _network;
         public VoipCoordinator Voip => _voip;
 
         public LifetimeService()
@@ -65,6 +67,7 @@ namespace Telegram.Services
             _shortcuts = new ShortcutsService();
             _proxy = new ProxyService(this);
             _downloads = new DownloadFolderService();
+            _network = new NetworkService();
             _voip = new VoipCoordinator();
             _locale = LocaleService.Current;
 
@@ -96,7 +99,7 @@ namespace Telegram.Services
 
         private ISession Build(int id, bool active)
         {
-            var session = new SessionImpl(this, _locale, _passcode, _shortcuts, _proxy, _downloads, id, active);
+            var session = new SessionImpl(this, _locale, _passcode, _shortcuts, _proxy, _downloads, _network, id, active);
             _sessions[id] = session;
             return session;
         }
@@ -321,6 +324,7 @@ namespace Telegram.Services
             }
 
             _sessions.Remove(item.Id);
+            _network.Detach(item.ClientService);
 
             item.Aggregator.Unsubscribe(item);
 

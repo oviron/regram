@@ -31,9 +31,17 @@ namespace Telegram.Controls
         private bool _normalizing;
         private bool _restoreSelection;
 
+        // The red lasts the shake (300 ms) and 150 ms after it; the rejection text, 5 s in all.
+        private static readonly TimeSpan _errorDuration = TimeSpan.FromMilliseconds(450);
+        private static readonly TimeSpan _rejectedDuration = TimeSpan.FromMilliseconds(5000 - 450);
+
+        private readonly DispatcherTimer _rejectTimer = new();
+
         public CodeTextBox()
         {
             DefaultStyleKey = typeof(CodeTextBox);
+
+            _rejectTimer.Tick += OnRejectTimerTick;
 
             TextChanging += OnTextChanging;
             TextChanged += OnTextChanged;
@@ -111,7 +119,9 @@ namespace Telegram.Controls
 
             if (normalized != _previousText)
             {
+                _rejectTimer.Stop();
                 HasError = false;
+                IsRejected = false;
             }
 
             _previousText = normalized;
@@ -128,6 +138,42 @@ namespace Telegram.Controls
             }
 
             UpdateCells();
+        }
+
+        /// <summary>
+        /// Shows that the code was wrong: the cells empty and turn red while the box shakes, the
+        /// red fades right after, and <see cref="IsRejected"/> holds until the next edit or 5 s.
+        /// </summary>
+        public void Reject()
+        {
+            // Emptied first, with the previous text already empty, so that OnTextChanging does
+            // not read the clearing as an edit and take the error straight back.
+            _previousText = string.Empty;
+            Text = string.Empty;
+
+            HasError = true;
+            IsRejected = true;
+
+            Focus(FocusState.Keyboard);
+            VisualUtilities.ShakeView(this);
+
+            _rejectTimer.Stop();
+            _rejectTimer.Interval = _errorDuration;
+            _rejectTimer.Start();
+        }
+
+        private void OnRejectTimerTick(object sender, object e)
+        {
+            if (HasError)
+            {
+                HasError = false;
+                _rejectTimer.Interval = _rejectedDuration;
+            }
+            else
+            {
+                _rejectTimer.Stop();
+                IsRejected = false;
+            }
         }
 
         private void OnTextChanged(object sender, TextChangedEventArgs e)
@@ -275,6 +321,23 @@ namespace Telegram.Controls
         {
             ((CodeTextBox)d).UpdateCellStates();
         }
+
+        #endregion
+
+        #region IsRejected
+
+        /// <summary>
+        /// Whether the code was just rejected, for the page's "wrong code" text. Set by
+        /// <see cref="Reject"/>.
+        /// </summary>
+        public bool IsRejected
+        {
+            get { return (bool)GetValue(IsRejectedProperty); }
+            private set { SetValue(IsRejectedProperty, value); }
+        }
+
+        public static readonly DependencyProperty IsRejectedProperty =
+            DependencyProperty.Register("IsRejected", typeof(bool), typeof(CodeTextBox), new PropertyMetadata(false));
 
         #endregion
     }

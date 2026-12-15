@@ -6,6 +6,8 @@
 //
 
 using System.Collections.Generic;
+using System.Text;
+using Telegram.Common;
 
 namespace Telegram.Controls.RichEditor
 {
@@ -21,7 +23,7 @@ namespace Telegram.Controls.RichEditor
         /// <summary>Everything a message's text can carry, as <c>textEntityType*</c> has it.</summary>
         public static readonly RichSchema Message = new(MessageMarks, true, true, true, true, true, true);
 
-        public RichSchema(RichMarks marks, bool urls, bool mentions, bool dates, bool customEmoji, bool quotes, bool code)
+        public RichSchema(RichMarks marks, bool urls, bool mentions, bool dates, bool customEmoji, bool quotes, bool code, bool emojiOnly = false)
         {
             Marks = marks & MessageMarks;
             AllowsUrls = urls;
@@ -30,6 +32,7 @@ namespace Telegram.Controls.RichEditor
             AllowsCustomEmoji = customEmoji;
             AllowsQuotes = quotes;
             AllowsCode = code;
+            IsEmojiOnly = emojiOnly;
         }
 
         public RichMarks Marks { get; }
@@ -46,6 +49,32 @@ namespace Telegram.Controls.RichEditor
         public bool AllowsQuotes { get; }
 
         public bool AllowsCode { get; }
+
+        /// <summary>Text that is emoji and nothing else, as a list of reactions is.</summary>
+        public bool IsEmojiOnly { get; }
+
+        public bool AllowsText(string text) => !IsEmojiOnly || FilterText(text).Length == text.Length;
+
+        /// <summary>What of <paramref name="text"/> this schema keeps: all of it, or its emoji.</summary>
+        public string FilterText(string text)
+        {
+            if (!IsEmojiOnly || string.IsNullOrEmpty(text))
+            {
+                return text;
+            }
+
+            StringBuilder builder = null;
+
+            foreach (var sequence in Emoji.EnumerateByComposedCharacterSequence(text))
+            {
+                if (Emoji.ContainsSingleEmoji(sequence))
+                {
+                    (builder ??= new StringBuilder(text.Length)).Append(sequence);
+                }
+            }
+
+            return builder?.ToString() ?? string.Empty;
+        }
 
         public bool AllowsMark(RichMarks mark) => mark != RichMarks.None && (Marks & mark) == mark;
 
@@ -247,7 +276,7 @@ namespace Telegram.Controls.RichEditor
         /// <summary>Takes off the marks, links and objects this schema has no place for. Objects read as their text.</summary>
         public void Conform(RichTextLeaf leaf)
         {
-            if (leaf.IsPlain || IsConforming(leaf))
+            if ((leaf.IsPlain && !IsEmojiOnly) || IsConforming(leaf))
             {
                 return;
             }
@@ -268,12 +297,12 @@ namespace Telegram.Controls.RichEditor
                     }
                     else
                     {
-                        conformed.AppendRun(inline.PlainText, marks, null);
+                        conformed.AppendRun(FilterText(inline.PlainText), marks, null);
                     }
                 }
                 else
                 {
-                    conformed.AppendRun(source.Substring(position, run.Length), marks, AllowsLink(run.Link) ? run.Link : null);
+                    conformed.AppendRun(FilterText(source.Substring(position, run.Length)), marks, AllowsLink(run.Link) ? run.Link : null);
                 }
 
                 position += run.Length;
@@ -284,12 +313,21 @@ namespace Telegram.Controls.RichEditor
 
         private bool IsConforming(RichTextLeaf leaf)
         {
+            var position = 0;
+
             foreach (var run in leaf.Runs)
             {
                 if ((run.Marks & ~Marks) != 0 || !AllowsLink(run.Link) || (run.Object != null && !AllowsObject(run.Object)))
                 {
                     return false;
                 }
+
+                if (IsEmojiOnly && run.Object == null && !AllowsText(leaf.Text.Substring(position, run.Length)))
+                {
+                    return false;
+                }
+
+                position += run.Length;
             }
 
             return true;

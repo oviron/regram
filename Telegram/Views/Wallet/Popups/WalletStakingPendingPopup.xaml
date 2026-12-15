@@ -1,0 +1,39 @@
+<local:WalletPopup x:Class="Telegram.Views.Wallet.Popups.WalletStakingPendingPopup"
+                   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                   xmlns:local="using:Telegram.Views.Wallet.Popups"
+                   xmlns:controls="using:Telegram.Controls"
+                   xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                   mc:Ignorable="d"
+                   Padding="24,0,24,24"
+                   IsDismissButtonVisible="True"
+                   ButtonsLayout="Vertical">
+
+    <StackPanel>
+        <controls:AnimatedImage Source="ms-appx:///Assets/Animations/Gram.tgs"
+                                IsCachingEnabled="False"
+                                AutoPlay="True"
+                                FrameSize="120,120"
+                                DecodeFrameType="Logical"
+                                Width="120"
+                                Height="120" />
+
+        <TextBlock x:Name="Amount"
+                   Style="{StaticResource PopupTextBlockStyle}"
+                   TextAlignment="Center" />
+
+        <TextBlock x:Name="Converted"
+                   Style="{StaticResource InfoBodyTextBlockStyle}"
+                   TextAlignment="Center"
+                   Margin="0,-2,0,0" />
+
+        <controls:TableView Margin="-8,16,-8,0">
+            <controls:TableViewItem Header="{CustomResource WalletStakingRowReason}"
+                                    Content="{CustomResource WalletStakingReasonWithdrawal}" />
+
+            <controls:TableViewItem x:Name="StatusRow"
+                                    Header="{CustomResource WalletStakingRowStatus}" />
+        </controls:TableView>
+    </StackPanel>
+</local:WalletPopup>

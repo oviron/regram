@@ -250,9 +250,10 @@ namespace winrt::Telegram::Native::implementation
 
             auto logo = splash->logo = c.CreateContainerVisual();
             logo.Size({ 320, 320 });
+            // No CenterPoint: the anchor's offset is taken after the scale, so a centre point as
+            // well moves the logo off centre by 160 * (1 - scale).
             logo.AnchorPoint({ 0.5f, 0.5f });
             logo.RelativeOffsetAdjustment({ 0.5f, 0.5f, 0 });
-            logo.CenterPoint({ 160, 160, 0 });
             logo.Scale({ scale, scale, 1 });
             root.Children().InsertAtTop(logo);
 

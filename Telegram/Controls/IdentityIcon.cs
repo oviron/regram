@@ -64,10 +64,6 @@ namespace Telegram.Controls
             {
                 SetStatus(_clientService, user);
             }
-            else if (_parameter is ForumTopicIcon icon)
-            {
-                SetStatus(_clientService, icon);
-            }
             else if (_parameter is Supergroup supergroup)
             {
                 SetStatus(supergroup);
@@ -269,43 +265,6 @@ namespace Telegram.Controls
             }
 
             UnloadTemplateChild(ref Status);
-            UnloadTemplateChild(ref Particles);
-        }
-
-        public void SetStatus(IClientService clientService, ForumTopicIcon icon)
-        {
-            if (!_templateApplied)
-            {
-                _clientService = clientService;
-                _parameter = icon;
-                return;
-            }
-
-            if (icon.CustomEmojiId != 0)
-            {
-                LoadTemplateChild(ref Status);
-                Status.Source = new CustomEmojiFileSource(clientService, icon.CustomEmojiId);
-
-                UnloadTemplateChild(ref Icon);
-            }
-            else
-            {
-                //var verified = user.IsVerified;
-                //var premium = user.IsPremium && clientService.IsPremiumAvailable && user.Id != clientService.Options.MyId;
-
-                //if (premium || verified)
-                {
-                    LoadTemplateChild(ref Icon);
-                    Icon.Glyph = /*premium ? Icons.Premium16 :*/ Icons.NumberSymbolFilled16;
-                }
-                //else
-                //{
-                //    UnloadObject(ref Icon);
-                //}
-
-                UnloadTemplateChild(ref Status);
-            }
-
             UnloadTemplateChild(ref Particles);
         }
 

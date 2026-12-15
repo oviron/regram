@@ -6,6 +6,7 @@
 
 #include "VoipVideoCapture.h"
 #include "VoipScreenCapture.h"
+#include "OpusDnnWeights.h"
 #include "VoipVideoOutputSink.h"
 #include "GroupNetworkStateChangedEventArgs.h"
 #include "BroadcastPartRequestedEventArgs.h"
@@ -135,12 +136,16 @@ namespace winrt::Telegram::Native::Calls::implementation
 
         impl.videoCapture = GetVideoCaptureImpl(descriptor.VideoCapture());
 
+        impl.opusDnnWeights = ReadOpusDnnWeights(descriptor.OpusDnnWeightsPath());
+        impl.dredFixedPacketLossPercent = descriptor.DredFixedPacketLossPercent();
+        impl.dredReceiveEnabled = impl.opusDnnWeights != nullptr;
+
         // tgcalls builds no platform audio device of its own: without this the call has none. A
         // screencast is left without it, because only then does tgcalls give it its fake device.
         if (!m_isScreencast)
         {
-            // The broadcast is rendered over the device's playout here rather than through the
-            // engine's onPlayoutFrame, which GroupInstanceReferenceImpl does not call.
+            // The broadcast is rendered over the device's playout here: onPlayoutFrame stays unset, or
+            // the engine would render it a second time.
             impl.createAudioDeviceModule = [core = m_core](webrtc::TaskQueueFactory*) {
                 auto module = webrtc::CreateAudioDeviceModule(webrtc::CreateEnvironment(), webrtc::AudioDeviceModule::kPlatformDefaultAudio);
                 if (core && module)

@@ -57,6 +57,11 @@ namespace Telegram.ViewModels
             }
         }
 
+        /// <summary>
+        /// Chats the popup already lists above the others, left out of <see cref="Items"/>.
+        /// </summary>
+        public HashSet<long> HeaderChatIds { get; set; }
+
         private ChooseChatsConfiguration _configuration;
         public ChooseChatsConfiguration Configuration => _configuration;
 
@@ -348,6 +353,24 @@ namespace Telegram.ViewModels
 
                     Title = Strings.NewCall;
                     break;
+                case ChooseChatsConfigurationInviteToGroupCall inviteToGroupCall:
+                    SelectionMode = ListViewSelectionMode.Multiple;
+                    Options = inviteToGroupCall.CreateOptions();
+                    PrimaryButtonText = Strings.CallInviteMembersButton;
+                    IsCommentEnabled = false;
+                    IsChatSelection = true;
+
+                    Title = Strings.VoipConferenceAddPeople;
+                    break;
+                case ChooseChatsConfigurationInviteToVideoChat inviteToVideoChat:
+                    SelectionMode = ListViewSelectionMode.Multiple;
+                    Options = inviteToVideoChat.Options;
+                    PrimaryButtonText = Strings.Invite;
+                    IsCommentEnabled = false;
+                    IsChatSelection = true;
+
+                    Title = Strings.VoipGroupInviteMember;
+                    break;
                 case ChooseChatsConfigurationBotAddToChannel:
                     SelectionMode = ListViewSelectionMode.None;
                     Options = ChooseChatsOptions.ChannelsCanPromoteMembers;
@@ -414,6 +437,15 @@ namespace Telegram.ViewModels
                 return;
             }
 
+            if (Options is ChooseChatsOptionsInviteToVideoChat inviteToVideoChat)
+            {
+                var hasMembers = await LoadMembersAsync(inviteToVideoChat);
+                if (hasMembers || !inviteToVideoChat.CanAddMembers)
+                {
+                    return;
+                }
+            }
+
             if (SelectedItems.Count > 0)
             {
                 PreSelectedItems = new List<long>(SelectedItems.Select(x => x.Id));
@@ -446,7 +478,7 @@ namespace Telegram.ViewModels
 
                 foreach (var chat in list)
                 {
-                    if (_tracker.Filter(chat))
+                    if (_tracker.Filter(chat) && HeaderChatIds?.Contains(chat.Id) is not true)
                     {
                         Items.Add(chat);
                     }
@@ -491,6 +523,77 @@ namespace Telegram.ViewModels
                     RaisePropertyChanged(nameof(PreSelectedItems));
                 }
             }
+        }
+
+        /// <summary>
+        /// Returns false if there is no member left to invite.
+        /// </summary>
+        private async Task<bool> LoadMembersAsync(ChooseChatsOptionsInviteToVideoChat options)
+        {
+            var userIds = new List<long>();
+
+            foreach (var member in await GetMembersAsync(options.Chat))
+            {
+                if (member.MemberId is MessageSenderUser sender
+                    && !options.IsMember(sender.UserId)
+                    && options.AddMember(member)
+                    && ClientService.TryGetUser(sender.UserId, out User user)
+                    && options.Allow(ClientService, user))
+                {
+                    userIds.Add(user.Id);
+                }
+            }
+
+            // Forced: a request to the server for each of them otherwise.
+            await Task.WhenAll(userIds
+                .Where(x => !ClientService.TryGetChatFromUser(x, out Chat _))
+                .Select(x => ClientService.SendAsync(new CreatePrivateChat(x, true))));
+
+            // Whoever was found by searching while this was loading is already there.
+            var listed = Items.Select(x => x.Id).ToHashSet();
+
+            foreach (var userId in userIds)
+            {
+                if (ClientService.TryGetChatFromUser(userId, out Chat chat) && listed.Add(chat.Id))
+                {
+                    Items.Add(chat);
+                }
+            }
+
+            return Items.Count > 0;
+        }
+
+        private async Task<IEnumerable<ChatMember>> GetMembersAsync(Chat chat)
+        {
+            const int Limit = 200;
+
+            if (chat.Type is not ChatTypeSupergroup supergroup)
+            {
+                var response = await ClientService.SendAsync(new SearchChatMembers(chat.Id, string.Empty, Limit, null));
+                return response is ChatMembers members
+                    ? Sort(members)
+                    : Array.Empty<ChatMember>();
+            }
+
+            var contactsTask = ClientService.SendAsync(new GetSupergroupMembers(supergroup.SupergroupId, new SupergroupMembersFilterContacts(string.Empty), 0, Limit));
+            var recentTask = ClientService.SendAsync(new GetSupergroupMembers(supergroup.SupergroupId, new SupergroupMembersFilterRecent(), 0, Limit));
+
+            var contacts = await contactsTask as ChatMembers;
+            var recent = await recentTask as ChatMembers;
+
+            if (recent != null && recent.TotalCount <= Limit)
+            {
+                return Sort(recent);
+            }
+
+            // Only some of them, the others are found by searching: contacts come first.
+            IEnumerable<ChatMember> result = contacts != null ? Sort(contacts) : Array.Empty<ChatMember>();
+            return recent != null ? result.Concat(recent.Members) : result;
+        }
+
+        private IEnumerable<ChatMember> Sort(ChatMembers members)
+        {
+            return members.Members.OrderBy(x => x, new ChatMemberComparer(ClientService, true));
         }
 
         private RangeObservableCollection<Chat> _selectedItems = new();
@@ -830,17 +933,30 @@ namespace Telegram.ViewModels
             }
             else if (_configuration is ChooseChatsConfigurationGroupCall groupCall)
             {
-                var response = await ClientService.SendAsync(new GetVideoChatInviteLink(groupCall.GroupCallId, false));
-                if (response is HttpUrl httpUrl)
+                var inviteLink = groupCall.InviteLink;
+                if (inviteLink == null)
+                {
+                    var response = await ClientService.SendAsync(new GetVideoChatInviteLink(groupCall.GroupCallId, groupCall.CanSelfUnmute));
+                    if (response is HttpUrl httpUrl)
+                    {
+                        inviteLink = httpUrl.Url;
+                    }
+                    else if (response is Error error)
+                    {
+                        ShowToast(error);
+                    }
+                }
+
+                if (inviteLink != null)
                 {
                     FormattedText formatted;
                     if (groupCall.IsRtmpStream)
                     {
-                        formatted = httpUrl.Url.AsFormattedText();
+                        formatted = inviteLink.AsFormattedText();
                     }
                     else
                     {
-                        formatted = string.Format(Strings.VoipGroupInviteText, httpUrl.Url).AsFormattedText();
+                        formatted = string.Format(groupCall.IsChannel ? Strings.VoipChannelInviteText : Strings.VoipGroupInviteText, inviteLink).AsFormattedText();
                     }
 
                     foreach (var chat in chats)
@@ -918,7 +1034,13 @@ namespace Telegram.ViewModels
             }
             else if (_configuration is ChooseChatsConfigurationCreateGroupCall)
             {
-                Session.Resolve<IVoipService>().CreateGroupCall(NavigationService, Array.Empty<long>());
+                var userIds = chats
+                    .Select(x => ClientService.GetUser(x))
+                    .Where(x => x != null)
+                    .Select(x => x.Id)
+                    .ToList();
+
+                Session.Resolve<IVoipService>().CreateGroupCall(NavigationService, userIds);
             }
             else if (_configuration is ChooseChatsConfigurationBotAddToChannel botAddToChannel)
             {

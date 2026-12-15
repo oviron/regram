@@ -53,8 +53,8 @@ namespace Telegram.Services.Wallet
         // receive waiting until the URL expires, which can be an hour.
         private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(45);
 
-        // Frames are small, and one that is not is one this does not need in full: only the
-        // control replies are read, and those are two fields long.
+        // Only the control replies are read, and those are two fields long: a message that does not
+        // fit is an event.
         private const int FrameBuffer = 4096;
 
         private const string Ping = "{\"operation\":\"ping\",\"id\":\"1\"}";
@@ -62,11 +62,6 @@ namespace Telegram.Services.Wallet
         // The documented keepalive. A connection is an hour long in production and five minutes on
         // test, so without this the server is entitled to decide nobody is there.
         private static readonly TimeSpan PingInterval = TimeSpan.FromSeconds(15);
-
-        // How many frames of each connection are written to the log. The documentation leaves out
-        // which events reach which address, and the first few frames are how that becomes known; after that
-        // they are noise.
-        private const int LoggedFrames = 3;
 
         private readonly IClientService _clientService;
         private readonly Func<string> _address;
@@ -336,16 +331,17 @@ namespace Telegram.Services.Wallet
         }
 
         /// <summary>
-        /// Reads until the server closes or the URL runs out. What a frame says is not read past
-        /// the first few: that something arrived is the whole message, and the account is then
-        /// asked what actually changed.
+        /// Reads until the server closes or the URL runs out. What a frame says is not logged:
+        /// that something arrived is the whole message, and the account is then asked what actually
+        /// changed.
         /// </summary>
         private async Task ReceiveAsync(ClientWebSocket socket, CancellationTokenSource stall)
         {
             var cancellationToken = stall.Token;
 
-            var buffer = new ArraySegment<byte>(new byte[FrameBuffer]);
-            var logged = 0;
+            var buffer = new byte[FrameBuffer];
+            var count = 0;
+            var truncated = false;
 
             while (socket.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
             {
@@ -353,7 +349,7 @@ namespace Telegram.Services.Wallet
 
                 try
                 {
-                    result = await socket.ReceiveAsync(buffer, cancellationToken);
+                    result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer, count, buffer.Length - count), cancellationToken);
                 }
                 catch (OperationCanceledException)
                 {
@@ -369,26 +365,30 @@ namespace Telegram.Services.Wallet
                     return;
                 }
 
-                if (result.Count == 0)
+                count += result.Count;
+
+                // A read is not a message: one can take several.
+                if (!result.EndOfMessage && count < buffer.Length)
                 {
                     continue;
                 }
 
-                var text = Encoding.UTF8.GetString(buffer.Array, 0, result.Count);
+                var text = string.Empty;
 
-                if (logged < LoggedFrames)
+                if (!truncated)
                 {
-                    logged++;
-                    Logger.Info("wallet stream: " + (text.Length > 200 ? text.Substring(0, 200) : text));
+                    text = Encoding.UTF8.GetString(buffer, 0, count);
                 }
 
-                // Only on the end of a message, so a frame split across reads asks once - and only
-                // for an event, since the subscription's own answer and every pong come back on
-                // this same socket and would otherwise be four refreshes a minute, forever.
-                if (result.EndOfMessage && IsEvent(text))
+                // Only for an event, since the subscription's own answer and every pong come back
+                // on this same socket and would otherwise be four refreshes a minute, forever.
+                if (result.EndOfMessage && (truncated || (text.Length > 0 && IsEvent(text))))
                 {
                     _happened();
                 }
+
+                truncated = !result.EndOfMessage;
+                count = 0;
             }
         }
     }

@@ -15,6 +15,12 @@ namespace Windows.UI.Xaml.Input
 
         public static object TryGetFocusedElement(XamlRoot xamlRoot)
         {
+            // An element that is out of the tree has no root, and the platform rejects null.
+            if (xamlRoot == null)
+            {
+                return null;
+            }
+
             try
             {
                 return FocusManager.GetFocusedElement(xamlRoot);

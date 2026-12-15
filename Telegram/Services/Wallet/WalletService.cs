@@ -198,6 +198,30 @@ namespace Telegram.Services.Wallet
         private string _collectiblesOffset = string.Empty;
         private int _collectiblesGeneration;
 
+        private TonWalletStakingInfo _staking;
+
+        // What staking was before the transaction being followed, until it is something else.
+        private TonWalletStakingInfo _stakingReference;
+        private CancellationTokenSource _stakingPoll;
+
+        private ISettingsService _stakingSettings;
+        private ISettingsService StakingSettings => _stakingSettings ??= _clientService.Session.Resolve<ISettingsService>();
+
+        // The account answers from a snapshot of the pool that can be a couple of minutes old.
+        private const int StakingMaximumAge = 150;
+
+        // Anything smaller is rewards coming in.
+        private const long StakingChangeMin = 10_000_000;
+
+        private static readonly TimeSpan[] StakingPollDelays =
+        {
+            TimeSpan.FromSeconds(4),
+            TimeSpan.FromSeconds(10),
+            TimeSpan.FromSeconds(30),
+            TimeSpan.FromSeconds(60),
+            TimeSpan.FromSeconds(120)
+        };
+
         private readonly object _cardSaveLock = new();
         private Task _cardSaving;
         private IReadOnlyList<InputTonWalletCardSticker> _pendingCardStickers;
@@ -525,9 +549,10 @@ namespace Telegram.Services.Wallet
                 // A rotation is invisible from here except through these two keys, and either one
                 // being absent makes it undetectable rather than absent - which is worth a line in
                 // the log. Wallet state arrives a handful of times per session, not per frame.
-                Logger.Info(string.Format("wallet key: account {0}, bound {1}, descriptor {2}",
-                    wallet.PublicKey is { Length: > 0 } ? Convert.ToBase64String(wallet.PublicKey) : "none",
-                    _boundKey is { Length: > 0 } ? Convert.ToBase64String(_boundKey) : "none",
+                Logger.Info(string.Format("wallet key: account {0}, bound {1}, same {2}, descriptor {3}",
+                    wallet.PublicKey is { Length: > 0 } ? "yes" : "none",
+                    _boundKey is { Length: > 0 } ? "yes" : "none",
+                    CanStillSign(wallet) ? "yes" : "no",
                     _descriptor != null ? "yes" : "no"));
 
                 // A settled rotation belongs here too: the client is built around the key it was
@@ -559,6 +584,10 @@ namespace Telegram.Services.Wallet
                         _collectiblesEnd = false;
                         _collectiblesGeneration++;
                         _collectiblesPager.Reset();
+
+                        _staking = null;
+                        CancelStakingPoll();
+                        StakingSettings.WalletStakingIdleDate = 0;
 
                         RebuildActivity();
                     }
@@ -596,7 +625,7 @@ namespace Telegram.Services.Wallet
             {
                 // The collectibles too: sending an NFT costs gas, and receiving one can carry a
                 // forwarded amount.
-                await Task.WhenAll(LoadActivityAsync(true), RefreshCollectiblesIfLoadedAsync());
+                await Task.WhenAll(LoadActivityAsync(true), RefreshCollectiblesIfLoadedAsync(), RefreshStakingIfLoadedAsync());
             }
         }
 
@@ -1049,6 +1078,214 @@ namespace Telegram.Services.Wallet
 
         public async Task<WalletTransactionResult> SendTransactionAsync(IReadOnlyList<TonWalletMessage> messages, IReadOnlyList<TonWalletMessage> gaslessMessages, WalletVault.WalletVaultLease lease)
         {
+            return await SendMessagesAsync(messages, gaslessMessages, null, lease);
+        }
+
+        // Fees paid on top of the attached amount, and errors ignored.
+        private const int StakingSendMode = 3;
+
+        public async Task<WalletTransactionResult> SendStakingTransactionAsync(TonWalletStakingTransaction transaction, TonWalletTransactionType type, WalletVault.WalletVaultLease lease)
+        {
+            var messages = new[]
+            {
+                new TonWalletMessage(transaction.DestinationAddress, transaction.GramAmount, StakingSendMode, transaction.Body, null)
+            };
+
+            var reference = _staking;
+            var result = await SendMessagesAsync(messages, null, type, lease);
+
+            if (result.Status == WalletTransactionStatus.Sent)
+            {
+                _ = FollowStakingAsync(reference, result.Outcome);
+            }
+
+            return result;
+        }
+
+        private async Task FollowStakingAsync(TonWalletStakingInfo reference, Task<bool> outcome)
+        {
+            try
+            {
+                await StartStakingPollAsync(reference);
+
+                // Never completes for a wallet that has been replaced since.
+                var landed = await outcome;
+                if (landed)
+                {
+                    await StartStakingPollAsync(reference);
+                }
+                else
+                {
+                    await StopStakingPollAsync(null);
+                    await RefreshStakingAsync();
+                }
+
+                _clientService.Send(new LoadTonWalletState());
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("wallet staking could not be followed: " + ex.Message);
+            }
+        }
+
+        private async Task StartStakingPollAsync(TonWalletStakingInfo reference)
+        {
+            var source = new CancellationTokenSource();
+
+            await _mutex.WaitAsync();
+            try
+            {
+                _stakingPoll?.Cancel();
+                _stakingPoll = source;
+                _stakingReference = reference;
+
+                SetState(Project());
+            }
+            finally
+            {
+                _mutex.Release();
+            }
+
+            Raise();
+
+            _ = PollStakingAsync(source);
+        }
+
+        private async Task PollStakingAsync(CancellationTokenSource source)
+        {
+            try
+            {
+                foreach (var delay in StakingPollDelays)
+                {
+                    // Cancelled by the read that answers it.
+                    await Task.Delay(delay, source.Token);
+                    await RefreshStakingAsync();
+                }
+
+                await StopStakingPollAsync(source);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("wallet staking could not be refreshed: " + ex.Message);
+            }
+        }
+
+        // Null for whichever one is running.
+        private async Task StopStakingPollAsync(CancellationTokenSource source)
+        {
+            await _mutex.WaitAsync();
+            try
+            {
+                if (_stakingPoll == null || (source != null && source != _stakingPoll))
+                {
+                    return;
+                }
+
+                CancelStakingPoll();
+                SetState(Project());
+            }
+            finally
+            {
+                _mutex.Release();
+            }
+
+            Raise();
+        }
+
+        // Always called with the mutex held.
+        private void CancelStakingPoll()
+        {
+            _stakingPoll?.Cancel();
+            _stakingPoll = null;
+            _stakingReference = null;
+        }
+
+        private static bool HasStakingChanged(TonWalletStakingInfo reference, TonWalletStakingInfo staking)
+        {
+            if (reference == null || staking == null)
+            {
+                return reference != staking;
+            }
+
+            return reference.PendingAmount != staking.PendingAmount
+                || Math.Abs(reference.StakedAmount - staking.StakedAmount) >= StakingChangeMin
+                || Math.Abs(reference.AvailableAmount - staking.AvailableAmount) >= StakingChangeMin;
+        }
+
+        public async Task RefreshStakingAsync()
+        {
+            var address = State.Address;
+
+            if (string.IsNullOrEmpty(address) || !_clientService.Options.CanUseTonWalletStaking)
+            {
+                return;
+            }
+
+            var response = await _clientService.SendAsync(new GetTonWalletStakingInfo());
+            var staking = response as TonWalletStakingInfo;
+
+            if (staking == null && response is not Error { Message: "WALLET_STAKING_DISABLED" or "WALLET_CREATING" or "WALLET_UNAVAILABLE" })
+            {
+                return;
+            }
+
+            var paid = false;
+
+            await _mutex.WaitAsync();
+            try
+            {
+                if (!string.Equals(_wallet?.Address, address, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                paid = staking != null && staking.PendingAmount < _staking?.PendingAmount;
+
+                // Not while a transaction is being followed, which what was read may not know of.
+                if (staking is { PendingAmount: <= 0 } && _stakingPoll == null)
+                {
+                    var idle = (int)(DateTimeOffset.UtcNow.ToUnixTimeSeconds() - StakingMaximumAge);
+                    if (idle > StakingSettings.WalletStakingIdleDate)
+                    {
+                        StakingSettings.WalletStakingIdleDate = idle;
+                    }
+                }
+
+                _staking = staking;
+
+                if (_stakingPoll != null && HasStakingChanged(_stakingReference, staking))
+                {
+                    CancelStakingPoll();
+                }
+
+                SetState(Project());
+            }
+            finally
+            {
+                _mutex.Release();
+            }
+
+            Raise();
+
+            if (paid)
+            {
+                _clientService.Send(new LoadTonWalletState());
+            }
+        }
+
+        // Not before the wallet has been opened: this runs on every change of the balance.
+        private Task RefreshStakingIfLoadedAsync()
+        {
+            return _staking == null && _stream == null
+                ? Task.CompletedTask
+                : RefreshStakingAsync();
+        }
+
+        private async Task<WalletTransactionResult> SendMessagesAsync(IReadOnlyList<TonWalletMessage> messages, IReadOnlyList<TonWalletMessage> gaslessMessages, TonWalletTransactionType type, WalletVault.WalletVaultLease lease)
+        {
             var client = _client;
             if (client == null || _descriptor == null)
             {
@@ -1085,7 +1322,7 @@ namespace Telegram.Services.Wallet
             }
 
             var intent = new SendIntent(new SendExpiration.EngineDefault(), regular);
-            return await SendPreparedAsync(client, intent, relayed, messages[0].DestinationAddress, amount);
+            return await SendPreparedAsync(client, intent, relayed, messages[0].DestinationAddress, amount, type);
         }
 
         // Attached to the item for its own fees; the forward goes on to the new owner with the
@@ -1157,7 +1394,7 @@ namespace Telegram.Services.Wallet
         /// Signs <paramref name="intent"/>, holds it as pending and sends it with
         /// <c>sendTonWalletTransaction</c>.
         /// </summary>
-        private async Task<WalletTransactionResult> SendPreparedAsync(WalletClient client, SendIntent intent, EngineSendMessage[] relayed, string destination, BigInteger amount)
+        private async Task<WalletTransactionResult> SendPreparedAsync(WalletClient client, SendIntent intent, EngineSendMessage[] relayed, string destination, BigInteger amount, TonWalletTransactionType type = null)
         {
             PreparedTransfer prepared;
 
@@ -1190,7 +1427,7 @@ namespace Telegram.Services.Wallet
             await _mutex.WaitAsync();
             try
             {
-                AddPending(destination, 0, null, amount, string.Empty, false, relayed != null, prepared.OperationId, prepared.ValidUntil);
+                AddPending(destination, 0, null, amount, string.Empty, false, relayed != null, prepared.OperationId, prepared.ValidUntil, type);
                 SetState(Project());
 
                 // Asynchronous continuations, because it is completed under the lock.
@@ -1310,7 +1547,7 @@ namespace Telegram.Services.Wallet
 
                         Succeed(pending.Id, result.Transaction);
                         Settle(pending.Id, true);
-                        AddConfirmed(result.Transaction);
+                        AddConfirmed(KeepStaking(pending, result.Transaction));
                     }
                     else if (response is TonWalletTransferResult accepted)
                     {
@@ -1372,6 +1609,19 @@ namespace Telegram.Services.Wallet
         private bool HasUnsettledTransfer()
         {
             return _pending.Exists(x => x.State is TonWalletTransactionStatePending);
+        }
+
+        private static bool IsStaking(TonWalletTransaction transaction)
+        {
+            return transaction.Type is TonWalletTransactionTypeStakingDeposit or TonWalletTransactionTypeStakingWithdrawalRequest;
+        }
+
+        // The account may list what was staked as a transfer to the pool until it recognises it.
+        private static TonWalletTransaction KeepStaking(TonWalletTransaction pending, TonWalletTransaction landed)
+        {
+            return IsStaking(pending) && landed.Type is TonWalletTransactionTypeTransfer
+                ? With(landed, landed.State, pending.Type)
+                : landed;
         }
 
         private static TonWalletTransaction With(TonWalletTransaction transaction, TonWalletTransactionState state, TonWalletTransactionType type)
@@ -2887,9 +3137,7 @@ namespace Telegram.Services.Wallet
                 return;
             }
 
-            Logger.Warning(string.Format("wallet key rotated: chain {0}, bound {1}",
-                Convert.ToBase64String(reported),
-                Convert.ToBase64String(bound)));
+            Logger.Warning("wallet key rotated");
 
             await _mutex.WaitAsync();
             try
@@ -3295,6 +3543,7 @@ namespace Telegram.Services.Wallet
         private void OnChainChanged()
         {
             _ = _activityPager.CatchUpAsync();
+            _ = RefreshStakingAsync();
 
             if (_collectiblesResource.Phase != WalletResourcePhase.Idle || _collectibles.Count > 0)
             {
@@ -3319,7 +3568,7 @@ namespace Telegram.Services.Wallet
             {
                 var growth = Volatile.Read(ref _activityGrowth);
 
-                await Task.WhenAll(LoadActivityAsync(true), RefreshCollectiblesIfLoadedAsync());
+                await Task.WhenAll(LoadActivityAsync(true), RefreshCollectiblesIfLoadedAsync(), RefreshStakingAsync());
 
                 foreach (var delay in ChainEventFollowUps)
                 {
@@ -3329,7 +3578,7 @@ namespace Telegram.Services.Wallet
                     }
 
                     await Task.Delay(delay, cancellationToken);
-                    await Task.WhenAll(LoadActivityAsync(true), RefreshCollectiblesIfLoadedAsync());
+                    await Task.WhenAll(LoadActivityAsync(true), RefreshCollectiblesIfLoadedAsync(), RefreshStakingAsync());
                 }
             }
             catch (OperationCanceledException)
@@ -3345,7 +3594,7 @@ namespace Telegram.Services.Wallet
         {
             _clientService.Send(new LoadTonWalletState());
 
-            await Task.WhenAll(LoadActivityAsync(true), RefreshCollectiblesIfLoadedAsync());
+            await Task.WhenAll(LoadActivityAsync(true), RefreshCollectiblesIfLoadedAsync(), RefreshStakingAsync());
         }
 
         public Task LoadMoreActivityAsync()
@@ -3399,7 +3648,7 @@ namespace Telegram.Services.Wallet
         /// only exists once there is a transaction, and the message hash only once the account has
         /// answered - which is why the row starts without one, and the resolver skips it until then.
         /// </remarks>
-        private void AddPending(string recipient, long peerUserId, string peerDomain, BigInteger amountNanograms, string comment, bool isCommentEncrypted, bool isGasless, string operationId, ulong validUntil)
+        private void AddPending(string recipient, long peerUserId, string peerDomain, BigInteger amountNanograms, string comment, bool isCommentEncrypted, bool isGasless, string operationId, ulong validUntil, TonWalletTransactionType type = null)
         {
             var pending = new TonWalletTransaction(
                 operationId,
@@ -3410,7 +3659,7 @@ namespace Telegram.Services.Wallet
                 0,
                 false,
                 new TonWalletTransactionStatePending(operationId, string.Empty, (int)validUntil),
-                new TonWalletTransactionTypeTransfer(
+                type ?? new TonWalletTransactionTypeTransfer(
                     -(long)amountNanograms,
                     isGasless,
                     comment ?? string.Empty,
@@ -3632,7 +3881,7 @@ namespace Telegram.Services.Wallet
                     Logger.Info(string.Format("wallet transfer landed: {0} is {1}", state.MsgHash, transaction.Id));
 
                     landed ??= new List<(string, TonWalletTransaction)>();
-                    landed.Add((pending.Id, transaction));
+                    landed.Add((pending.Id, KeepStaking(pending, transaction)));
                 }
             }
 
@@ -4398,6 +4647,9 @@ namespace Telegram.Services.Wallet
                 !_collectiblesEnd,
                 _collectiblesGeneration,
                 _clientService.TonWalletGaslessTransfersInfo,
+                _staking,
+                _staking is { PendingAmount: > 0 } ? StakingSettings.WalletStakingIdleDate : 0,
+                _stakingPoll != null || _pending.Exists(x => x.State is TonWalletTransactionStatePending && IsStaking(x)),
                 ProjectArchive());
         }
 
@@ -4612,7 +4864,7 @@ namespace Telegram.Services.Wallet
         /// <remarks>
         /// The anchor key is in it because a rotation mnemonic carries two: if the account's key
         /// is the anchor rather than the one the wallet derives from, this line is what says so.
-        /// Public keys and addresses only - the phrase never goes near a log.
+        /// Only whether they match - neither the keys nor the phrase go near a log.
         /// </remarks>
         private static void LogMismatch(WalletDescriptor descriptor, TdTonWalletState wallet, string[] words)
         {
@@ -4620,19 +4872,27 @@ namespace Telegram.Services.Wallet
 
             try
             {
-                anchor = Convert.ToBase64String(WalletEngineMethods.RotationMnemonicPublicKey(string.Join(" ", words)));
+                anchor = SameKey(wallet.PublicKey, WalletEngineMethods.RotationMnemonicPublicKey(string.Join(" ", words)));
             }
             catch (Exception ex)
             {
                 anchor = ex.GetType().Name;
             }
 
-            Logger.Error(string.Format("wallet bind mismatch: account {0} / {1}, derived {2} / {3}, anchor {4}",
-                wallet.Address,
-                wallet.PublicKey != null ? Convert.ToBase64String(wallet.PublicKey) : "none",
-                descriptor.Address,
-                descriptor.PublicKey != null ? Convert.ToBase64String(descriptor.PublicKey) : "none",
+            Logger.Error(string.Format("wallet bind mismatch: address {0}, key {1}, anchor {2}",
+                IsSameWallet(descriptor, wallet) ? "same" : "different",
+                SameKey(wallet.PublicKey, descriptor.PublicKey),
                 anchor));
+        }
+
+        private static string SameKey(byte[] account, byte[] derived)
+        {
+            if (account is not { Length: > 0 } || derived is not { Length: > 0 })
+            {
+                return "none";
+            }
+
+            return account.SequenceEqual(derived) ? "same" : "different";
         }
 
         /// <summary>

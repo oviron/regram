@@ -219,6 +219,12 @@ namespace Telegram.Common
                 return;
             }
 
+            // A placeholder of a set that has not loaded yet
+            if (item is StickerViewModel { StickerValue: null })
+            {
+                return;
+            }
+
             if (_pointer != null)
             {
                 // Capture the pointer with the scroll viewer so that mouse wheel is still handled

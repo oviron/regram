@@ -16,11 +16,12 @@
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition />
             <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <Border BorderBrush="{ThemeResource SettingsItemBorderBrush}"
                 BorderThickness="1"
                 CornerRadius="24"
-                Grid.ColumnSpan="3" />
+                Grid.ColumnSpan="4" />
 
         <HyperlinkButton x:Name="ViewersButton"
                          CornerRadius="20"
@@ -29,6 +30,8 @@
                          Padding="0">
             <Grid Background="Transparent">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
@@ -57,18 +60,39 @@
                                             Foreground="#FFFFFF"
                                             Margin="4,1,12,3"
                                             Grid.Column="3" />
+
+                <TextBlock x:Name="RepostIcon"
+                           Text="&#xEA14;"
+                           VerticalAlignment="Center"
+                           Foreground="#27E861"
+                           FontFamily="{StaticResource SymbolThemeFontFamily}"
+                           FontSize="20"
+                           Grid.Column="4" />
+
+                <controls:AnimatedTextBlock x:Name="RepostCount"
+                                            VerticalAlignment="Center"
+                                            Foreground="#FFFFFF"
+                                            Margin="4,1,12,3"
+                                            Grid.Column="5" />
             </Grid>
         </HyperlinkButton>
+
+        <controls:GlyphButton x:Name="ShareButton"
+                              AutomationProperties.Name="{CustomResource ShareFile}"
+                              ToolTipService.ToolTip="{CustomResource ShareFile}"
+                              Glyph="&#xE72D;"
+                              CornerRadius="20"
+                              Grid.Column="2" />
 
         <controls:GlyphButton x:Name="DeleteButton"
                               AutomationProperties.Name="{CustomResource Delete}"
                               Glyph="&#xE74D;"
                               CornerRadius="20"
-                              Grid.Column="2" />
+                              Grid.Column="3" />
 
         <Grid x:Name="FailRoot"
               Visibility="Collapsed"
-              Grid.ColumnSpan="3">
+              Grid.ColumnSpan="4">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition />

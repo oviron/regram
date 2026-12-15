@@ -12,6 +12,7 @@ using Telegram.Common;
 using Telegram.Controls.Drawers;
 using Telegram.Controls.Media;
 using Telegram.Controls.Messages;
+using Telegram.Controls.RichEditor;
 using Telegram.Navigation;
 using Telegram.Navigation.Services;
 using Telegram.Services;
@@ -53,6 +54,8 @@ namespace Telegram.Controls.Stories
         {
             InitializeComponent();
             InitializeStickers();
+
+            ChannelInteractions.ReactionButton.ContextRequested += ButtonReact_ContextRequested;
 
             _stealthTimer = new DispatcherTimer();
             _stealthTimer.Interval = TimeSpan.FromSeconds(1);
@@ -160,10 +163,30 @@ namespace Telegram.Controls.Stories
 
         private bool _done;
 
+        // The quick reactions open, or loading, for the story on screen, from its menu or a
+        // reaction button, and the card they keep paused, if any. Each request for them is
+        // numbered, to tell whether it was replaced or closed while loading.
+        private ReactionsMenuFlyout _reactionsFlyout;
+        private StoryViewModel _reactionsStory;
+        private StoryContent _reactionsCard;
+        private int _reactionsRequest;
+
         protected override void OnBackRequestedOverride(object sender, BackRequestedRoutedEventArgs e)
         {
             if (_done)
             {
+                return;
+            }
+
+            // The reactions live in popups of their own, outside the window's tree.
+            if (_reactionsFlyout?.IsOpen is true)
+            {
+                CloseReactions(true, true);
+
+                // Still open, for the next request to close it.
+                Cancel();
+
+                e.Handled = true;
                 return;
             }
 
@@ -176,8 +199,14 @@ namespace Telegram.Controls.Stories
             _done = true;
             e.Handled = true;
 
+            CloseReactions(false, false);
+
             IsHitTestVisible = false;
             ActiveCard?.Suspend(StoryPauseSource.Window);
+
+            // Their effects play in popups, which would outlive the window.
+            ButtonReact.Stop();
+            ChannelInteractions.ReactionButton.Stop();
 
             var layer = ElementComposition.GetElementVisual(Layer);
             var backButton = ElementComposition.GetElementVisual(BackButton);
@@ -363,7 +392,8 @@ namespace Telegram.Controls.Stories
 
         private void UpdateReactions(StoryViewModel story)
         {
-            if (_viewModel == null || _index < 0 || _index >= _viewModel.Items.Count)
+            // Closing already, when an effect started now would play over what is below.
+            if (_done || _viewModel == null || _index < 0 || _index >= _viewModel.Items.Count)
             {
                 return;
             }
@@ -373,9 +403,18 @@ namespace Telegram.Controls.Stories
                 return;
             }
 
-            if (ChannelInteractions.Visibility == Visibility.Visible)
+            if (Interactions.Visibility == Visibility.Visible)
+            {
+                Interactions.Update(story, _viewModel.Items[_index].IsFromList);
+            }
+            else if (ChannelInteractions.Visibility == Visibility.Visible)
             {
                 ChannelInteractions.Update(story);
+            }
+            else if (TextArea.Visibility == Visibility.Visible)
+            {
+                ButtonReact.SetReaction(story);
+                UpdateShareButton(story);
             }
 
             ActiveCard?.UpdateSuggestedReactions(story);
@@ -421,6 +460,7 @@ namespace Telegram.Controls.Stories
                     child.Update(viewModel.Items[real], real == _index, index);
 
                     child.Completed -= OnCompleted;
+                    child.GroupCallLoaded -= OnGroupCallLoaded;
                     child.ContextRequested -= Story_ContextRequested;
 
                     if (index == 3)
@@ -428,11 +468,19 @@ namespace Telegram.Controls.Stories
                         _synchronizedIndex = i;
 
                         child.Completed += OnCompleted;
+                        child.GroupCallLoaded += OnGroupCallLoaded;
                         child.ContextRequested += Story_ContextRequested;
 
                         SetComposer(viewModel.Items[real]);
 
                         var selectedItem = viewModel.Items[real].SelectedItem;
+
+                        // Offered for another story, the reactions would react to it out of view.
+                        if (_reactionsStory != null && !IsSameStory(_reactionsStory, selectedItem))
+                        {
+                            CloseReactions(true, false);
+                        }
+
                         if (selectedItem == null)
                         {
                             return;
@@ -441,7 +489,8 @@ namespace Telegram.Controls.Stories
                         if (selectedItem.Content is StoryContentLive)
                         {
                             Interactions.Visibility = Visibility.Collapsed;
-                            LiveInteractions.Visibility = Visibility.Visible;
+                            // Everything in the bar acts on the call, which is not there until it has loaded.
+                            LiveInteractions.Visibility = child.GroupCall != null ? Visibility.Visible : Visibility.Collapsed;
                             ChannelInteractions.Visibility = Visibility.Collapsed;
                             TextArea.Visibility = Visibility.Collapsed;
 
@@ -454,7 +503,7 @@ namespace Telegram.Controls.Stories
                             ChannelInteractions.Visibility = Visibility.Collapsed;
                             TextArea.Visibility = Visibility.Collapsed;
 
-                            Interactions.Update(selectedItem);
+                            Interactions.Update(selectedItem, viewModel.Items[real].IsFromList);
                             LiveInteractions.Unload();
                         }
                         else if (selectedItem.Chat.Type is ChatTypeSupergroup || !selectedItem.CanBeReplied)
@@ -474,6 +523,8 @@ namespace Telegram.Controls.Stories
                             ChannelInteractions.Visibility = Visibility.Collapsed;
                             TextArea.Visibility = Visibility.Visible;
 
+                            ButtonReact.SetReaction(selectedItem);
+                            UpdateShareButton(selectedItem);
                             LiveInteractions.Unload();
                         }
                         else
@@ -794,6 +845,18 @@ namespace Telegram.Controls.Stories
             TryHide(ModalPopupResult.None);
         }
 
+        private void OnGroupCallLoaded(object sender, EventArgs e)
+        {
+            var card = ActiveCard;
+            if (card != sender || card.ViewModel?.SelectedItem is not { Content: StoryContentLive } story)
+            {
+                return;
+            }
+
+            LiveInteractions.Update(card, card.ViewModel, story);
+            LiveInteractions.Visibility = Visibility.Visible;
+        }
+
         private void TextArea_SizeChanged(object sender, SizeChangedEventArgs e)
         {
 
@@ -1078,7 +1141,7 @@ namespace Telegram.Controls.Stories
             if (args.Key is VirtualKey.Space /*&& args.Modifiers == VirtualKeyModifiers.None*/)
             {
                 var focused = FocusManager.GetFocusedElement(XamlRoot);
-                if (focused is not RichEditBox)
+                if (focused is not RichEditorView)
                 {
                     ActiveCard.Toggle();
                     args.Handled = true;
@@ -1120,7 +1183,7 @@ namespace Telegram.Controls.Stories
             //    ScrollingHost.Zoom(keyCode is 187 || args.VirtualKey is VirtualKey.Add);
             //    args.Handled = true;
             //}
-            else if (args.Key is VirtualKey.Up or VirtualKey.Down && args.Modifiers == VirtualKeyModifiers.None && FocusManager.GetFocusedElement(XamlRoot) is not RichEditBox)
+            else if (args.Key is VirtualKey.Up or VirtualKey.Down && args.Modifiers == VirtualKeyModifiers.None && FocusManager.GetFocusedElement(XamlRoot) is not RichEditorView)
             {
                 ActiveCard?.ChangeVolume(args.Key is VirtualKey.Up ? 0.1 : -0.1);
                 args.Handled = true;
@@ -1186,7 +1249,16 @@ namespace Telegram.Controls.Stories
                             || reactions.PopularReactions.Count > 0
                             || reactions.RecentReactions.Count > 0)
                         {
-                            ReactionsMenuFlyout.ShowAt(reactions, story, null, flyout);
+                            // Closing the menu resumes the story, which stays paused while the
+                            // picker expanded from it is open.
+                            CloseReactions(true, false);
+
+                            var picker = ReactionsMenuFlyout.ShowAt(reactions, story, GetVisibleReactionButton(), flyout);
+                            picker.Expanding += MenuReactions_Expanding;
+                            picker.Dismissed += MenuReactions_Dismissed;
+
+                            _reactionsFlyout = picker;
+                            _reactionsStory = story;
                         }
                     }
                 };
@@ -1376,6 +1448,179 @@ namespace Telegram.Controls.Stories
             }
         }
 
+        private async void ButtonReact_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
+        {
+            args.Handled = true;
+
+            var story = GetSelectedStory();
+            var card = ActiveCard;
+
+            if (story == null || card == null || sender is not StoryReactionButton button)
+            {
+                return;
+            }
+
+            // Opened from the keyboard, with no pointer position, the reactions take the focus.
+            var keyboard = !args.TryGetPosition(button, out _);
+
+            // One at a time: these replace the reactions open, which keep the story paused for
+            // them if it is the same card, and are paused while loading too, so that the story
+            // they are for is still on screen.
+            CloseReactions(_reactionsCard != card, false);
+
+            _reactionsStory = story;
+            _reactionsCard = card;
+            card.Suspend(StoryPauseSource.Reactions);
+
+            var request = _reactionsRequest;
+            var response = await story.ClientService.SendAsync(new GetStoryAvailableReactions(8));
+
+            // Closed or replaced meanwhile, by whatever gave the pause back or holds it now.
+            if (request != _reactionsRequest)
+            {
+                return;
+            }
+
+            // The viewer may have closed, or moved to another story, in the meantime.
+            if (response is AvailableReactions reactions
+                && reactions.TopReactions.Count + reactions.RecentReactions.Count + reactions.PopularReactions.Count > 0
+                && button.IsLoaded
+                && IsSameStory(story, GetSelectedStory()))
+            {
+                var flyout = ReactionsMenuFlyout.ShowAt(reactions, story, button, keyboard);
+                flyout.Dismissed += ButtonReactions_Dismissed;
+
+                _reactionsFlyout = flyout;
+            }
+            else
+            {
+                ReleaseReactions();
+            }
+        }
+
+        /// <summary>
+        /// The story on screen, if the viewer is still open on one.
+        /// </summary>
+        private StoryViewModel GetSelectedStory()
+        {
+            if (_done || _viewModel == null || _index < 0 || _index >= _viewModel.Items.Count)
+            {
+                return null;
+            }
+
+            return _viewModel.Items[_index].SelectedItem;
+        }
+
+        private static bool IsSameStory(StoryViewModel x, StoryViewModel y)
+        {
+            return x != null
+                && y != null
+                && x.Id == y.Id
+                && x.PosterChatId == y.PosterChatId;
+        }
+
+        private void ButtonReactions_Dismissed(object sender, EventArgs e)
+        {
+            OnReactionsDismissed(sender, ButtonReactions_Dismissed);
+        }
+
+        private void MenuReactions_Expanding(object sender, EventArgs e)
+        {
+            if (sender is not ReactionsMenuFlyout flyout)
+            {
+                return;
+            }
+
+            flyout.Expanding -= MenuReactions_Expanding;
+
+            if (flyout != _reactionsFlyout)
+            {
+                return;
+            }
+
+            // The menu closing resumes the story, which stays paused while the picker is open.
+            _reactionsCard = ActiveCard;
+            _reactionsCard?.Suspend(StoryPauseSource.Reactions);
+        }
+
+        private void MenuReactions_Dismissed(object sender, EventArgs e)
+        {
+            OnReactionsDismissed(sender, MenuReactions_Dismissed);
+        }
+
+        private void OnReactionsDismissed(object sender, EventHandler handler)
+        {
+            if (sender is not ReactionsMenuFlyout flyout)
+            {
+                return;
+            }
+
+            flyout.Dismissed -= handler;
+
+            // Popups report closing later on: reactions closed from here, or replaced, have given
+            // their pause back already, and the ones open now may hold the same.
+            if (flyout == _reactionsFlyout)
+            {
+                ReleaseReactions();
+            }
+        }
+
+        /// <summary>
+        /// Closes the reactions open or loading, if any, at once rather than when their popups
+        /// report it. With <paramref name="resume"/>, the story they kept paused resumes, and with
+        /// <paramref name="focus"/>, the button they were opened from with the keyboard takes the
+        /// focus back.
+        /// </summary>
+        private void CloseReactions(bool resume, bool focus)
+        {
+            var flyout = _reactionsFlyout;
+            if (flyout != null)
+            {
+                flyout.Expanding -= MenuReactions_Expanding;
+                flyout.Dismissed -= MenuReactions_Dismissed;
+                flyout.Dismissed -= ButtonReactions_Dismissed;
+            }
+
+            ReleaseReactions(resume);
+            flyout?.Hide(focus);
+        }
+
+        private void ReleaseReactions(bool resume = true)
+        {
+            var card = _reactionsCard;
+
+            _reactionsFlyout = null;
+            _reactionsStory = null;
+            _reactionsCard = null;
+
+            // Reactions still loading are dropped when they arrive.
+            _reactionsRequest++;
+
+            // Closed along with the window, which stays paused.
+            if (resume && !_done)
+            {
+                card?.Resume(StoryPauseSource.Reactions);
+            }
+        }
+
+        /// <summary>
+        /// The button showing the reaction chosen for the story on screen, if any is visible, to
+        /// show a reaction chosen elsewhere at once.
+        /// </summary>
+        private StoryReactionButton GetVisibleReactionButton()
+        {
+            if (TextArea.Visibility == Visibility.Visible && ButtonReact.Visibility == Visibility.Visible)
+            {
+                return ButtonReact;
+            }
+            else if (ChannelInteractions.Visibility == Visibility.Visible && ChannelInteractions.ReactionButton.Visibility == Visibility.Visible)
+            {
+                return ChannelInteractions.ReactionButton;
+            }
+
+            return null;
+        }
+
         private void Flyout_Closing(FlyoutBase sender, FlyoutBaseClosingEventArgs args)
         {
             sender.Closing -= Flyout_Closing;
@@ -1510,6 +1755,13 @@ namespace Telegram.Controls.Stories
 
         private bool _oldEmpty = true;
 
+        private void UpdateShareButton(StoryViewModel story)
+        {
+            ButtonShare.Visibility = story is { CanBeForwarded: true } && TextField.IsEmpty
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
         private void CheckButtonsVisibility()
         {
             var empty = TextField.IsEmpty;
@@ -1518,6 +1770,13 @@ namespace Telegram.Controls.Stories
                 ButtonStickers.Source = empty
                     ? AppSettings.Stickers.SelectedTab
                     : Services.Settings.StickersTab.Emoji;
+
+                // Hidden while there is text, so sending takes its place.
+                ButtonReact.Visibility = empty
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+
+                UpdateShareButton(GetSelectedStory());
             }
 
             FrameworkElement elementHide = null;
@@ -1601,7 +1860,8 @@ namespace Telegram.Controls.Stories
         Interaction = 1 << 6,
         Caption = 1 << 7,
         Window = 1 << 8,
-        Live = 1 << 9
+        Live = 1 << 9,
+        Reactions = 1 << 0
     }
 
     enum Direction

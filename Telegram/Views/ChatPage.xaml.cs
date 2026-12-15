@@ -56,29 +56,6 @@ namespace Telegram.Views
             View.Search();
         }
 
-        protected override void OnNavigatedTo(NavigatedEventArgs e)
-        {
-            if (PowerSavingPolicy.AreSmoothTransitionsEnabled && AppSettings.Diagnostics.ConnectedAnimationsDebug)
-            {
-                View.AnimateEntrance();
-            }
-        }
-
-        protected override void OnNavigatingFrom(NavigatingEventArgs e)
-        {
-            if (PowerSavingPolicy.AreSmoothTransitionsEnabled && AppSettings.Diagnostics.ConnectedAnimationsDebug && e.SourcePageType == typeof(ProfilePage) && ViewModel.NavigationService.TryGetChatFromParameter(e.Parameter, out ChatMessageTopic nextTopic))
-            {
-                if (ViewModel.TopicId.IsDirectMessagesChat(nextTopic.ChatId))
-                {
-                    View.PrepareExit();
-                }
-                else if (ViewModel.ChatId == nextTopic.ChatId && ViewModel.ChatId != ViewModel.ClientService.Options.MyId && ViewModel.TopicId.AreTheSame(nextTopic.MessageTopic))
-                {
-                    View.PrepareExit();
-                }
-            }
-        }
-
         public void Deactivate(bool navigation)
         {
             View.Deactivate(navigation);

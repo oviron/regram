@@ -66,6 +66,7 @@ namespace Telegram.ViewModels
         private readonly KeyedCollection<SearchResult> _recent = new(Strings.Recent, new SearchResultDiffHandler());
         private readonly KeyedCollection<SearchResult> _chatsAndContacts1 = new(Strings.ChatsAndContacts, new SearchResultDiffHandler());
         private readonly KeyedCollection<SearchResult> _chatsAndContacts2 = new(null as string, new SearchResultDiffHandler());
+        private readonly KeyedCollection<SearchResult> _members = new(Strings.ChannelOtherMembers, new SearchResultDiffHandler());
         private readonly KeyedCollection<SearchResult> _globalSearch = new(Strings.GlobalSearch, new SearchResultDiffHandler());
         private readonly KeyedCollection<Message> _messages = new(Strings.SearchMessages, new MessageDiffHandler());
 
@@ -107,7 +108,7 @@ namespace Telegram.ViewModels
             _query.Value = string.Empty;
 
             TopChats = new DiffObservableCollection<Chat>(new ChatDiffHandler());
-            Items = new FlatteningCollection(this, _recent, _chatsAndContacts1, _chatsAndContacts2, _globalSearch, _messages);
+            Items = new FlatteningCollection(this, _recent, _chatsAndContacts1, _chatsAndContacts2, _members, _globalSearch, _messages);
 
             // The cascade fetches the first page of messages; there is nothing to continue
             // from until it has.
@@ -364,6 +365,7 @@ namespace Telegram.ViewModels
             {
                 _chatsAndContacts1.ClearIfNotEmpty();
                 _chatsAndContacts2.ClearIfNotEmpty();
+                _members.ClearIfNotEmpty();
                 _globalSearch.ClearIfNotEmpty();
 
                 _globalSearchResults.Clear();
@@ -406,6 +408,12 @@ namespace Telegram.ViewModels
             _query.Value = query;
 
             await LoadChatsAndContactsPart2Async(query, token);
+
+            if (Options is ChooseChatsOptionsInviteToVideoChat inviteToVideoChat)
+            {
+                await LoadMembersAsync(inviteToVideoChat, query, token);
+            }
+
             await LoadGlobalSearchAsync(query, token);
 
             if (Options.ShowMessages)
@@ -426,7 +434,11 @@ namespace Telegram.ViewModels
             {
                 foreach (var chat in ClientService.GetChats(chats.ChatIds))
                 {
-                    temp.Add(chat);
+                    // Not the tracker, which would then hide them from the groups below.
+                    if (Options.Allow(ClientService, chat))
+                    {
+                        temp.Add(chat);
+                    }
                 }
             }
 
@@ -532,6 +544,27 @@ namespace Telegram.ViewModels
                 }
 
                 _chatsAndContacts2.Replace(temp);
+            }
+        }
+
+        private async Task LoadMembersAsync(ChooseChatsOptionsInviteToVideoChat options, string query, CancellationToken cancellationToken)
+        {
+            var response = await ClientService.SendAsync(new SearchChatMembers(options.Chat.Id, query, SearchLimit, new ChatMembersFilterMembers()));
+            if (response is ChatMembers members && !cancellationToken.IsCancellationRequested)
+            {
+                var temp = new List<SearchResult>();
+
+                foreach (var member in members.Members)
+                {
+                    // Before the filter, which may only let members through.
+                    if (options.AddMember(member) && ClientService.TryGetUser(member.MemberId, out User user) && _tracker.Filter(user))
+                    {
+                        temp.Add(_members.Reuse(temp.Count, null, user, query, SearchResultType.ChatMembers)
+                            ?? new SearchResult(ClientService, user, query, SearchResultType.ChatMembers, CanSendMessageToUser));
+                    }
+                }
+
+                _members.Replace(temp);
             }
         }
 

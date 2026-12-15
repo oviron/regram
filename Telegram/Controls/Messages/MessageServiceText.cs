@@ -941,11 +941,12 @@ namespace Telegram.Controls.Messages
         private static FormattedText UpdateChatAddedToCommunity(MessageWithOwner message, MessageChatAddedToCommunity chatAddedToCommunity, bool history)
         {
             var community = message.ClientService.GetCommunity(chatAddedToCommunity.CommunityId);
-            var name = community?.Name ?? string.Empty;
 
             var member = GetCommunityMember(message);
             var sender = GetCommunityActor(message);
 
+            // The names go in as un placeholders and are substituted by ReplaceWithLink below,
+            // once the bold runs around them have been parsed.
             FormattedText formatted;
             if (sender != null && message.IsOutgoing)
             {
@@ -954,18 +955,18 @@ namespace Telegram.Controls.Messages
                     CommunityMember.Channel => Strings.CommunityServiceMessageChannelYouAdded,
                     CommunityMember.Bot => Strings.CommunityServiceMessageBotYouAdded,
                     _ => Strings.CommunityServiceMessageGroupYouAdded
-                }, name);
+                }, "un1");
             }
             else if (sender != null)
             {
-                // un1 goes in as the sender placeholder: the name is substituted by
-                // ReplaceWithLink below, once the bold run around it has been parsed.
                 formatted = ClientEx.Format(member switch
                 {
                     CommunityMember.Channel => Strings.CommunityServiceMessageChannelAdded,
                     CommunityMember.Bot => Strings.CommunityServiceMessageBotAdded,
                     _ => Strings.CommunityServiceMessageGroupAdded
-                }, "un1", name);
+                }, "un2", "un1");
+
+                return ReplaceWithLink(ClientEx.ParseMarkdown(formatted), community, sender);
             }
             else
             {
@@ -974,17 +975,10 @@ namespace Telegram.Controls.Messages
                     CommunityMember.Channel => Strings.CommunityServiceMessageChannelAddedUnknown,
                     CommunityMember.Bot => Strings.CommunityServiceMessageBotAddedUnknown,
                     _ => Strings.CommunityServiceMessageGroupAddedUnknown
-                }, name);
+                }, "un1");
             }
 
-            formatted = ClientEx.ParseMarkdown(formatted);
-
-            if (sender != null)
-            {
-                return ReplaceWithLink(formatted, sender);
-            }
-
-            return formatted;
+            return ReplaceWithLink(ClientEx.ParseMarkdown(formatted), community);
         }
 
         private static FormattedText UpdateChatJoinFromCommunity(MessageWithOwner message, MessageChatJoinFromCommunity chatJoinFromCommunity, bool history)
@@ -1957,7 +1951,7 @@ namespace Telegram.Controls.Messages
                 }
                 else if (reply.Content is MessageRichMessage richMessage)
                 {
-                    var mess = richMessage.Message.ToFormattedText().Replace("\n", " ");
+                    var mess = PageBlockHelper.GetPreviewText(richMessage.Message, true, 21);
                     if (mess.Text.Length > 20)
                     {
                         mess = TdExtensions.Concat(mess.Substring(0, 20), "...".AsFormattedText());
@@ -2898,6 +2892,18 @@ namespace Telegram.Controls.Messages
             return BuildWithLink(new FormattedTextBuilder(source), args).ToFormattedText();
         }
 
+        // Service text links a community with this internal URL, which MessageService opens
+        // itself: handed to OpenUrl, it would be treated as an external link.
+        private const string CommunityUrl = "tg-community://";
+
+        public static bool TryGetCommunityId(string url, out long communityId)
+        {
+            communityId = 0;
+            return url != null
+                && url.StartsWith(CommunityUrl, StringComparison.Ordinal)
+                && long.TryParse(url.Substring(CommunityUrl.Length), out communityId);
+        }
+
         public static FormattedText ReplaceWithLink(FormattedText source, params object[] args)
         {
             return BuildWithLink(new FormattedTextBuilder(source), args).ToFormattedText();
@@ -2935,6 +2941,7 @@ namespace Telegram.Controls.Messages
                     else if (obj is Community community)
                     {
                         name = community.Name;
+                        id = new TextEntityTypeTextUrl(CommunityUrl + community.Id);
                     }
                     else if (obj is Game game)
                     {

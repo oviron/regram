@@ -215,7 +215,15 @@ namespace Telegram.Controls
         {
             if (await EnsureInitializedAsync())
             {
-                _presenter.Navigate(uri);
+                try
+                {
+                    _presenter.Navigate(uri);
+                }
+                catch (Exception ex) when (ex is ArgumentException or FormatException)
+                {
+                    // The address comes from a bot or a page, and need not be a valid absolute one.
+                    Logger.Error("Invalid address");
+                }
             }
         }
 
@@ -597,7 +605,15 @@ postEvent: function(eventType, eventData) {
 
         public override void Reload()
         {
-            View?.CoreWebView2?.Reload();
+            try
+            {
+                View?.CoreWebView2?.Reload();
+            }
+            catch (Exception ex)
+            {
+                // Throws once the browser process has exited, as it can on its own.
+                Logger.Error(ex);
+            }
         }
 
         public override void Close()

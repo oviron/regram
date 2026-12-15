@@ -30,6 +30,12 @@ namespace Telegram.Controls.Stories
             remove => ViewersButton.Click -= value;
         }
 
+        public event RoutedEventHandler ShareClick
+        {
+            add => ShareButton.Click += value;
+            remove => ShareButton.Click -= value;
+        }
+
         public event RoutedEventHandler DeleteClick
         {
             add => DeleteButton.Click += value;
@@ -42,7 +48,7 @@ namespace Telegram.Controls.Stories
             remove => RetryButton.Click -= value;
         }
 
-        public void Update(StoryViewModel story)
+        public void Update(StoryViewModel story, bool fromList)
         {
             _viewModel = story;
 
@@ -55,6 +61,10 @@ namespace Telegram.Controls.Stories
                 DeleteButton.Visibility = story.IsPostFailed || story.IsBeingPosted
                     ? Visibility.Collapsed
                     : Visibility.Visible;
+
+            ShareButton.Visibility = story.CanBeForwarded && !story.IsPostFailed && !story.IsBeingPosted
+                ? Visibility.Visible
+                : Visibility.Collapsed;
 
             if (story.IsPostFailed)
             {
@@ -79,11 +89,17 @@ namespace Telegram.Controls.Stories
 
                 ViewersCount.Text = story.InteractionInfo.ViewCount > 0
                     ? Locale.Declension(Strings.R.Views, story.InteractionInfo.ViewCount)
-                    : Strings.NobodyViews;
+                    : fromList ? Strings.NobodyViewsArchived : Strings.NobodyViews;
 
                 ReactionCount.Text = story.InteractionInfo.ReactionCount.ToString("N0");
                 ReactionCount.Visibility =
                     ReactionIcon.Visibility = story.InteractionInfo.ReactionCount > 0
+                        ? Visibility.Visible
+                        : Visibility.Collapsed;
+
+                RepostCount.Text = story.InteractionInfo.ForwardCount.ToString("N0");
+                RepostCount.Visibility =
+                    RepostIcon.Visibility = story.InteractionInfo.ForwardCount > 0
                         ? Visibility.Visible
                         : Visibility.Collapsed;
             }
@@ -92,10 +108,13 @@ namespace Telegram.Controls.Stories
                 Viewers.Items.Clear();
                 Viewers.Visibility = Visibility.Collapsed;
 
-                ViewersCount.Text = Strings.NobodyViews;
+                ViewersCount.Text = fromList ? Strings.NobodyViewsArchived : Strings.NobodyViews;
 
                 ReactionCount.Visibility =
                     ReactionIcon.Visibility = Visibility.Collapsed;
+
+                RepostCount.Visibility =
+                    RepostIcon.Visibility = Visibility.Collapsed;
             }
         }
 

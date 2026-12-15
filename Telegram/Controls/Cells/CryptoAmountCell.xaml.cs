@@ -53,7 +53,13 @@ namespace Telegram.Controls.Cells
             CryptocurrencyAmountLabel.Text = amount.Integer;
             CryptocurrencyDecimalLabel.Text = amount.Fraction;
 
-            AmountLabel.Text = string.Format("~{0}", Formatter.FormatAmount((long)(value.CryptocurrencyAmount * value.UsdRate), "USD"));
+            AmountLabel.Text = string.Format("~{0}", Formatter.FormatAmount(ToUsdCents(value), "USD"));
+        }
+
+        // TDLib quotes the rate in US cents per smallest unit (a nanoton for TON), not dollars per coin.
+        public static long ToUsdCents(CryptoAmount value)
+        {
+            return (long)(value.CryptocurrencyAmount * value.UsdRate);
         }
     }
 }

@@ -56,7 +56,7 @@ namespace Telegram.Controls.Cells
 
         #region InitializeComponent
 
-        private AnimatedImage Animated;
+        private TopicIcon Icon;
         private TextBlock TitleLabel;
         private Border PinnedBackground;
         private TextBlock PinnedIcon;
@@ -64,17 +64,12 @@ namespace Telegram.Controls.Cells
         private BadgeControl UnreadBadge;
         private Rectangle DropVisual;
         private TextBlock UnreadMentionsLabel;
-        private Grid IconRoot;
-        private XamlPath IconPath;
-        private TextBlock IconText;
-        private XamlPath General;
-        private XamlPath AllTopics;
 
         private bool _templateApplied;
 
         protected override void OnApplyTemplate()
         {
-            Animated = GetTemplateChild(nameof(Animated)) as AnimatedImage;
+            Icon = GetTemplateChild(nameof(Icon)) as TopicIcon;
             TitleLabel = GetTemplateChild(nameof(TitleLabel)) as TextBlock;
             PinnedBackground = GetTemplateChild(nameof(PinnedBackground)) as Border;
             PinnedIcon = GetTemplateChild(nameof(PinnedIcon)) as TextBlock;
@@ -82,11 +77,6 @@ namespace Telegram.Controls.Cells
             UnreadBadge = GetTemplateChild(nameof(UnreadBadge)) as BadgeControl;
             DropVisual = GetTemplateChild(nameof(DropVisual)) as Rectangle;
             UnreadMentionsLabel = GetTemplateChild(nameof(UnreadMentionsLabel)) as TextBlock;
-            IconRoot = GetTemplateChild(nameof(IconRoot)) as Grid;
-            IconPath = GetTemplateChild(nameof(IconPath)) as XamlPath;
-            IconText = GetTemplateChild(nameof(IconText)) as TextBlock;
-            General = GetTemplateChild(nameof(General)) as XamlPath;
-            AllTopics = GetTemplateChild(nameof(AllTopics)) as XamlPath;
 
             _templateApplied = true;
 
@@ -323,40 +313,7 @@ namespace Telegram.Controls.Cells
                 return;
             }
 
-            if (topic.Info.Icon.CustomEmojiId != 0)
-            {
-                Animated.Source = new CustomEmojiFileSource(_viewModel.ClientService, topic.Info.Icon.CustomEmojiId);
-                IconRoot.Visibility = Visibility.Collapsed;
-                General.Visibility = Visibility.Collapsed;
-                AllTopics.Visibility = Visibility.Collapsed;
-            }
-            else if (topic.Info.IsGeneral)
-            {
-                Animated.Source = null;
-                IconRoot.Visibility = Visibility.Collapsed;
-                General.Visibility = Visibility.Visible;
-                AllTopics.Visibility = Visibility.Collapsed;
-            }
-            else if (topic.Info.ForumTopicId == 0)
-            {
-                Animated.Source = null;
-                IconRoot.Visibility = Visibility.Collapsed;
-                General.Visibility = Visibility.Collapsed;
-                AllTopics.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                Animated.Source = null;
-                IconRoot.Visibility = Visibility.Visible;
-                General.Visibility = Visibility.Collapsed;
-                AllTopics.Visibility = Visibility.Collapsed;
-
-                var brush = ForumTopicCell.GetIconGradient(topic.Info.Icon);
-
-                IconPath.Fill = brush;
-                IconPath.Stroke = new SolidColorBrush(brush.GradientStops[1].Color);
-                IconText.Text = InitialNameStringConverter.Convert(topic.Info.Name);
-            }
+            Icon.SetTopic(_viewModel.ClientService, topic.Info);
         }
 
         public void UpdateForumTopicActions(ForumTopic topic, IDictionary<MessageSender, ChatAction> actions)
@@ -485,7 +442,7 @@ namespace Telegram.Controls.Cells
 
             try
             {
-                if (_dragInside && _chat == chat && e.DataView.AvailableFormats.Count > 0)
+                if (_dragInside && _chat == chat && MessageHelper.GetDataView(e).AvailableFormats.Count > 0)
                 {
                     if (DropVisual == null)
                     {
@@ -543,7 +500,7 @@ namespace Telegram.Controls.Cells
 
             try
             {
-                var package = e.DataView;
+                var package = MessageHelper.GetDataView(e);
                 if (package.AvailableFormats.Count > 0)
                 {
                     var service = WindowContext.GetNavigationService(this);

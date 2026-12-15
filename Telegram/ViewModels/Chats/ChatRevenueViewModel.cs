@@ -149,9 +149,25 @@ namespace Telegram.ViewModels.Chats
 
         public IncrementalCollection<object> ItemsView => SelectedIndex == 0 ? Items : Stars.Items;
 
+        private bool _canDisableSponsoredMessages;
+        public bool CanDisableSponsoredMessages
+        {
+            get => _canDisableSponsoredMessages;
+            set => Set(ref _canDisableSponsoredMessages, value);
+        }
+
         public double UsdRate { get; private set; }
 
-        public bool WithdrawalEnabled => AvailableAmount?.CryptocurrencyAmount > 0 && ClientService.Options.CanWithdrawChatRevenue;
+        private bool _isWithdrawalVisible;
+        public bool IsWithdrawalVisible
+        {
+            get => _isWithdrawalVisible;
+            set => Set(ref _isWithdrawalVisible, value);
+        }
+
+        // Unlike IsWithdrawalVisible, this follows the account option alone: it says whether
+        // collecting is open yet at all, and the footer text says the same thing.
+        public bool WithdrawalEnabled => ClientService.Options.CanWithdrawChatRevenue;
 
         public IncrementalCollection<object> Items { get; }
 
@@ -165,19 +181,28 @@ namespace Telegram.ViewModels.Chats
             {
                 IsOwner = supergroup.Status is ChatMemberStatusCreator;
             }
+            else
+            {
+                // Only the owner of a bot can open its revenue at all.
+                IsOwner = true;
+            }
 
             if (ClientService.TryGetSupergroupFull(Chat, out SupergroupFullInfo fullInfo))
             {
                 DisableSponsoredMessages = !fullInfo.CanHaveSponsoredMessages;
 
-                Availability = fullInfo.CanGetRevenueStatistics && fullInfo.CanGetStarRevenueStatistics
+                // Sponsored messages, and so the revenue in TON, exist only in channels.
+                var crypto = fullInfo.CanGetRevenueStatistics && supergroup is { IsChannel: true };
+
+                Availability = crypto && fullInfo.CanGetStarRevenueStatistics
                     ? ChatRevenueAvailability.CryptoAndStars
-                    : fullInfo.CanGetRevenueStatistics
+                    : crypto
                     ? ChatRevenueAvailability.Crypto
                     : ChatRevenueAvailability.Stars;
 
-                SelectedIndex = fullInfo.CanGetRevenueStatistics ? 0 : 1;
-                IsSelectionVisible = fullInfo.CanGetRevenueStatistics && fullInfo.CanGetStarRevenueStatistics;
+                SelectedIndex = crypto ? 0 : 1;
+                IsSelectionVisible = crypto && fullInfo.CanGetStarRevenueStatistics;
+                CanDisableSponsoredMessages = crypto && IsOwner;
             }
             else if (ClientService.TryGetUserFull(Chat, out UserFullInfo userFullInfo))
             {
@@ -213,23 +238,19 @@ namespace Telegram.ViewModels.Chats
             {
                 Impressions = ChartViewData.Create(ClientService, Chat.Id, statistics.RevenueByHourGraph, Strings.MonetizationGraphImpressions, 5);
 
-                // The divisor taking a sample to US cents, for the chart's second axis. usd_rate is
-                // quoted alongside the statistics but the server does not always fill it in, and
-                // the account's million_gram_to_usd_rate is the same conversion by the route the
-                // wallet takes: a million times the per-gram rate, so both reduce to 1e7 over it.
-                //
+                // US cents per nanoton. The server does not always fill usd_rate in, and
+                // million_gram_to_usd_rate is dollars per TON times a million: 100 / 1e6 / 1e9.
+                UsdRate = statistics.UsdRate > 0
+                    ? statistics.UsdRate
+                    : ClientService.Options.MillionGramToUsdRate * 1e-13;
+
                 // Assigned to the property last, because that raises PropertyChanged and the
                 // binding hands the data to the chart before the next statement would run.
-                var rate = statistics.UsdRate > 0
-                    ? Constants.ToncoinMin / (statistics.UsdRate * 100)
-                    : ClientService.Options.MillionGramToUsdRate > 0
-                    ? 1e13 / ClientService.Options.MillionGramToUsdRate
-                    : 0;
-
                 var revenue = ChartViewData.Create(ClientService, Chat.Id, statistics.RevenueGraph, Strings.MonetizationGraphRevenue, 7);
-                if (revenue != null && rate > 0)
+                if (revenue != null && UsdRate > 0)
                 {
-                    revenue.yRate = (float)rate;
+                    // The divisor taking a sample, in nanotons, to US cents for the second axis.
+                    revenue.yRate = (float)(1 / UsdRate);
 
                     if (revenue.chartData != null)
                     {
@@ -238,18 +259,8 @@ namespace Telegram.ViewModels.Chats
                 }
 
                 Revenue = revenue;
-                UsdRate = statistics.UsdRate;
 
                 UpdateAmount(statistics.RevenueAmount);
-
-                Availability = statistics.RevenueAmount.TotalAmount > 0 && Stars.TotalAmount.IsPositive()
-                    ? ChatRevenueAvailability.CryptoAndStars
-                    : statistics.RevenueAmount.TotalAmount > 0
-                    ? ChatRevenueAvailability.Crypto
-                    : ChatRevenueAvailability.Stars;
-
-                SelectedIndex = statistics.RevenueAmount.TotalAmount > 0 ? 0 : 1;
-                IsSelectionVisible = statistics.RevenueAmount.TotalAmount > 0 && Stars.TotalAmount.IsPositive();
             }
 
             if (Chat.Type is ChatTypeSupergroup)
@@ -279,6 +290,11 @@ namespace Telegram.ViewModels.Chats
 
         private void Handle(UpdateChatRevenueAmount update)
         {
+            if (update.ChatId != _chat?.Id)
+            {
+                return;
+            }
+
             BeginOnUIThread(() =>
             {
                 _nextOffset = string.Empty;
@@ -311,22 +327,17 @@ namespace Telegram.ViewModels.Chats
                 UsdRate = UsdRate,
             };
 
-            RaisePropertyChanged(nameof(WithdrawalEnabled));
+            IsWithdrawalVisible = amount.AvailableAmount > 0 && amount.WithdrawalEnabled;
         }
 
-        public void Transfer()
+        public async void Transfer()
         {
-            //if (!IsAddressValid)
-            //{
-            //    RaisePropertyChanged("ADDRESS_INVALID");
-            //    return;
-            //}
+            if (Chat is not Chat chat || !WithdrawalEnabled)
+            {
+                return;
+            }
 
-            //var confirm = await ShowPopupAsync(new TransferPopup(Address, AvailableAmount));
-            //if (confirm == ModalPopupResult.Primary)
-            //{
-
-            //}
+            await Stars.RequestWithdrawalAsync(password => new GetChatRevenueWithdrawalUrl(chat.Id, password));
         }
 
         public async void ShowTransaction(ChatRevenueTransaction info)

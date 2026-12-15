@@ -268,6 +268,15 @@ namespace Telegram.Views.Supergroups
                     ? Visibility.Visible
                     : Visibility.Collapsed;
 
+            if (group.Status is not ChatMemberStatusCreator || group.IsDirectMessagesGroup)
+            {
+                CommunityPanel?.Visibility = Visibility.Collapsed;
+            }
+            else if (fullInfo != null)
+            {
+                UpdateCommunity(chat, fullInfo.CommunityId);
+            }
+
             AffiliatePrograms.Visibility = group.IsChannel && group.CanPostMessages() ? Visibility.Visible : Visibility.Collapsed;
             ChannelAutoTranslate.Visibility = group.IsChannel && canChangeInfo ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -338,7 +347,24 @@ namespace Telegram.Views.Supergroups
                     ? Visibility.Visible
                     : Visibility.Collapsed;
 
+            if (group.Status is ChatMemberStatusCreator)
+            {
+                UpdateCommunity(chat, 0);
+            }
+            else
+            {
+                CommunityPanel?.Visibility = Visibility.Collapsed;
+            }
+
             AffiliatePrograms.Visibility = Visibility.Collapsed;
+        }
+
+        private void UpdateCommunity(Chat chat, long communityId)
+        {
+            FindName(nameof(CommunityPanel));
+
+            CommunityPanel.Visibility = Visibility.Visible;
+            CommunityPanel.UpdateCommunity(ViewModel.ClientService, chat.Type, communityId);
         }
 
         #endregion

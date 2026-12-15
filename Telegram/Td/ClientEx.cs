@@ -240,6 +240,11 @@ namespace Telegram.Td
         {
             if (chat.UpgradedGiftColors != null)
             {
+                if (theme == ElementTheme.Dark)
+                {
+                    return new SolidColorBrush(chat.UpgradedGiftColors.DarkThemeAccentColor.ToColor());
+                }
+
                 return new SolidColorBrush(chat.UpgradedGiftColors.LightThemeAccentColor.ToColor());
             }
 
@@ -257,6 +262,11 @@ namespace Telegram.Td
         {
             if (user.UpgradedGiftColors != null)
             {
+                if (theme == ElementTheme.Dark)
+                {
+                    return new SolidColorBrush(user.UpgradedGiftColors.DarkThemeAccentColor.ToColor());
+                }
+
                 return new SolidColorBrush(user.UpgradedGiftColors.LightThemeAccentColor.ToColor());
             }
 

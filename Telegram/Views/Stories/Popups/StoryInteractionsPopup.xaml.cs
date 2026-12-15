@@ -114,6 +114,10 @@ namespace Telegram.Views.Stories.Popups
             {
                 FindName(nameof(ExpiredRoot));
 
+                // Collapsed before its first layout, the list never pages, so neither the skeleton
+                // nor the empty state is drawn under the expired stub.
+                ScrollingHost.Visibility = Visibility.Collapsed;
+
                 VerticalContentAlignment = VerticalAlignment.Center;
 
                 if (ViewModel.IsPremiumAvailable)

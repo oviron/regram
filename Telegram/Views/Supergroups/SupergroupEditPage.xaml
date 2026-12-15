@@ -217,6 +217,12 @@
                                              Glyph="&#xEAA6;" />
                 </controls:HeaderedControl>
 
+                <controls:ChatCommunityPanel x:Name="CommunityPanel"
+                                             x:Load="False"
+                                             AddClick="{x:Bind ViewModel.AddToCommunity}"
+                                             OpenClick="{x:Bind ViewModel.OpenCommunity}"
+                                             RemoveClick="{x:Bind ViewModel.RemoveFromCommunity}" />
+
                 <controls:HeaderedControl x:Name="DeletePanel">
                     <controls:SettingsButton x:Name="Delete"
                                              Click="{x:Bind ViewModel.Delete}"

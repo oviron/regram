@@ -525,6 +525,17 @@ namespace Telegram.ViewModels.Settings
 
             _sources[id] = stored;
 
+            // Wearing a variant for the first time stores what its card already shows.
+            var current = IndexOf(id);
+            if (current >= 0 && stored != null && IsClean(stored, Items[current]))
+            {
+                return;
+            }
+
+            // Wearing one is how its card gets here, with the list still selecting it: replaced now,
+            // the list would be left with nothing selected.
+            await Task.Yield();
+
             var data = await LoadVariant(_viewModel.ClientService, Type, ThemeSettingsStore.ToBuiltInTheme(Type), id, GetSeed(id));
             if (data == null)
             {

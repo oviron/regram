@@ -134,4 +134,14 @@ namespace winrt::Telegram::Native::Calls::implementation
         m_videoCapture = value;
     }
 
+    hstring VoipDescriptor::OpusDnnWeightsPath()
+    {
+        return m_opusDnnWeightsPath;
+    }
+
+    void VoipDescriptor::OpusDnnWeightsPath(hstring value)
+    {
+        m_opusDnnWeightsPath = value;
+    }
+
 } // namespace winrt::Telegram::Native::Calls::implementation

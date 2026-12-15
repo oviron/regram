@@ -1,0 +1,154 @@
+﻿<local:HostedPage x:Class="Telegram.Views.Communities.CommunityEditPage"
+                  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                  xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                  xmlns:controls="using:Telegram.Controls"
+                  xmlns:cells="using:Telegram.Controls.Cells"
+                  xmlns:local="using:Telegram.Views"
+                  mc:Ignorable="d">
+
+    <local:HostedPage.Action>
+        <Button Content="{CustomResource Save}"
+                Click="Save_Click"
+                Style="{StaticResource AccentButtonStyle}"
+                Visibility="{x:Bind ViewModel.HasChanged, Mode=OneWay}" />
+    </local:HostedPage.Action>
+
+    <Grid Background="{ThemeResource SettingsPageBackground}">
+        <controls:TableListView x:Name="ScrollingHost"
+                                ItemsSource="{x:Bind ViewModel.Chats}"
+                                ItemClick="OnItemClick"
+                                IsItemClickEnabled="True"
+                                ChoosingItemContainer="OnChoosingItemContainer"
+                                ContainerContentChanging="OnContainerContentChanging"
+                                SelectionMode="None"
+                                VerticalContentAlignment="Top">
+            <ListView.Header>
+                <controls:SettingsPanel IsHeader="True">
+                    <controls:HeaderedControl>
+                        <Grid Background="{ThemeResource SettingsItemBackground}"
+                              BorderBrush="{ThemeResource SettingsItemBorderBrush}"
+                              Padding="12,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- The cards draw past the left edge of the photo, and the row clips. -->
+                            <Grid Height="96"
+                                  Width="96"
+                                  Margin="24,0,12,0">
+                                <controls:CommunityCards Width="96"
+                                                         Height="96" />
+                                <controls:ProfilePicture Source="{x:Bind ConvertPhoto(ViewModel.Community), Mode=OneWay}"
+                                                         Size="96" />
+                            </Grid>
+
+                            <TextBox Text="{x:Bind ViewModel.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     IsReadOnly="{x:Bind ConvertIsReadOnly(ViewModel.Community), Mode=OneWay}"
+                                     PlaceholderText="{CustomResource CommunitySectionCommunityName}"
+                                     AutomationProperties.Name="{CustomResource CommunitySectionCommunityName}"
+                                     FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                     MaxLength="128"
+                                     VerticalAlignment="Center"
+                                     Grid.Column="1" />
+                        </Grid>
+                        <controls:SettingsButton Content="{x:Bind ConvertSetPhoto(ViewModel.Community), Mode=OneWay}"
+                                                 Visibility="{x:Bind ConvertChangeInfo(ViewModel.Community), Mode=OneWay}"
+                                                 Glyph="&#xE9FE;">
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                                    <MenuFlyoutItem Text="{CustomResource ChoosePhotoOrVideo}"
+                                                    Click="SetPhoto_Click">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xEB9F;"
+                                                      Style="{StaticResource DefaultFontIconStyle}" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="{CustomResource StickersName}"
+                                                    Click="CreatePhoto_Click">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xF4AA;"
+                                                      Style="{StaticResource DefaultFontIconStyle}" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem Text="{CustomResource DeletePhoto}"
+                                                    Click="DeletePhoto_Click"
+                                                    Foreground="{ThemeResource DangerButtonForeground}"
+                                                    Visibility="{x:Bind ConvertDeletePhoto(ViewModel.Community), Mode=OneWay}">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE74D;"
+                                                      Foreground="{ThemeResource DangerButtonForeground}"
+                                                      Style="{StaticResource DefaultFontIconStyle}" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </controls:SettingsButton>
+                    </controls:HeaderedControl>
+
+                    <controls:HeaderedControl Header="{CustomResource CommunitySectionWhoCanAddChats}"
+                                              Footer="{x:Bind ConvertWhoCanAddChats(ViewModel.CanMembersAddChats), Mode=OneWay}"
+                                              Visibility="{x:Bind ConvertBanMembers(ViewModel.Community), Mode=OneWay}">
+                        <controls:SettingsRadioButton IsChecked="{x:Bind ViewModel.CanMembersAddChats, Mode=TwoWay}"
+                                                      Content="{CustomResource CommunityWhoCanAddChatsAllMembers}"
+                                                      GroupName="WhoCanAddChats" />
+                        <controls:SettingsRadioButton IsChecked="{x:Bind ViewModel.CanOnlyAdminsAddChats, Mode=TwoWay}"
+                                                      Content="{CustomResource CommunityWhoCanAddChatsOnlyAdmins}"
+                                                      GroupName="WhoCanAddChats" />
+                    </controls:HeaderedControl>
+
+                    <controls:HeaderedControl>
+                        <controls:SettingsButton Content="{CustomResource CommunityAdministrators}"
+                                                 Click="Administrators_Click"
+                                                 Badge="{x:Bind ConvertAdministrators(ViewModel.FullInfo), Mode=OneWay}"
+                                                 IsChevronVisible="True"
+                                                 Glyph="&#xE983;" />
+
+                        <controls:SettingsButton Content="{CustomResource CommunityRemovedUsers}"
+                                                 Click="Banned_Click"
+                                                 Badge="{x:Bind ConvertBanned(ViewModel.FullInfo), Mode=OneWay}"
+                                                 Visibility="{x:Bind ConvertBanMembers(ViewModel.Community), Mode=OneWay}"
+                                                 IsChevronVisible="True"
+                                                 Glyph="&#xF166;" />
+
+                        <controls:SettingsButton Content="{CustomResource CommunityPendingRequests}"
+                                                 Click="Requests_Click"
+                                                 Badge="{x:Bind ConvertRequests(ViewModel.FullInfo), Mode=OneWay}"
+                                                 Visibility="{x:Bind ConvertEditChatList(ViewModel.Community), Mode=OneWay}"
+                                                 IsChevronVisible="True"
+                                                 Glyph="&#xE8FA;" />
+
+                        <controls:SettingsButton Content="{CustomResource Notifications}"
+                                                 Click="Notifications_Click"
+                                                 Glyph="&#xEA8F;" />
+                    </controls:HeaderedControl>
+
+                    <controls:HeaderedControl Visibility="{x:Bind ConvertAddChat(ViewModel.Community), Mode=OneWay}"
+                                              Margin="0,0,0,2">
+                        <controls:SettingsButton Content="{CustomResource CommunityMenuAddChat}"
+                                                 Click="AddChat_Click"
+                                                 Glyph="&#xE710;" />
+                    </controls:HeaderedControl>
+                </controls:SettingsPanel>
+            </ListView.Header>
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <cells:ProfileCell />
+                </DataTemplate>
+            </ListView.ItemTemplate>
+            <ListView.Footer>
+                <controls:SettingsPanel IsFooter="True">
+                    <controls:HeaderedControl Visibility="{x:Bind ConvertDelete(ViewModel.Community), Mode=OneWay}"
+                                              Margin="0,16,0,16">
+                        <controls:SettingsButton Content="{CustomResource CommunityDelete}"
+                                                 Click="Delete_Click"
+                                                 Foreground="{ThemeResource DangerButtonForeground}"
+                                                 Glyph="&#xE74D;" />
+                    </controls:HeaderedControl>
+                </controls:SettingsPanel>
+            </ListView.Footer>
+        </controls:TableListView>
+    </Grid>
+</local:HostedPage>

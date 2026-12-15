@@ -6,8 +6,6 @@
 //
 
 using Telegram.Common;
-using Telegram.Controls.Cells;
-using Telegram.Converters;
 using Telegram.Td.Api;
 using Telegram.ViewModels;
 using Windows.UI.Xaml;
@@ -29,19 +27,13 @@ namespace Telegram.Controls.Messages.Service
         #region InitializeComponent
 
         private ProfilePicture Photo;
-        private IdentityIcon TypeIcon;
-        private Grid IconRoot;
-        private XamlPath IconPath;
-        private TextBlock IconText;
+        private TopicIcon Icon;
         private TextBlock TitleLabel;
 
         protected override void OnApplyTemplate()
         {
             Photo = GetTemplateChild(nameof(Photo)) as ProfilePicture;
-            TypeIcon = GetTemplateChild(nameof(TypeIcon)) as IdentityIcon;
-            IconRoot = GetTemplateChild(nameof(IconRoot)) as Grid;
-            IconPath = GetTemplateChild(nameof(IconPath)) as XamlPath;
-            IconText = GetTemplateChild(nameof(IconText)) as TextBlock;
+            Icon = GetTemplateChild(nameof(Icon)) as TopicIcon;
             TitleLabel = GetTemplateChild(nameof(TitleLabel)) as TextBlock;
 
             base.OnApplyTemplate();
@@ -69,31 +61,14 @@ namespace Telegram.Controls.Messages.Service
             {
                 TitleLabel.Text = topic.Info.Name;
                 Photo.Source = null;
-
-                if (topic.Info.IsGeneral || topic.Info.Icon.CustomEmojiId != 0)
-                {
-                    TypeIcon.SetStatus(message.ClientService, topic.Info.Icon);
-                    IconRoot.Visibility = Visibility.Collapsed;
-                }
-                else
-                {
-                    TypeIcon.ClearStatus();
-                    IconRoot.Visibility = Visibility.Visible;
-
-                    var brush = ForumTopicCell.GetIconGradient(topic.Info.Icon);
-
-                    IconPath.Fill = brush;
-                    IconPath.Stroke = new SolidColorBrush(brush.GradientStops[1].Color);
-                    IconText.Text = InitialNameStringConverter.Convert(topic.Info.Name);
-                }
+                Icon.SetTopic(message.ClientService, topic.Info);
             }
             else if (message.ClientService.TryGetDirectMessagesChatTopic(message.ChatId, message.TopicId, out DirectMessagesChatTopic directMessagesChatTopic))
             {
                 TitleLabel.Text = message.ClientService.GetTitle(directMessagesChatTopic.SenderId);
                 Photo.Source = ProfilePictureSource.MessageSender(message.ClientService, directMessagesChatTopic.SenderId);
 
-                TypeIcon.ClearStatus();
-                IconRoot.Visibility = Visibility.Collapsed;
+                Icon.Clear();
             }
 
             AutomationProperties.SetName(this, TitleLabel.Text);
@@ -106,7 +81,7 @@ namespace Telegram.Controls.Messages.Service
             if (IsTemplateApplied)
             {
                 Photo.Source = null;
-                TypeIcon.ClearStatus();
+                Icon.Clear();
             }
         }
 

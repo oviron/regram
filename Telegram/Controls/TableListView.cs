@@ -114,17 +114,4 @@ namespace Telegram.Controls
             DefaultStyleKey = typeof(TableListViewItem);
         }
     }
-
-    public partial class TableListViewItemVisualStateManager : VisualStateManager
-    {
-        protected override bool GoToStateCore(Control control, FrameworkElement templateRoot, string stateName, VisualStateGroup group, VisualState state, bool useTransitions)
-        {
-            if (stateName == "MultiSelectDisabled" && group.CurrentState == null)
-            {
-                return false;
-            }
-
-            return base.GoToStateCore(control, templateRoot, stateName, group, state, useTransitions);
-        }
-    }
 }

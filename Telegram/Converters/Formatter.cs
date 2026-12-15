@@ -693,6 +693,22 @@ namespace Telegram.Converters
             return RelativeDateIn(value - now);
         }
 
+        // "5m" and "3h" within the last day, then as DateExtended.
+        public static string ShortRelativeDate(int value)
+        {
+            var elapsed = DateTime.Now.ToUnixTimeSeconds() - value;
+            if (elapsed < 60 * 60)
+            {
+                return Locale.Declension(Strings.R.ShortMinutesAgo, Math.Max(1, elapsed / 60));
+            }
+            else if (elapsed < 24 * 60 * 60)
+            {
+                return Locale.Declension(Strings.R.ShortHoursAgo, elapsed / (60 * 60));
+            }
+
+            return DateExtended(value);
+        }
+
         public static string Relative(TextEntityTypeDateTime dateTime)
         {
             if (dateTime.FormattingType is DateTimeFormattingTypeAbsolute absolute)

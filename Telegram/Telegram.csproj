@@ -143,6 +143,7 @@
     <Compile Include="Assets\Icons\PowerSaving.cs" />
     <Compile Include="Assets\Icons\PremiumStars.cs" />
     <Compile Include="Assets\Icons\Premium.cs" />
+    <Compile Include="Assets\Icons\GiftMarket.cs" />
     <Compile Include="Assets\Icons\PremiumGifting.cs" />
     <Compile Include="Assets\Icons\Privacy.cs" />
     <Compile Include="Assets\Icons\PrivacyPolicy.cs" />
@@ -230,6 +231,9 @@
     </Compile>
     <Compile Include="Controls\PaintToolbar.xaml.cs">
       <DependentUpon>PaintToolbar.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\LandingTips.xaml.cs">
+      <DependentUpon>LandingTips.xaml</DependentUpon>
     </Compile>
     <Compile Include="Controls\MediaEditorSurface.xaml.cs">
       <DependentUpon>MediaEditorSurface.xaml</DependentUpon>
@@ -421,6 +425,12 @@
     <Compile Include="Controls\Gifts\GiftAttributeGauge.xaml.cs">
       <DependentUpon>GiftAttributeGauge.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Controls\Gifts\GiftRecipientsView.xaml.cs">
+      <DependentUpon>GiftRecipientsView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\Gifts\GiftResaleFilterView.xaml.cs">
+      <DependentUpon>GiftResaleFilterView.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Controls\GlassToggleButton.cs" />
     <Compile Include="Controls\ImageTextSelection.cs" />
     <Compile Include="Controls\Media\LinearGaussianBrush.cs" />
@@ -496,6 +506,9 @@
     <Compile Include="Controls\Messages\Service\MessagePhotoContent.xaml.cs">
       <DependentUpon>MessagePhotoContent.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Controls\Messages\Service\MessageChatAddedToCommunityContent.xaml.cs">
+      <DependentUpon>MessageChatAddedToCommunityContent.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Controls\Messages\Service\MessageSuggestBirthdateContent.xaml.cs">
       <DependentUpon>MessageSuggestBirthdateContent.xaml</DependentUpon>
     </Compile>
@@ -525,6 +538,10 @@
     <Compile Include="Controls\ReplyMarkupButton.cs" />
     <Compile Include="Controls\ReplyMarkupInlineButton.cs" />
     <Compile Include="Controls\Ribbon.cs" />
+    <Compile Include="Controls\ChatCommunityPanel.xaml.cs">
+      <DependentUpon>ChatCommunityPanel.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\CommunityCards.cs" />
     <Compile Include="Controls\RichMathImage.cs" />
     <Compile Include="Controls\RichEditor\RichTextLeaf.cs" />
     <Compile Include="Controls\RichEditor\RichDocument.cs" />
@@ -645,6 +662,7 @@
     <Compile Include="Entities\VideoGeneration.cs" />
     <Compile Include="Services\Calls\VoipCallBase.cs" />
     <Compile Include="Services\Calls\VoipCoordinator.cs" />
+    <Compile Include="Services\Calls\VoipGroupCallInvitations.cs" />
     <Compile Include="Services\Calls\VoipGroupCallParticipants.cs" />
     <Compile Include="Services\Calls\VoipCall.cs" />
     <Compile Include="Services\Calls\VoipCallEventArgs.cs" />
@@ -656,6 +674,7 @@
     <Compile Include="Services\ClientService.ForumTopics.cs" />
     <Compile Include="Services\FeedbackChatTopicService.cs" />
     <Compile Include="Services\Settings\StorySettings.cs" />
+    <Compile Include="Services\Settings\NewsSettings.cs" />
     <Compile Include="Services\Settings\VideoSettings.cs" />
     <Compile Include="Td\Api\InputMessageReplyToEphemeralMessage.cs" />
     <Compile Include="Td\Api\MessageAlbumLastMessage.cs" />
@@ -667,6 +686,7 @@
     <Compile Include="Services\Calls\VoipService.cs" />
     <Compile Include="Services\Calls\VoipVideoType.cs" />
     <Compile Include="Services\Calls\VoipGroupCall.cs" />
+    <Compile Include="Services\Calls\OpusDnnWeights.cs" />
     <Compile Include="Services\ForumTopicService.cs" />
     <Compile Include="Td\Api\ErrorStarsNeeded.cs" />
     <Compile Include="Td\Api\InputMessageReplyToTopicMessage.cs" />
@@ -830,6 +850,7 @@
     <Compile Include="Streams\RemoteFileSource.cs" />
     <Compile Include="Td\Api\MessageAsyncStory.cs" />
     <Compile Include="Td\Api\NameColor.cs" />
+    <Compile Include="Td\Api\CommunityChatType.cs" />
     <Compile Include="Td\Api\ProfileColor.cs" />
     <Compile Include="Td\Api\UpdateChatAffiliatePrograms.cs" />
     <Compile Include="Td\Api\UpdateChatSwitchInlineQuery.cs" />
@@ -874,6 +895,7 @@
     <Compile Include="ViewModels\Create\NewBotViewModel.cs" />
     <Compile Include="ViewModels\Delegates\IBusinessChatLinksDelegate.cs" />
     <Compile Include="ViewModels\Delegates\IBusinessRepliesDelegate.cs" />
+    <Compile Include="ViewModels\Delegates\IGiftMarketDelegate.cs" />
     <Compile Include="ViewModels\Delegates\IDirectMessagesTopicDelegate.cs" />
     <Compile Include="ViewModels\Delegates\IReactionsDelegate.cs" />
     <Compile Include="ViewModels\Delegates\ISavedMessagesChatsDelegate.cs" />
@@ -936,6 +958,7 @@
     <Compile Include="Controls\Views\SearchChatsView.xaml.cs">
       <DependentUpon>SearchChatsView.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Td\Api\UpdateSupergroupIsMember.cs" />
     <Compile Include="Td\Api\UpdateUserIsContact.cs" />
     <Compile Include="Td\ClientEx.cs" />
     <Compile Include="Td\Api\MessageAlbum.cs" />
@@ -1010,7 +1033,6 @@
     <Compile Include="Controls\AnimatedIconToggleButton.cs" />
     <Compile Include="Controls\AnimatedTextBlock.cs" />
     <Compile Include="Controls\BackButton.cs" />
-    <Compile Include="Controls\CaptionTextBox.cs" />
     <Compile Include="Controls\Cells\CallCell.xaml.cs">
       <DependentUpon>CallCell.xaml</DependentUpon>
     </Compile>
@@ -1074,6 +1096,18 @@
     <Compile Include="Controls\Cells\SharedLinkCell.xaml.cs">
       <DependentUpon>SharedLinkCell.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Controls\Cells\NewsGalleryItem.cs" />
+    <Compile Include="Controls\Cells\NewsGalleryPanel.cs" />
+    <Compile Include="Controls\Cells\NewsInterestChip.cs" />
+    <Compile Include="Controls\Cells\NewsInterestsCell.xaml.cs">
+      <DependentUpon>NewsInterestsCell.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\Cells\NewsMessagePanel.cs" />
+    <Compile Include="Controls\Cells\NewsShowMoreButton.cs" />
+    <Compile Include="Controls\Cells\NewsThumbnailPanel.cs" />
+    <Compile Include="Controls\Cells\NewsMessageCell.xaml.cs">
+      <DependentUpon>NewsMessageCell.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Controls\Cells\SharedVoiceCell.xaml.cs">
       <DependentUpon>SharedVoiceCell.xaml</DependentUpon>
     </Compile>
@@ -1099,7 +1133,7 @@
     <Compile Include="Controls\Chats\ChatSendButton.cs" />
     <Compile Include="Controls\Chats\ChatStartButton.cs" />
     <Compile Include="Controls\Chats\ChatStickerButton.cs" />
-    <Compile Include="Controls\Chats\ChatTextBox.cs" />
+    <Compile Include="Controls\Chats\AutocompleteCollection.cs" />
     <Compile Include="Controls\Chats\CaptionController.cs" />
     <Compile Include="Controls\Chats\ComposerController.cs" />
     <Compile Include="Controls\Chats\ComposerRewriteTransition.cs" />
@@ -1136,12 +1170,7 @@
     <Compile Include="Controls\DirectTextBlock.Automation.cs" />
     <Compile Include="Controls\FormattedTextBlock.cs" />
     <Compile Include="Controls\FormattedTextBlock.Selectable.cs" />
-    <Compile Include="Controls\FormattedTextBox.cs" />
     <Compile Include="Controls\IFormattedTextInput.cs" />
-    <Compile Include="Controls\FormattedTextInputHost.cs" />
-    <Compile Include="Controls\FormattedTextFlyout.xaml.cs">
-      <DependentUpon>FormattedTextFlyout.xaml</DependentUpon>
-    </Compile>
     <Compile Include="Controls\CarouselViewer.cs" />
     <Compile Include="Controls\Gallery\GalleryAlbumStrip.cs" />
     <Compile Include="Controls\Gallery\GalleryBottomPanel.cs" />
@@ -1159,6 +1188,7 @@
     <Compile Include="Controls\HeaderGrid.cs" />
     <Compile Include="Controls\HeaderedControl.cs" />
     <Compile Include="Controls\IdentityIcon.cs" />
+    <Compile Include="Controls\TopicIcon.cs" />
     <Compile Include="Controls\CropRotationWheel.cs" />
     <Compile Include="Controls\ImageCropper.cs" />
     <Compile Include="Controls\InlineBotResultsView.xaml.cs">
@@ -1192,7 +1222,6 @@
     <Compile Include="Controls\Messages\Content\VoiceNoteContent.xaml.cs">
       <DependentUpon>VoiceNoteContent.xaml</DependentUpon>
     </Compile>
-    <Compile Include="Controls\Messages\CustomEmojiCanvas.cs" />
     <Compile Include="Controls\Messages\EmojiMenuFlyout.xaml.cs">
       <DependentUpon>EmojiMenuFlyout.xaml</DependentUpon>
     </Compile>
@@ -1331,6 +1360,7 @@
     <Compile Include="Navigation\NavigationPage.cs" />
     <Compile Include="Selectors\ChatStatisticsOverviewTemplateSelector.cs" />
     <Compile Include="Selectors\InviteLinkTemplateSelector.cs" />
+    <Compile Include="Selectors\NewsFeedTemplateSelector.cs" />
     <Compile Include="Selectors\PremiumFeatureTemplateSelector.cs" />
     <Compile Include="Services\ChatListService.cs" />
     <Compile Include="Services\OrderedSourceService.cs" />
@@ -1376,7 +1406,14 @@
     <Compile Include="ViewModels\Settings\SettingsPowerSavingViewModel.cs" />
     <Compile Include="ViewModels\Stars\PayViewModel.cs" />
     <Compile Include="ViewModels\Stars\StarsViewModel.cs" />
+    <Compile Include="ViewModels\Stars\GiftMarketViewModel.cs" />
     <Compile Include="ViewModels\Grams\GramsViewModel.cs" />
+    <Compile Include="ViewModels\News\NewsViewModel.cs" />
+    <Compile Include="ViewModels\News\NewsFeedCollection.cs" />
+    <Compile Include="ViewModels\News\NewsFeedEntry.cs" />
+    <Compile Include="ViewModels\News\NewsMessageDelegate.cs" />
+    <Compile Include="ViewModels\News\NewsReadTracker.cs" />
+    <Compile Include="ViewModels\News\NewsSponsoredQueue.cs" />
     <Compile Include="ViewModels\Stars\BuyViewModel.cs" />
     <Compile Include="ViewModels\Chats\ChatInviteLinksViewModel.cs" />
     <Compile Include="ViewModels\Supergroups\SupergroupProfileColorViewModel.cs" />
@@ -1664,6 +1701,36 @@
     <Compile Include="Views\Popups\ChooseCapturePopup.xaml.cs">
       <DependentUpon>ChooseCapturePopup.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Views\Popups\CommunityAddChatPopup.xaml.cs">
+      <DependentUpon>CommunityAddChatPopup.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Popups\CommunityAddOptionsPopup.xaml.cs">
+      <DependentUpon>CommunityAddOptionsPopup.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Popups\CommunityAddPopup.xaml.cs">
+      <DependentUpon>CommunityAddPopup.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Popups\CommunityPopup.xaml.cs">
+      <DependentUpon>CommunityPopup.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Popups\CommunityRequestsPopup.xaml.cs">
+      <DependentUpon>CommunityRequestsPopup.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Communities\CommunityEditPage.xaml.cs">
+      <DependentUpon>CommunityEditPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Popups\CommunityBanPopup.xaml.cs">
+      <DependentUpon>CommunityBanPopup.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Popups\CommunityEditAdministratorPopup.xaml.cs">
+      <DependentUpon>CommunityEditAdministratorPopup.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Communities\CommunityAdministratorsPage.xaml.cs">
+      <DependentUpon>CommunityAdministratorsPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Communities\CommunityBannedPage.xaml.cs">
+      <DependentUpon>CommunityBannedPage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Views\Popups\ContactsPopup.xaml.cs">
       <DependentUpon>ContactsPopup.xaml</DependentUpon>
     </Compile>
@@ -1941,8 +2008,14 @@
     <Compile Include="Views\Stars\StarsPage.xaml.cs">
       <DependentUpon>StarsPage.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Views\Stars\GiftMarketPage.xaml.cs">
+      <DependentUpon>GiftMarketPage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Views\Grams\GramsPage.xaml.cs">
       <DependentUpon>GramsPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\News\NewsPage.xaml.cs">
+      <DependentUpon>NewsPage.xaml</DependentUpon>
     </Compile>
     <Compile Include="Views\Supergroups\SupergroupDirectMessagesPage.xaml.cs">
       <DependentUpon>SupergroupDirectMessagesPage.xaml</DependentUpon>
@@ -1969,6 +2042,21 @@
     </Compile>
     <Compile Include="Views\Wallet\Popups\WalletImportPopup.xaml.cs">
       <DependentUpon>WalletImportPopup.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Wallet\WalletAmountBox.xaml.cs">
+      <DependentUpon>WalletAmountBox.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Wallet\Popups\WalletStakeAmountPopup.xaml.cs">
+      <DependentUpon>WalletStakeAmountPopup.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Wallet\Popups\WalletStakePopup.xaml.cs">
+      <DependentUpon>WalletStakePopup.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Wallet\Popups\WalletStakingAboutPopup.xaml.cs">
+      <DependentUpon>WalletStakingAboutPopup.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\Wallet\Popups\WalletStakingPendingPopup.xaml.cs">
+      <DependentUpon>WalletStakingPendingPopup.xaml</DependentUpon>
     </Compile>
     <Compile Include="Views\Wallet\Popups\WalletAboutPopup.xaml.cs">
       <DependentUpon>WalletAboutPopup.xaml</DependentUpon>
@@ -2383,6 +2471,9 @@
     <Compile Include="Views\Premium\Popups\UniqueStickersPopup.xaml.cs">
       <DependentUpon>UniqueStickersPopup.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Views\ProfilePage.Transition.cs">
+      <DependentUpon>ProfilePage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Views\ProfilePage.xaml.cs">
       <DependentUpon>ProfilePage.xaml</DependentUpon>
     </Compile>
@@ -2619,6 +2710,7 @@
     <Compile Include="Common\LinqToVisualTree.cs" />
     <Compile Include="Common\MessageHelper.cs" />
     <Compile Include="Common\WalletCardSheen.cs" />
+    <Compile Include="Common\CommunityHelper.cs" />
     <Compile Include="Common\GiftHelper.cs" />
     <Compile Include="Common\GiftOnChainHelper.cs" />
     <Compile Include="Common\PaidMessageHelper.cs" />
@@ -2639,6 +2731,12 @@
     <Compile Include="Themes\Messages.xaml.cs">
       <DependentUpon>Messages.xaml</DependentUpon>
     </Compile>
+    <Compile Include="ViewModels\Communities\CommunityAdministratorsViewModel.cs" />
+    <Compile Include="ViewModels\Communities\CommunityBannedViewModel.cs" />
+    <Compile Include="ViewModels\Communities\CommunityEditViewModel.cs" />
+    <Compile Include="ViewModels\Communities\CommunityRequestsViewModel.cs" />
+    <Compile Include="ViewModels\Communities\CommunityViewModel.cs" />
+    <Compile Include="ViewModels\Communities\CommunityViewModelBase.cs" />
     <Compile Include="ViewModels\ContactsViewModel.cs" />
     <Compile Include="ViewModels\DialogViewModel.cs" />
     <Compile Include="ViewModels\DialogViewModel.Handle.cs" />
@@ -2661,6 +2759,9 @@
     </Compile>
     <Compile Include="Views\BlankPage.xaml.cs">
       <DependentUpon>BlankPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Views\LandingPage.xaml.cs">
+      <DependentUpon>LandingPage.xaml</DependentUpon>
     </Compile>
     <Compile Include="Views\MainPage.xaml.cs">
       <DependentUpon>MainPage.xaml</DependentUpon>
@@ -2753,7 +2854,7 @@
     <Content Include="Assets\Toasts\Info.tgs" />
     <Content Include="Assets\Toasts\LinkCopied.tgs" />
     <Content Include="Assets\Animations\Banned.tgs" />
-    <Content Include="..\Libraries\libprisma\libprisma\grammars.dat">
+    <Content Include="..\Libraries\libprisma\rust\grammars.dat">
       <Link>Assets\grammars.dat</Link>
     </Content>
     <!-- The widget sandbox's bundles, which WidgetView.LoadResources reads. -->
@@ -2805,96 +2906,97 @@
     <Content Include="Assets\Animations\Cocoon.webp" />
     <Content Include="Assets\Animations\GiftCraftingFailed.tgs" />
     <Content Include="Assets\Animations\GiftCrafting.tgs" />
+    <Content Include="Assets\Animations\NoResults.tgs" />
     <Content Include="Assets\Animations\DisableSharing.tgs" />
-    <Content Include="..\Libraries\MicroTeX\res\fonts\base\cmex10.ttf">
-      <Link>res\fonts\base\cmex10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\base\cmex10.ttf">
+      <Link>Assets\Fonts\Math\cmex10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\base\cmmi10.ttf">
-      <Link>res\fonts\base\cmmi10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\base\cmmi10.ttf">
+      <Link>Assets\Fonts\Math\cmmi10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\base\cmmib10.ttf">
-      <Link>res\fonts\base\cmmib10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\base\cmmib10.ttf">
+      <Link>Assets\Fonts\Math\cmmib10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\bi10.ttf">
-      <Link>res\fonts\latin\bi10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\bi10.ttf">
+      <Link>Assets\Fonts\Math\bi10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\bx10.ttf">
-      <Link>res\fonts\latin\bx10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\bx10.ttf">
+      <Link>Assets\Fonts\Math\bx10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\cmr10.ttf">
-      <Link>res\fonts\latin\cmr10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\cmr10.ttf">
+      <Link>Assets\Fonts\Math\cmr10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\i10.ttf">
-      <Link>res\fonts\latin\i10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\i10.ttf">
+      <Link>Assets\Fonts\Math\i10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\r10.ttf">
-      <Link>res\fonts\latin\r10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\r10.ttf">
+      <Link>Assets\Fonts\Math\r10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\sb10.ttf">
-      <Link>res\fonts\latin\sb10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\sb10.ttf">
+      <Link>Assets\Fonts\Math\sb10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\sbi10.ttf">
-      <Link>res\fonts\latin\sbi10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\sbi10.ttf">
+      <Link>Assets\Fonts\Math\sbi10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\si10.ttf">
-      <Link>res\fonts\latin\si10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\si10.ttf">
+      <Link>Assets\Fonts\Math\si10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\ss10.ttf">
-      <Link>res\fonts\latin\ss10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\ss10.ttf">
+      <Link>Assets\Fonts\Math\ss10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\tt10.ttf">
-      <Link>res\fonts\latin\tt10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\tt10.ttf">
+      <Link>Assets\Fonts\Math\tt10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\maths\cmbsy10.ttf">
-      <Link>res\fonts\maths\cmbsy10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\maths\cmbsy10.ttf">
+      <Link>Assets\Fonts\Math\cmbsy10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\maths\cmsy10.ttf">
-      <Link>res\fonts\maths\cmsy10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\maths\cmsy10.ttf">
+      <Link>Assets\Fonts\Math\cmsy10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\maths\msam10.ttf">
-      <Link>res\fonts\maths\msam10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\maths\msam10.ttf">
+      <Link>Assets\Fonts\Math\msam10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\maths\msbm10.ttf">
-      <Link>res\fonts\maths\msbm10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\maths\msbm10.ttf">
+      <Link>Assets\Fonts\Math\msbm10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\maths\rsfs10.ttf">
-      <Link>res\fonts\maths\rsfs10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\maths\rsfs10.ttf">
+      <Link>Assets\Fonts\Math\rsfs10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\maths\special.ttf">
-      <Link>res\fonts\maths\special.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\maths\special.ttf">
+      <Link>Assets\Fonts\Math\special.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\maths\stmary10.ttf">
-      <Link>res\fonts\maths\stmary10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\maths\stmary10.ttf">
+      <Link>Assets\Fonts\Math\stmary10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\optional\cmbx10.ttf">
-      <Link>res\fonts\latin\optional\cmbx10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\optional\cmbx10.ttf">
+      <Link>Assets\Fonts\Math\cmbx10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\optional\cmbxti10.ttf">
-      <Link>res\fonts\latin\optional\cmbxti10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\optional\cmbxti10.ttf">
+      <Link>Assets\Fonts\Math\cmbxti10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\optional\cmss10.ttf">
-      <Link>res\fonts\latin\optional\cmss10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\optional\cmss10.ttf">
+      <Link>Assets\Fonts\Math\cmss10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\optional\cmssbx10.ttf">
-      <Link>res\fonts\latin\optional\cmssbx10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\optional\cmssbx10.ttf">
+      <Link>Assets\Fonts\Math\cmssbx10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\optional\cmssi10.ttf">
-      <Link>res\fonts\latin\optional\cmssi10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\optional\cmssi10.ttf">
+      <Link>Assets\Fonts\Math\cmssi10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\optional\cmti10.ttf">
-      <Link>res\fonts\latin\optional\cmti10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\optional\cmti10.ttf">
+      <Link>Assets\Fonts\Math\cmti10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\latin\optional\cmtt10.ttf">
-      <Link>res\fonts\latin\optional\cmtt10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\latin\optional\cmtt10.ttf">
+      <Link>Assets\Fonts\Math\cmtt10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\euler\eufb10.ttf">
-      <Link>res\fonts\euler\eufb10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\euler\eufb10.ttf">
+      <Link>Assets\Fonts\Math\eufb10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\euler\eufm10.ttf">
-      <Link>res\fonts\euler\eufm10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\euler\eufm10.ttf">
+      <Link>Assets\Fonts\Math\eufm10.ttf</Link>
     </Content>
-    <Content Include="..\Libraries\MicroTeX\res\fonts\maths\optional\dsrom10.ttf">
-      <Link>res\fonts\maths\optional\dsrom10.ttf</Link>
+    <Content Include="..\Libraries\tmath\replay\fonts\maths\optional\dsrom10.ttf">
+      <Link>Assets\Fonts\Math\dsrom10.ttf</Link>
     </Content>
     <Content Include="Assets\Ton\wordlist_en.txt" />
     <Content Include="Assets\Animations\WalletImport.tgs" />
@@ -3094,6 +3196,8 @@
     <Content Include="Assets\Toasts\AutoRemoveOff.tgs" />
     <Content Include="Assets\Toasts\AutoRemoveOn.tgs" />
     <Content Include="Assets\Toasts\Success.tgs" />
+    <Content Include="Assets\Toasts\ThumbDown.tgs" />
+    <Content Include="Assets\Toasts\ThumbUp.tgs" />
     <Content Include="Assets\Toasts\Copied.tgs" />
     <Content Include="Assets\Toasts\AutoNightOff.tgs" />
     <Content Include="Assets\Toasts\Translate.tgs" />
@@ -3229,6 +3333,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Controls\PaintToolbar.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Controls\LandingTips.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
@@ -3452,6 +3560,14 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="Controls\Cells\NewsInterestsCell.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Controls\Cells\NewsMessageCell.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Controls\Cells\SharedVoiceCell.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -3556,10 +3672,6 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
-    <Page Include="Controls\FormattedTextFlyout.xaml">
-      <SubType>Designer</SubType>
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
     <Page Include="Controls\Gallery\GallerySponsoredContent.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
@@ -3583,6 +3695,14 @@
     <Page Include="Controls\Gifts\GiftAttributeGauge.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Controls\Gifts\GiftRecipientsView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Controls\Gifts\GiftResaleFilterView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
     </Page>
     <Page Include="Controls\InlineBotResultsView.xaml">
       <Generator>MSBuild:Compile</Generator>
@@ -3784,6 +3904,10 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Controls\Messages\Service\MessageChatAddedToCommunityContent.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Controls\Messages\Service\MessageSuggestBirthdateContent.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -3968,7 +4092,7 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
-    <Page Include="Themes\ScrollBar_themeresources_v1.xaml">
+    <Page Include="Themes\ScrollViewer_themeresources.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
@@ -4303,6 +4427,50 @@
     <Page Include="Views\Popups\ChooseCapturePopup.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\Popups\CommunityAddChatPopup.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Popups\CommunityAddOptionsPopup.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Popups\CommunityAddPopup.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Controls\ChatCommunityPanel.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Popups\CommunityPopup.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Popups\CommunityRequestsPopup.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Communities\CommunityEditPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Popups\CommunityBanPopup.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Popups\CommunityEditAdministratorPopup.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Communities\CommunityAdministratorsPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\Communities\CommunityBannedPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\Popups\ContactsPopup.xaml">
       <Generator>MSBuild:Compile</Generator>
@@ -4668,7 +4836,15 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="Views\Stars\GiftMarketPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Views\Grams\GramsPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\News\NewsPage.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
@@ -4701,6 +4877,26 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\Wallet\Popups\WalletImportPopup.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\Wallet\WalletAmountBox.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\Wallet\Popups\WalletStakeAmountPopup.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\Wallet\Popups\WalletStakePopup.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\Wallet\Popups\WalletStakingAboutPopup.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\Wallet\Popups\WalletStakingPendingPopup.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
@@ -4845,6 +5041,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Views\BlankPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\LandingPage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
@@ -5339,10 +5539,6 @@
     </ProjectReference>
   </ItemGroup>
   <PropertyGroup>
-    <!-- OpenSSL is the one copied dependency whose file name carries the architecture. -->
-    <OpenSSLPlatform>-$(Platform)</OpenSSLPlatform>
-  </PropertyGroup>
-  <PropertyGroup>
     <!-- Which JSON parser the app is built with, and it is one or the other: a second set for the
          same schema is ~44k lines of .NET Native compile time for something nothing calls.
            Reader  - Utf8JsonReader, what shipped for years.
@@ -5370,9 +5566,7 @@
          related-file discovery and the .pdb has to be named explicitly. Without it the appxsym
          carries no tdjson symbols and every crash inside TDLib is unresolvable. -->
     <ReferenceCopyLocalPaths Include="$(ProjectDir)\..\Libraries\tdjson\$(TelegramVcpkgTriplet)\tdjson.pdb" />
-    <ReferenceCopyLocalPaths Include="$(ProjectDir)\..\Libraries\wallet-engine\$(Platform)\wallet_engine.dll" />
-    <ReferenceCopyLocalPaths Include="$(ProjectDir)\..\Libraries\tdjson\$(TelegramVcpkgTriplet)\libcrypto-3$(OpenSSLPlatform).dll" />
-    <ReferenceCopyLocalPaths Include="$(ProjectDir)\..\Libraries\tdjson\$(TelegramVcpkgTriplet)\libssl-3$(OpenSSLPlatform).dll" />
+    <ReferenceCopyLocalPaths Include="$(ProjectDir)\..\Telegram.Rust\bin\$(Platform)\wallet_engine.dll" />
     <ReferenceCopyLocalPaths Include="$(ProjectDir)\..\Libraries\tdjson\$(TelegramVcpkgTriplet)\zlib1.dll" />
   </ItemGroup>
   <ItemGroup>

@@ -5,6 +5,7 @@
                         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                         xmlns:icons="using:Telegram.Assets.Icons"
                         xmlns:controls="using:Telegram.Controls"
+                        xmlns:richeditor="using:Telegram.Controls.RichEditor"
                         xmlns:chats="using:Telegram.Controls.Chats"
                         xmlns:local="using:Telegram.Controls.Stories"
                         mc:Ignorable="d"
@@ -307,25 +308,23 @@
                         <Border x:Name="TextFieldPanel"
                                 Grid.ColumnSpan="2"
                                 Grid.Column="1">
-                            <controls:FormattedTextInputHost x:Name="TextField"
-                                                             Tier="Secondary"
-                                                             FontFamily="{ThemeResource EmojiThemeFontFamily}"
-                                                             Background="Transparent"
-                                                             PlaceholderText="{CustomResource ReplyPrivately}"
-                                                             AcceptsReturn="False"
-                                                             BorderThickness="0"
-                                                             Padding="48,0,0,0"
-                                                             InputScope="Chat"
-                                                             VerticalAlignment="Bottom"
-                                                             PreventKeyboardDisplayOnProgrammaticFocus="True"
-                                                             MinHeight="{StaticResource TelegramToolBarHeight}"
-                                                             MaxHeight="192"
-                                                             Submitted="TextField_Submitted"
-                                                             ContentChanged="TextField_ContentChanged"
-                                                             GotFocus="TextField_GotFocus"
-                                                             LostFocus="TextField_LostFocus"
-                                                             LegacyStyle="{StaticResource DefaultChatTextBoxStyle}"
-                                                             NativeStyle="{StaticResource DefaultChatMessageTextBoxStyle}" />
+                            <richeditor:MessageTextBox x:Name="TextField"
+                                                       FontFamily="{ThemeResource EmojiThemeFontFamily}"
+                                                       Background="Transparent"
+                                                       PlaceholderText="{CustomResource ReplyPrivately}"
+                                                       AcceptsReturn="False"
+                                                       BorderThickness="0"
+                                                       Padding="48,0,0,0"
+                                                       TextInputScope="Chat"
+                                                       VerticalAlignment="Bottom"
+                                                       PreventKeyboardDisplayOnProgrammaticFocus="True"
+                                                       MinHeight="{StaticResource TelegramToolBarHeight}"
+                                                       MaxHeight="192"
+                                                       Submitted="TextField_Submitted"
+                                                       ContentChanged="TextField_ContentChanged"
+                                                       GotFocus="TextField_GotFocus"
+                                                       LostFocus="TextField_LostFocus"
+                                                       Style="{StaticResource DefaultChatMessageTextBoxStyle}" />
                         </Border>
                         <Border x:Name="btnAttach"
                                 Grid.Column="1">
@@ -347,6 +346,7 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
 
                             <!-- Button to use stickers keyboard, all -->
@@ -358,13 +358,41 @@
                                                      VerticalAlignment="Bottom"
                                                      AutomationProperties.Name="{CustomResource AccDescrEmojiButton}"
                                                      CornerRadius="20"
-                                                     Margin="0,0,-8,0"
-                                                     Grid.Column="1" />
+                                                     Margin="0,0,-8,0" />
                             <!--ToolTipService.ToolTip="{CustomResource AccDescrEmojiButton}"-->
+
+                            <controls:GlyphButton x:Name="ButtonShare"
+                                                  Click="Interactions_ShareClick"
+                                                  Glyph="&#xE72D;"
+                                                  AllowFocusOnInteraction="False"
+                                                  VerticalAlignment="Bottom"
+                                                  CornerRadius="20"
+                                                  Margin="0,0,-8,0"
+                                                  AutomationProperties.Name="{CustomResource ShareFile}"
+                                                  ToolTipService.ToolTip="{CustomResource ShareFile}"
+                                                  Grid.Column="1" />
+
+                            <!-- The reaction chosen for the story, or an empty heart to react with one.
+                                 Next to sending rather than to stickers, which open on hover: the
+                                 reactions offered above it would otherwise be reached across that
+                                 button. -->
+                            <local:StoryReactionButton x:Name="ButtonReact"
+                                                       ContextRequested="ButtonReact_ContextRequested"
+                                                       ReactionSize="28"
+                                                       ShowsEmptyHeart="True"
+                                                       AllowFocusOnInteraction="False"
+                                                       VerticalAlignment="Bottom"
+                                                       HorizontalContentAlignment="Center"
+                                                       CornerRadius="20"
+                                                       Width="48"
+                                                       Height="48"
+                                                       Margin="0,0,-8,0"
+                                                       AutomationProperties.Name="{CustomResource Reactions}"
+                                                       Grid.Column="2" />
 
                             <Grid x:Name="ButtonRecord"
                                   VerticalAlignment="Bottom"
-                                  Grid.Column="2"
+                                  Grid.Column="3"
                                   Canvas.ZIndex="1000">
                                 <chats:ChatRecordButton x:Name="btnVoiceMessage"
                                                         RecordingStarting="ButtonRecord_Started"
@@ -387,7 +415,7 @@
                                                   Click="btnSendMessage_Click"
                                                   Glyph="&#xE919;"
                                                   AllowFocusOnInteraction="False"
-                                                  Grid.Column="2"
+                                                  Grid.Column="3"
                                                   Canvas.ZIndex="1001"
                                                   AutomationProperties.Name="{CustomResource Send}"
                                                   ToolTipService.ToolTip="{CustomResource Send}"
@@ -405,6 +433,7 @@
 
             <local:StoryInteractionBar x:Name="Interactions"
                                        ViewersClick="Interactions_ViewersClick"
+                                       ShareClick="Interactions_ShareClick"
                                        DeleteClick="Interactions_DeleteClick"
                                        RetryClick="Interactions_RetryClick"
                                        VerticalAlignment="Bottom"

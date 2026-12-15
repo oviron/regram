@@ -1,7 +1,7 @@
 {
   "font": {"family": "Telegram", "unitsPerEm": 1024, "ascent": 960, "descent": 64, "version": "2.186"},
   "sources": {
-    "fluent": {"type": "npm", "package": "@fluentui/svg-icons", "version": "1.1.347", "prefix": "icons/"}
+    "fluent": {"type": "npm", "package": "@fluentui/svg-icons", "version": "1.1.348", "prefix": "icons/"}
   },
   "icons": [
     {"name": "uniE001", "code": "E001", "src": "alias:E8FB", "note": "same glyph as ic_fluent_checkmark_20_regular"},
@@ -180,7 +180,7 @@
     {"name": "ic_fluent_airplane_24_regular", "code": "E950", "src": "fluent:airplane_24_regular"},
     {"name": "ic_fluent_briefcase_24_filled", "code": "E951", "src": "fluent:briefcase_24_filled"},
     {"name": "ic_fluent_briefcase_24_regular", "code": "E952", "src": "fluent:briefcase_24_regular"},
-    {"name": "ic_fluent_chat_multiple_24_filled", "code": "E953", "src": "fluent:chat_multiple_24_filled"},
+    {"name": "tl_fluent_chat_multiple_24_filled", "code": "E953", "src": "icons/tl_fluent_chat_multiple_24_filled.svg"},
     {"name": "ic_fluent_chat_multiple_24_regular", "code": "E954", "src": "fluent:chat_multiple_24_regular"},
     {"name": "ic_fluent_share_screen_stop_20_filled", "code": "E955", "src": "fluent:share_screen_stop_20_filled"},
     {"name": "ic_fluent_share_screen_start_20_filled", "code": "E956", "src": "fluent:share_screen_start_20_filled"},
@@ -658,6 +658,8 @@
     {"name": "ic_fluent_key_20_filled", "code": "EB2E", "src": "fluent:key_20_filled"},
     {"name": "tl_fluent_gram_20_regular", "code": "EB2F", "src": "icons/tl_fluent_gram_20_regular.svg"},
     {"name": "ic_fluent_news_20_filled", "code": "EB30", "src": "fluent:news_20_filled"},
+    {"name": "ic_fluent_thumb_dislike_20_regular", "code": "EB31", "src": "fluent:thumb_dislike_20_regular"},
+    {"name": "ic_fluent_money_hand_20_regular", "code": "EB32", "src": "fluent:money_hand_20_regular"},
     {"name": "ic_fluent_image_20_regular", "code": "EB9F", "src": "fluent:image_20_regular"},
     {"name": "ic_fluent_channel_20_regular", "code": "EC42", "src": "fluent:channel_20_regular"},
     {"name": "uniEC61", "code": "EC61", "src": "alias:EACC", "note": "same glyph as ic_fluent_checkmark_circle_20_filled"},
@@ -727,6 +729,24 @@
     {"name": "tl_fluent_brush_20_regular", "code": "F7BC", "src": "icons/tl_fluent_brush_20_regular.svg"},
     {"name": "tl_fluent_brush_16_regular", "code": "F7BD", "src": "icons/tl_fluent_brush_16_regular.svg"},
     {"name": "tl_fluent_chevron_up_down_14_regular", "code": "F7BE", "src": "icons/tl_fluent_chevron_up_down_14_regular.svg"},
+    {"name": "tl_fluent_table_14_filled", "code": "F7BF", "src": "icons/tl_fluent_table_14_filled.svg"},
+    {"name": "tl_fluent_math_formula_14_filled", "code": "F7C0", "src": "icons/tl_fluent_math_formula_14_filled.svg"},
+    {"name": "tl_fluent_checkbox_checked_14_filled", "code": "F7C1", "src": "icons/tl_fluent_checkbox_checked_14_filled.svg"},
+    {"name": "tl_fluent_checkbox_unchecked_14_filled", "code": "F7C2", "src": "icons/tl_fluent_checkbox_unchecked_14_filled.svg"},
+    {"name": "tl_fluent_dollar_arrow_down_16_regular", "code": "F7C3", "src": "icons/tl_fluent_dollar_arrow_down_16_regular.svg"},
+    {"name": "tl_fluent_alert_14_filled", "code": "F7C4", "src": "icons/tl_fluent_alert_14_filled.svg"},
+    {"name": "tl_fluent_alert_off_14_filled", "code": "F7C5", "src": "icons/tl_fluent_alert_off_14_filled.svg"},
+    {"name": "tl_fluent_chevron_down_14_filled", "code": "F7C6", "src": "icons/tl_fluent_chevron_down_14_filled.svg"},
+    {"name": "tl_fluent_add_14_filled", "code": "F7C7", "src": "icons/tl_fluent_add_14_filled.svg"},
+    {"name": "tl_fluent_more_horizontal_14_filled", "code": "F7C8", "src": "icons/tl_fluent_more_horizontal_14_filled.svg"},
+    {"name": "ic_fluent_phone_desktop_16_regular", "code": "F7C9", "src": "fluent:phone_desktop_16_regular"},
+    {"name": "ic_fluent_weather_moon_16_regular", "code": "F7CA", "src": "fluent:weather_moon_16_regular"},
+    {"name": "ic_fluent_weather_sunny_16_regular", "code": "F7CB", "src": "fluent:weather_sunny_16_regular"},
+    {"name": "ic_fluent_subtract_circle_16_regular", "code": "F7CC", "src": "fluent:subtract_circle_16_regular"},
+    {"name": "ic_fluent_person_16_regular", "code": "F7CD", "src": "fluent:person_16_regular"},
+    {"name": "ic_fluent_people_16_regular", "code": "F7CE", "src": "fluent:people_16_regular"},
+    {"name": "ic_fluent_search_16_regular", "code": "F7CF", "src": "fluent:search_16_regular"},
+    {"name": "ic_fluent_dismiss_16_regular", "code": "F7D0", "src": "fluent:dismiss_16_regular"},
     {"name": "uE6000", "code": "E6000", "src": "icons/uE6000.svg"}
   ]
 }

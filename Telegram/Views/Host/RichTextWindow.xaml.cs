@@ -53,6 +53,8 @@ namespace Telegram.Views.Host
 
         // Reply + send options for the outgoing message (a new send; ignored when editing, i.e. _messageId != 0).
         private readonly InputMessageReplyTo _replyTo;
+        private readonly MessageTopic _replyTopic;
+        private readonly long _replyReceiverUserId;
         private readonly MessageSendOptions _sendOptions;
 
         private bool _closedExpected;
@@ -87,7 +89,20 @@ namespace Telegram.Views.Host
             _messageId = messageId;
             _message = message;
             _replyTo = replyTo;
+            _replyTopic = topic;
             _sendOptions = sendOptions;
+
+            // The app's own kinds of reply, which carry where they go and can't be sent as they are.
+            if (replyTo is InputMessageReplyToTopicMessage topicMessage)
+            {
+                _replyTo = new InputMessageReplyToMessage(topicMessage.MessageId, topicMessage.Quote, topicMessage.ChecklistTaskId, topicMessage.PollOptionId);
+                _replyTopic = topicMessage.TopicId;
+            }
+            else if (replyTo is InputMessageReplyToEphemeralMessage ephemeralMessage)
+            {
+                _replyTo = new InputMessageReplyToMessage(ephemeralMessage.MessageId, ephemeralMessage.Quote, ephemeralMessage.ChecklistTaskId, ephemeralMessage.PollOptionId);
+                _replyReceiverUserId = ephemeralMessage.ReceiverUserId;
+            }
 
             _lockTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
             _lockTimer.Tick += OnLockTimerTick;
@@ -2120,6 +2135,13 @@ namespace Telegram.Views.Host
         // False when either is declined, and the window stays open.
         private async Task<bool> SendAsync(InputMessageContent content, SchedulingState schedule, bool silent)
         {
+            // Only the bot receives it, and it can be neither paid for nor scheduled.
+            if (_replyReceiverUserId != 0)
+            {
+                await _clientService.SendAsync(new SendEphemeralMessage(_chatId, _replyTopic, _replyReceiverUserId, _replyTo, 1, false, content));
+                return true;
+            }
+
             if (!_clientService.TryGetChat(_chatId, out Chat chat))
             {
                 return false;
@@ -2159,7 +2181,7 @@ namespace Telegram.Views.Host
             options.SchedulingState = schedulingState;
             options.PaidMessageStarCount = paidMessageStarCount;
 
-            await _clientService.SendAsync(new SendMessage(_chatId, _topic, _replyTo, options, content));
+            await _clientService.SendAsync(new SendMessage(_chatId, _replyTopic, _replyTo, options, content));
 
             if (schedulingState != null)
             {

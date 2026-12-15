@@ -349,37 +349,37 @@ namespace Telegram.ViewModels.Business
         protected override async Task OnNavigatedToAsync(UserFullInfo cached, NavigationMode mode, NavigationState state)
         {
             var response = await ClientService.SendAsync(new GetBusinessConnectedBot());
-            if (response is BusinessConnectedBot connectedBot)
+            if (response is BusinessConnectedBotInfo info)
             {
-                _cached = connectedBot;
+                _cached = info.Bot;
 
-                BotUserId = connectedBot.BotUserId;
+                BotUserId = info.Bot.BotUserId;
 
-                Set(ref _canReply, connectedBot.Rights.CanReply, nameof(CanReply));
-                Set(ref _canReadMessages, connectedBot.Rights.CanReadMessages, nameof(CanReadMessages));
-                Set(ref _canDeleteSentMessages, connectedBot.Rights.CanDeleteSentMessages, nameof(CanDeleteSentMessages));
-                Set(ref _canDeleteAllMessages, connectedBot.Rights.CanDeleteAllMessages, nameof(CanDeleteAllMessages));
+                Set(ref _canReply, info.Bot.Rights.CanReply, nameof(CanReply));
+                Set(ref _canReadMessages, info.Bot.Rights.CanReadMessages, nameof(CanReadMessages));
+                Set(ref _canDeleteSentMessages, info.Bot.Rights.CanDeleteSentMessages, nameof(CanDeleteSentMessages));
+                Set(ref _canDeleteAllMessages, info.Bot.Rights.CanDeleteAllMessages, nameof(CanDeleteAllMessages));
 
                 InvalidateManageMessages(true);
 
-                Set(ref _canEditName, connectedBot.Rights.CanEditName, nameof(CanEditName));
-                Set(ref _canEditBio, connectedBot.Rights.CanEditBio, nameof(CanEditBio));
-                Set(ref _canEditProfilePhoto, connectedBot.Rights.CanEditProfilePhoto, nameof(CanEditProfilePhoto));
-                Set(ref _canEditUsername, connectedBot.Rights.CanEditUsername, nameof(CanEditUsername));
+                Set(ref _canEditName, info.Bot.Rights.CanEditName, nameof(CanEditName));
+                Set(ref _canEditBio, info.Bot.Rights.CanEditBio, nameof(CanEditBio));
+                Set(ref _canEditProfilePhoto, info.Bot.Rights.CanEditProfilePhoto, nameof(CanEditProfilePhoto));
+                Set(ref _canEditUsername, info.Bot.Rights.CanEditUsername, nameof(CanEditUsername));
 
                 InvalidateManageProfile();
 
-                Set(ref _canViewGiftsAndStars, connectedBot.Rights.CanViewGiftsAndStars, nameof(CanViewGiftsAndStars));
-                Set(ref _canSellGifts, connectedBot.Rights.CanSellGifts, nameof(CanSellGifts));
-                Set(ref _canChangeGiftSettings, connectedBot.Rights.CanChangeGiftSettings, nameof(CanChangeGiftSettings));
-                Set(ref _canTransferGifts, connectedBot.Rights.CanTransferAndUpgradeGifts, nameof(CanTransferGifts));
-                Set(ref _canTransferStars, connectedBot.Rights.CanTransferStars, nameof(CanTransferStars));
+                Set(ref _canViewGiftsAndStars, info.Bot.Rights.CanViewGiftsAndStars, nameof(CanViewGiftsAndStars));
+                Set(ref _canSellGifts, info.Bot.Rights.CanSellGifts, nameof(CanSellGifts));
+                Set(ref _canChangeGiftSettings, info.Bot.Rights.CanChangeGiftSettings, nameof(CanChangeGiftSettings));
+                Set(ref _canTransferGifts, info.Bot.Rights.CanTransferAndUpgradeGifts, nameof(CanTransferGifts));
+                Set(ref _canTransferStars, info.Bot.Rights.CanTransferStars, nameof(CanTransferStars));
 
                 InvalidateManageGifts();
 
-                CanManageStories = connectedBot.Rights.CanManageStories;
+                CanManageStories = info.Bot.Rights.CanManageStories;
 
-                UpdateRecipients(connectedBot.Recipients);
+                UpdateRecipients(info.Bot.Recipients);
             }
         }
 

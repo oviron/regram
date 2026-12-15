@@ -60,6 +60,10 @@ namespace winrt::Telegram::Native::Calls::implementation
         VoipCaptureBase m_videoCapture{ nullptr };
         VoipCaptureBase VideoCapture();
         void VideoCapture(VoipCaptureBase value);
+
+        hstring m_opusDnnWeightsPath{ L"" };
+        hstring OpusDnnWeightsPath();
+        void OpusDnnWeightsPath(hstring value);
     };
 } // namespace winrt::Telegram::Native::Calls::implementation
 

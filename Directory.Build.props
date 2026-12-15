@@ -39,7 +39,7 @@
          cannot be flattened into a shared root: a manifest install root belongs to a single
          triplet, and vcpkg purges whatever is outside the plan it just computed, so building
          ARM64 would take the x64 packages with it. The TDLib build is pointed at the same roots,
-         so openssl is still built once per triplet and shared with tdjson.dll. -->
+         so zlib and webrtc.lib are still installed once per triplet and shared with tdjson.dll. -->
     <VcpkgInstalledDir>$(TelegramRoot)vcpkg_installed\$(TelegramVcpkgTriplet)\</VcpkgInstalledDir>
     <TelegramVcpkgInstalledDir>$(VcpkgInstalledDir)$(TelegramVcpkgTriplet)\</TelegramVcpkgInstalledDir>
     <TelegramVcpkgBinDir Condition="'$(Configuration)' == 'Debug'">$(TelegramVcpkgInstalledDir)debug\bin\</TelegramVcpkgBinDir>

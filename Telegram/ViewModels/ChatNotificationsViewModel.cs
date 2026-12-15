@@ -23,6 +23,9 @@ namespace Telegram.ViewModels
 
         private long _chatId;
 
+        private Community _community;
+        private ChatNotificationSettings _communitySettings;
+
         private string _title;
         public string Title
         {
@@ -60,6 +63,12 @@ namespace Telegram.ViewModels
 
         protected override async Task OnNavigatedToAsync(object parameter, NavigationMode mode, NavigationState state)
         {
+            if (parameter is Community community)
+            {
+                await InitializeCommunityAsync(community, mode, state);
+                return;
+            }
+
             await base.OnNavigatedToAsync(parameter, mode, state);
 
             if (parameter is long chatId && ClientService.TryGetChat(chatId, out Chat chat))
@@ -95,8 +104,83 @@ namespace Telegram.ViewModels
             }
         }
 
+        private async Task InitializeCommunityAsync(Community community, NavigationMode mode, NavigationState state)
+        {
+            _community = community;
+            Title = community.Name;
+
+            await base.OnNavigatedToAsync(community.Id, mode, state);
+
+            if (!ClientService.TryGetCommunityFull(community.Id, out CommunityFullInfo fullInfo))
+            {
+                return;
+            }
+
+            var settings = fullInfo.NotificationSettings;
+
+            _communitySettings = settings;
+
+            AlwaysAlert = settings.UseDefaultMuteFor || settings.MuteFor == 0;
+            AlwaysPreview = settings.UseDefaultShowPreview ? null : settings.ShowPreview;
+
+            if (settings.UseDefaultSound || settings.SoundId == -1)
+            {
+                UseDefault = true;
+            }
+            else if (settings.SoundId == 0)
+            {
+                UseNoSound = true;
+            }
+            else
+            {
+                var sound = Items.FirstOrDefault(x => x.Id == settings.SoundId);
+                sound?.IsSelected = true;
+            }
+        }
+
+        // The default of a community is what each of its chats would do on its own, so whatever
+        // is left as it was has to stay a default rather than become a setting.
+        private void ConfirmCommunity(long? soundId)
+        {
+            var settings = _communitySettings;
+            if (settings == null)
+            {
+                return;
+            }
+
+            // Null when alerts are off, which leaves no sound to choose.
+            var defaultSound = soundId.HasValue ? soundId == -1 : settings.UseDefaultSound;
+            var sound = soundId ?? settings.SoundId;
+
+            ClientService.Send(new SetCommunityNotificationSettings(_community.Id, new ChatNotificationSettings
+            {
+                UseDefaultMuteFor = AlwaysAlert && settings.UseDefaultMuteFor,
+                MuteFor = AlwaysAlert ? 0 : int.MaxValue,
+                UseDefaultShowPreview = AlwaysPreview == null,
+                ShowPreview = AlwaysPreview ?? true,
+                UseDefaultSound = defaultSound,
+                SoundId = defaultSound ? 0 : sound,
+                UseDefaultMuteStories = settings.UseDefaultMuteStories,
+                MuteStories = settings.MuteStories,
+                UseDefaultStorySound = settings.UseDefaultStorySound,
+                StorySoundId = settings.StorySoundId,
+                UseDefaultShowStoryPoster = settings.UseDefaultShowStoryPoster,
+                ShowStoryPoster = settings.ShowStoryPoster,
+                UseDefaultDisablePinnedMessageNotifications = settings.UseDefaultDisablePinnedMessageNotifications,
+                DisablePinnedMessageNotifications = settings.DisablePinnedMessageNotifications,
+                UseDefaultDisableMentionNotifications = settings.UseDefaultDisableMentionNotifications,
+                DisableMentionNotifications = settings.DisableMentionNotifications,
+            }));
+        }
+
         public void Confirm(long? soundId)
         {
+            if (_community != null)
+            {
+                ConfirmCommunity(soundId);
+                return;
+            }
+
             var defaultPreview = true;
             var preview = true;
 

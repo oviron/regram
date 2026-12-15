@@ -193,6 +193,21 @@ namespace Telegram.Controls
             _needToCreateSizeDependentResources = true;
         }
 
+        /// <summary>
+        /// Releases the canvas for good. Win2D's references to its handlers are invisible to the
+        /// garbage collector, so left in place they keep the whole editor alive.
+        /// </summary>
+        public void Close()
+        {
+            if (Canvas == null)
+            {
+                return;
+            }
+
+            Canvas.CreateResources -= OnCreateResources;
+            Canvas.Draw -= OnDraw;
+        }
+
         protected override void OnApplyTemplate()
         {
             _builders = new ConcurrentDictionary<uint, SmoothPathBuilder>();

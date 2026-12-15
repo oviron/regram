@@ -37,7 +37,7 @@ namespace Telegram.ViewModels.Settings
 
             var fonts = Direct2D.Current.GetSystemFontFamilies(new[] { LocaleService.Current.Id, NativeUtils.GetCurrentCulture() })
                 .OrderBy(x => x)
-                .Select(x => new SettingsOptionFontFamily(x, x, x));
+                .Select(x => new SettingsOptionFontFamily(x, x, Theme.EscapeFontFamily(x)));
 
             FontFamilyOptions = new List<SettingsOptionFontFamily>(fonts);
 #if WINUI3
@@ -728,6 +728,16 @@ namespace Telegram.ViewModels.Settings
             LightSettings = lightSettings;
             Type = name != "\u274C" ? new ChatThemeEmoji(name) : null;
             IsChannel = isChannel;
+        }
+
+        public string ToName()
+        {
+            return Type switch
+            {
+                ChatThemeEmoji emoji => emoji.Name,
+                ChatThemeGift gift => gift.GiftTheme.Gift.ToName(),
+                _ => IsChannel ? Strings.ChannelNoWallpaper : Strings.ChatNoTheme
+            };
         }
 
         public EmojiChatTheme ToEmoji()

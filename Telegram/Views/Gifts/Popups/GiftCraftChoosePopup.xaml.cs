@@ -77,7 +77,7 @@ namespace Telegram.Views.Gifts.Popups
         public GiftForResaleOrder Order => _order;
     }
 
-    public sealed partial class GiftCraftChoosePopup : ModalPopup, IResoldGiftsPopup
+    public sealed partial class GiftCraftChoosePopup : ModalPopup, IResoldGiftsPopup, IResoldGiftsDelegate
     {
         private readonly IClientService _clientService;
         private readonly INavigationService _navigationService;
@@ -139,8 +139,13 @@ namespace Telegram.Views.Gifts.Popups
             ShowHideSkeleton();
         }
 
-        public void UpdateItems(GiftsForResale gifts, bool updateFilters)
+        public void UpdateItems(ResoldGiftsCollection sender, GiftsForResale gifts, bool updateFilters)
         {
+            if (sender != _gifts)
+            {
+                return;
+            }
+
             if (updateFilters)
             {
                 if (gifts.Models.Count > 0)

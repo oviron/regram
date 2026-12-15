@@ -622,6 +622,7 @@ namespace Telegram.Controls.Messages
                 CreateIcon();
 
                 var presenter = ElementComposition.GetElementVisual(Presenter);
+                presenter.StopAnimation("Offset.X");
 
                 if (animate)
                 {
@@ -791,6 +792,9 @@ namespace Telegram.Controls.Messages
                 }
                 else
                 {
+                    // A key frame animation keeps drawing its last value until it is stopped: the
+                    // value inserted under it is stored, not shown, and the next animation starts from it.
+                    _props.StopAnimation("Progress");
                     _props.InsertScalar("Progress", selected ? 1.0F : 0.0F);
                 }
             }

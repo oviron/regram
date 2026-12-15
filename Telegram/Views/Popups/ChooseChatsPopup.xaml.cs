@@ -15,12 +15,14 @@ using Telegram.Common;
 using Telegram.Controls;
 using Telegram.Controls.Cells;
 using Telegram.Controls.Drawers;
+using Telegram.Controls.Gifts;
 using Telegram.Controls.Media;
 using Telegram.Controls.RichEditor;
 using Telegram.Controls.Views;
 using Telegram.Navigation;
 using Telegram.Navigation.Services;
 using Telegram.Services;
+using Telegram.Services.Calls;
 using Telegram.Td;
 using Telegram.Td.Api;
 using Telegram.ViewModels;
@@ -124,6 +126,21 @@ namespace Telegram.Views.Popups
             AllowSecretChats = false,
             AllowSelf = true,
             CanPostMessages = true,
+            CanInviteUsers = false,
+            CanShareContact = false,
+            Mode = ChooseChatsMode.Chats,
+            ShowMessages = false
+        };
+
+        public static readonly ChooseChatsOptions GiftRecipients = new()
+        {
+            AllowChannelChats = false,
+            AllowGroupChats = false,
+            AllowBotChats = false,
+            AllowUserChats = true,
+            AllowSecretChats = false,
+            AllowSelf = false,
+            CanPostMessages = false,
             CanInviteUsers = false,
             CanShareContact = false,
             Mode = ChooseChatsMode.Chats,
@@ -396,6 +413,121 @@ namespace Telegram.Views.Popups
         }
     }
 
+    public record ChooseChatsOptionsInviteToGroupCall : ChooseChatsOptions
+    {
+        private readonly VoipGroupCall _call;
+        private readonly long _userId;
+
+        public ChooseChatsOptionsInviteToGroupCall(VoipGroupCall call)
+            : this()
+        {
+            _call = call;
+        }
+
+        public ChooseChatsOptionsInviteToGroupCall(VoipCall call)
+            : this()
+        {
+            _userId = call.UserId;
+        }
+
+        private ChooseChatsOptionsInviteToGroupCall()
+        {
+            AllowChannelChats = false;
+            AllowGroupChats = false;
+            AllowBotChats = false;
+            AllowSecretChats = false;
+            AllowSelf = false;
+            Mode = ChooseChatsMode.Contacts;
+        }
+
+        public override bool Allow(IClientService clientService, Chat chat)
+        {
+            return chat.Type is ChatTypePrivate
+                && chat.Id != clientService.Options.TelegramServiceNotificationsChatId
+                && clientService.TryGetUser(chat, out User user)
+                && Allow(clientService, user);
+        }
+
+        public override bool Allow(IClientService clientService, User user)
+        {
+            return user.Type is UserTypeRegular
+                && user.Id != clientService.Options.MyId
+                && user.Id != _userId
+                && (_call == null || !_call.Participants.Contains(new MessageSenderUser(user.Id)))
+                && (_call == null || !_call.Invitations.IsCalling(user.Id));
+        }
+    }
+
+    /// <summary>
+    /// Members of the chat a video chat is bound to and, for who can add them there, anybody else.
+    /// </summary>
+    public record ChooseChatsOptionsInviteToVideoChat : ChooseChatsOptions
+    {
+        private readonly VoipGroupCall _call;
+        private readonly HashSet<long> _memberIds = new();
+
+        public ChooseChatsOptionsInviteToVideoChat(VoipGroupCall call)
+        {
+            _call = call;
+
+            CanAddMembers = call.Chat.CanInviteUsers(call.ClientService);
+
+            AllowChannelChats = false;
+            AllowGroupChats = false;
+            AllowBotChats = false;
+            AllowSecretChats = false;
+            AllowSelf = false;
+            Mode = ChooseChatsMode.Contacts;
+        }
+
+        public Chat Chat => _call.Chat;
+
+        public bool CanAddMembers { get; }
+
+        /// <summary>
+        /// Whether someone is known to be a member of the chat: in a large one, not everyone is.
+        /// </summary>
+        public bool IsMember(long userId)
+        {
+            return _memberIds.Contains(userId);
+        }
+
+        /// <summary>
+        /// Returns false for who was in the chat and isn't anymore.
+        /// </summary>
+        public bool AddMember(ChatMember member)
+        {
+            if (member.MemberId is MessageSenderUser user && member.Status
+                is ChatMemberStatusCreator { IsMember: true }
+                or ChatMemberStatusAdministrator
+                or ChatMemberStatusMember
+                or ChatMemberStatusRestricted { IsMember: true })
+            {
+                _memberIds.Add(user.UserId);
+                return true;
+            }
+
+            return false;
+        }
+
+        public override bool Allow(IClientService clientService, Chat chat)
+        {
+            return chat.Type is ChatTypePrivate
+                && chat.Id != clientService.Options.TelegramServiceNotificationsChatId
+                && clientService.TryGetUser(chat, out User user)
+                && Allow(clientService, user);
+        }
+
+        public override bool Allow(IClientService clientService, User user)
+        {
+            return user.Type is UserTypeRegular
+                && user.Id != clientService.Options.MyId
+                && (CanAddMembers || IsMember(user.Id))
+                && !_call.Participants.Contains(new MessageSenderUser(user.Id))
+                && !_call.Invitations.IsInvited(user.Id);
+        }
+    }
+
     public record ChooseChatsOptionsRequestChat : ChooseChatsOptions
     {
         public ChooseChatsOptionsRequestChat(ChooseChatsConfigurationRequestChat requestChat)
@@ -538,6 +670,151 @@ namespace Telegram.Views.Popups
 
     }
 
+    public partial class ChooseChatsConfigurationInviteToGroupCall : ChooseChatsConfiguration
+    {
+        private readonly VoipCallBase _call;
+
+        public ChooseChatsConfigurationInviteToGroupCall(VoipGroupCall call)
+        {
+            _call = call;
+        }
+
+        /// <summary>
+        /// For a private call, which becomes a group call with whoever is chosen.
+        /// </summary>
+        public ChooseChatsConfigurationInviteToGroupCall(VoipCall call)
+        {
+            _call = call;
+        }
+
+        public ChooseChatsOptions CreateOptions()
+        {
+            return _call is VoipGroupCall groupCall
+                ? new ChooseChatsOptionsInviteToGroupCall(groupCall)
+                : new ChooseChatsOptionsInviteToGroupCall(_call as VoipCall);
+        }
+
+        // The two parties of a private call take a place each.
+        public long MaxQuantity => Math.Max(0, _call.ClientService.Options.GroupCallParticipantCountMax - (_call is VoipGroupCall groupCall
+            ? groupCall.ParticipantCount + groupCall.Invitations.CallingCount
+            : 2));
+
+        public override bool CanBeSelected(ChooseChatsViewModel viewModel, Chat chat)
+        {
+            return viewModel.Options.Allow(viewModel.ClientService, chat);
+        }
+    }
+
+    public partial class ChooseChatsConfigurationInviteToVideoChat : ChooseChatsConfiguration
+    {
+        private bool _confirming;
+
+        public ChooseChatsConfigurationInviteToVideoChat(VoipGroupCall call)
+        {
+            Options = new ChooseChatsOptionsInviteToVideoChat(call);
+        }
+
+        public ChooseChatsOptionsInviteToVideoChat Options { get; }
+
+        /// <summary>
+        /// Everyone who was chosen, once the selection is confirmed.
+        /// </summary>
+        public IList<long> UserIds { get; private set; } = Array.Empty<long>();
+
+        /// <summary>
+        /// Who of them has to be added to the chat first.
+        /// </summary>
+        public IList<long> NonMemberIds { get; private set; } = Array.Empty<long>();
+
+        public override bool CanBeSelected(ChooseChatsViewModel viewModel, Chat chat)
+        {
+            return Options.Allow(viewModel.ClientService, chat);
+        }
+
+        public override async Task<ModalPopupResult> ConfirmSelectionAsync(ChooseChatsViewModel viewModel, IList<Chat> chats)
+        {
+            // The button stays enabled while the server is asked who is a member.
+            if (_confirming)
+            {
+                return ModalPopupResult.None;
+            }
+
+            _confirming = true;
+
+            var result = await ConfirmMembersAsync(viewModel, chats);
+
+            _confirming = false;
+            return result;
+        }
+
+        private async Task<ModalPopupResult> ConfirmMembersAsync(ChooseChatsViewModel viewModel, IList<Chat> chats)
+        {
+            var users = new List<User>();
+
+            foreach (var chat in chats)
+            {
+                if (viewModel.ClientService.TryGetUser(chat, out User user))
+                {
+                    users.Add(user);
+                }
+            }
+
+            var nonMembers = await GetNonMembersAsync(viewModel.ClientService, users);
+
+            UserIds = users.Select(x => x.Id).ToList();
+            NonMemberIds = nonMembers.Select(x => x.Id).ToList();
+
+            if (nonMembers.Count == 0)
+            {
+                return ModalPopupResult.Primary;
+            }
+
+            var title = nonMembers.Count == 1
+                ? Strings.VoipGroupAddMemberTitle
+                : Locale.Declension(Strings.R.AddManyMembersAlertTitle, nonMembers.Count);
+
+            string message;
+
+            if (nonMembers.Count == 1)
+            {
+                message = string.Format(Strings.VoipGroupAddMemberText, nonMembers[0].FullName(), Options.Chat.Title);
+            }
+            else if (nonMembers.Count <= 5)
+            {
+                message = string.Format(Strings.AddMembersAlertNamesText, string.Join(", ", nonMembers.Select(x => x.FullName())), Options.Chat.Title);
+            }
+            else
+            {
+                message = Locale.Declension(Strings.R.AddManyMembersAlertNamesText, nonMembers.Count, Options.Chat.Title);
+            }
+
+            return await viewModel.ShowPopupAsync(message, title, Strings.Add, Strings.Cancel, requestedTheme: ElementTheme.Dark);
+        }
+
+        private async Task<IList<User>> GetNonMembersAsync(IClientService clientService, IList<User> users)
+        {
+            if (!Options.CanAddMembers)
+            {
+                return Array.Empty<User>();
+            }
+
+            var unknown = users.Where(x => !Options.IsMember(x.Id)).ToList();
+            var nonMembers = new List<User>();
+
+            var responses = await Task.WhenAll(unknown.Select(x => clientService.SendAsync(new GetChatMember(Options.Chat.Id, new MessageSenderUser(x.Id)))));
+
+            for (int i = 0; i < responses.Length; i++)
+            {
+                if (responses[i] is not ChatMember member || !Options.AddMember(member))
+                {
+                    nonMembers.Add(unknown[i]);
+                }
+            }
+
+            return nonMembers;
+        }
+    }
+
     public partial class ChooseChatsConfigurationBotAddToChannel : ChooseChatsConfiguration
     {
         public ChooseChatsConfigurationBotAddToChannel(long botUserId, ChatAdministratorRights administratorRights)
@@ -560,9 +837,33 @@ namespace Telegram.Views.Popups
             IsRtmpStream = isRtmpStream;
         }
 
+        /// <param name="inviteLink">The link to the chat, for a private one, or null for the link to the call.</param>
+        public ChooseChatsConfigurationGroupCall(VoipGroupCall call, string inviteLink)
+        {
+            GroupCallId = call.Id;
+            IsRtmpStream = call.IsRtmpStream;
+            IsChannel = call.IsChannel;
+            InviteLink = inviteLink;
+
+            // Otherwise whoever joins can speak, with either link.
+            CanChooseSelfUnmute = inviteLink == null && call.CanBeManaged && call.MuteNewParticipants;
+            CanSelfUnmute = CanChooseSelfUnmute;
+        }
+
         public int GroupCallId { get; }
 
         public bool IsRtmpStream { get; }
+
+        public bool IsChannel { get; }
+
+        public string InviteLink { get; }
+
+        public bool CanChooseSelfUnmute { get; }
+
+        /// <summary>
+        /// Whether the link lets who joins with it speak without having to be allowed.
+        /// </summary>
+        public bool CanSelfUnmute { get; set; }
 
         public override int NumberOfSentMessages => 1;
     }
@@ -1143,7 +1444,6 @@ namespace Telegram.Views.Popups
             PrimaryButtonText = Strings.Send;
             SecondaryButtonText = Strings.Close;
 
-            CaptionInput.CustomEmoji = CustomEmoji;
         }
 
         [Obsolete]
@@ -1223,6 +1523,18 @@ namespace Telegram.Views.Popups
                 button.Click += MoveToMyGifts_Click;
                 Header = button;
             }
+            else if (ViewModel.Configuration is ChooseChatsConfigurationGroupCall { CanChooseSelfUnmute: true } groupCall)
+            {
+                var checkBox = new CheckBox
+                {
+                    Content = Strings.VoipGroupInviteCanSpeak,
+                    IsChecked = groupCall.CanSelfUnmute,
+                    Margin = new Thickness(24, 0, 24, 0)
+                };
+
+                checkBox.Click += CanSelfUnmute_Click;
+                Header = checkBox;
+            }
 
             if (ViewModel.Configuration is ChooseChatsConfigurationShareOperation
                 && LifetimeService.Current.Count > 1
@@ -1268,6 +1580,14 @@ namespace Telegram.Views.Popups
             {
                 Hide();
                 _ = GiftOnChainHelper.DepositAsync(ViewModel.ClientService, ViewModel.NavigationService, depositGift.Gift, new MessageSenderUser(ViewModel.ClientService.Options.MyId));
+            }
+        }
+
+        private void CanSelfUnmute_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is CheckBox checkBox && ViewModel.Configuration is ChooseChatsConfigurationGroupCall groupCall)
+            {
+                groupCall.CanSelfUnmute = checkBox.IsChecked is true;
             }
         }
 
@@ -1414,6 +1734,81 @@ namespace Telegram.Views.Popups
             }
 
             return popup.ViewModel.SelectedItems.FirstOrDefault();
+        }
+
+        /// <summary>
+        /// Picks the user to send a gift to, with today's birthdays and the frequent contacts ahead of the other chats,
+        /// and the current user first of all if <paramref name="allowSelf"/>.
+        /// </summary>
+        public static async Task<Chat> PickGiftRecipientAsync(IClientService clientService, INavigationService navigationService, string title, bool allowSelf = false)
+        {
+            var options = ChooseChatsOptions.GiftRecipients;
+            var listed = new HashSet<long>();
+
+            Chat self = null;
+            if (allowSelf)
+            {
+                self = await clientService.GetChatFromMessageSenderAsync(clientService.MyId);
+            }
+
+            var birthdays = new List<Chat>();
+            var today = DateTime.Now;
+
+            // TDLib's close birthdays span a few days around today.
+            foreach (var item in clientService.CloseBirthdayUsers)
+            {
+                if (item.Birthdate.Day != today.Day || item.Birthdate.Month != today.Month)
+                {
+                    continue;
+                }
+
+                var chat = await clientService.GetChatFromMessageSenderAsync(new MessageSenderUser(item.UserId));
+                if (chat != null && options.Allow(clientService, chat) && listed.Add(chat.Id))
+                {
+                    birthdays.Add(chat);
+                }
+            }
+
+            var frequent = new List<Chat>();
+
+            // The header is not virtualized, hence the low limit.
+            var response = await clientService.SendAsync(new GetTopChats(new TopChatCategoryUsers(), 10));
+            if (response is Td.Api.Chats chats)
+            {
+                foreach (var chat in clientService.GetChats(chats.ChatIds))
+                {
+                    if (options.Allow(clientService, chat) && listed.Add(chat.Id))
+                    {
+                        frequent.Add(chat);
+                    }
+                }
+            }
+
+            var popup = Create(navigationService, title);
+
+            if (self == null && listed.Count == 0)
+            {
+                return await popup.PickSingleAsync(navigationService, options);
+            }
+
+            var header = new GiftRecipientsView(clientService, self, birthdays, frequent);
+
+            popup.ViewModel.HeaderChatIds = listed;
+            popup.Header = header;
+
+            header.RecipientClick += popup.OnRecipientClick;
+            var selected = await popup.PickSingleAsync(navigationService, options);
+            header.RecipientClick -= popup.OnRecipientClick;
+
+            return selected;
+        }
+
+        private async Task<Chat> PickSingleAsync(INavigationService navigationService, ChooseChatsOptions options)
+        {
+            var confirm = await PickAsync(navigationService.XamlRoot, Array.Empty<long>(), options, ListViewSelectionMode.None);
+            return confirm == ModalPopupResult.Primary
+                ? ViewModel.SelectedItems.FirstOrDefault()
+                : null;
         }
 
         public static async Task<User> PickUserAsync(IClientService clientService, INavigationService navigationService, string title, bool contact)
@@ -1654,7 +2049,7 @@ namespace Telegram.Views.Popups
         {
             if (args.ItemContainer == null)
             {
-                args.ItemContainer = new MultipleListViewItem(sender, false);
+                args.ItemContainer = new MultipleListViewItem(sender);
                 args.ItemContainer.Style = sender.ItemContainerStyle;
                 args.ItemContainer.ContentTemplate = sender.ItemTemplate;
             }
@@ -1965,7 +2360,9 @@ namespace Telegram.Views.Popups
             {
                 ChooseChatsConfigurationRequestUsers requestUsers => requestUsers.MaxQuantity,
                 ChooseChatsConfigurationInviteToBot => ChooseChatsConfigurationInviteToBot.MaxQuantity,
-                ChooseChatsConfigurationCreateGroupCall => ViewModel.ClientService.Options.GroupCallParticipantCountMax,
+                // Less the current user, who takes a place as well.
+                ChooseChatsConfigurationCreateGroupCall => ViewModel.ClientService.Options.GroupCallParticipantCountMax - 1,
+                ChooseChatsConfigurationInviteToGroupCall inviteToGroupCall => inviteToGroupCall.MaxQuantity,
                 _ => int.MaxValue
             };
             var maxExceeded = ChatsPanel.SelectedItems.Count > maxQuantity;
@@ -2013,6 +2410,11 @@ namespace Telegram.Views.Popups
         private void List_ItemClick(object sender, ItemClickEventArgs e)
         {
             ItemClick(e.ClickedItem as Chat, true);
+        }
+
+        private void OnRecipientClick(object sender, Chat chat)
+        {
+            ItemClick(chat, true);
         }
 
         private async void ListView_ItemClick(object sender, ItemClickEventArgs e)
@@ -2191,7 +2593,7 @@ namespace Telegram.Views.Popups
             }
 
             var focused = FocusManagerEx.TryGetFocusedElement(XamlRoot);
-            if (focused is TextBox or RichEditBox or RichEditorView or Button or MenuFlyoutItem)
+            if (focused is TextBox or RichEditorView or Button or MenuFlyoutItem)
             {
                 return;
             }
@@ -2205,7 +2607,7 @@ namespace Telegram.Views.Popups
 
         private void OnCharacterReceived(UIElement sender, CharacterReceivedRoutedEventArgs args)
         {
-            if (args.OriginalSource is TextBox or RichEditBox or RichEditorView or Button or MenuFlyoutItem)
+            if (args.OriginalSource is TextBox or RichEditorView or Button or MenuFlyoutItem)
             {
                 return;
             }

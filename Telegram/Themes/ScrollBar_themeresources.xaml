@@ -746,10 +746,9 @@
                                 </Rectangle>
                             </ControlTemplate>
                         </Grid.Resources>
-                        <!-- TODO: would be great, but it may have given issues -->
-                        <!--<VisualStateManager.CustomVisualStateManager>
+                        <VisualStateManager.CustomVisualStateManager>
                             <controls:ScrollBarManager />
-                        </VisualStateManager.CustomVisualStateManager>-->
+                        </VisualStateManager.CustomVisualStateManager>
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />

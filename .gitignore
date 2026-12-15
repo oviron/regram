@@ -289,10 +289,7 @@ _Pvt_Extensions
 # vcpkg manifest mode installs here
 /vcpkg_installed/
 
-# Prebuilt tlottie staticlibs. They live under lib/<arch>/, which the generic x64//ARM64/ build
-# output rules above would otherwise swallow.
-!/Libraries/tlottie/lib/x64/
-!/Libraries/tlottie/lib/ARM64/
+/Telegram.Rust/target/
 
 # Markdown is not committed here, and nor is anything in notes/: notes go to a separate private
 # repository. Ignoring a file does not untrack it, so the public docs already in the repository

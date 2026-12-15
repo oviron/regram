@@ -479,22 +479,20 @@ namespace Telegram.Common
 
         private static string[] _builtinBinaries = new[]
         {
-            "avcodec-61",
-            "avformat-61",
-            "avutil-59",
+            "avcodec-62",
+            "avformat-62",
+            "avutil-60",
             "clrcompression",
             "dav1d",
             "jpeg62",
-            "libcrypto-3-x64",
-            "libssl-3-x64",
             "libyuv",
             "lz4",
             "Microsoft.Graphics.Canvas",
             "Microsoft.Web.WebView2.Core",
             "ogg",
             "opus",
-            "swresample-5",
-            "swscale-8",
+            "swresample-6",
+            "swscale-9",
             "tdjson",
             "Telegram",
             "Telegram.Native.Calls",
@@ -809,6 +807,7 @@ namespace Telegram.Common
                 case "パラメーターが間違っています。":
                 case "参数错误。":
                 case "參數錯誤。":
+                case "Parametr není správný.":
                     return "The parameter is incorrect.";
 
                 case "Geçersiz işaretçi":
@@ -897,6 +896,7 @@ namespace Telegram.Common
 
                 // TODO: sligthly different case for async but we use the same english string
                 case "Сбой при удаленном вызове процедуры. Вызов не произведен.":
+                case "远程过程调用失败。":
                     return "The remote procedure call failed.";
 
                 case "Aucun composant installé n’a été détecté.":
@@ -969,6 +969,7 @@ namespace Telegram.Common
 
                 case "%1 не является приложением Win32.":
                 case "%1 n’est pas une application Win32 valide.":
+                case "%1 geçerli bir Win32 uygulaması değil.":
                     return "%1 is not a valid Win32 application.";
 
                 case "Il gruppo o la risorsa non si trova nello stato appropriato per eseguire l'operazione richiesta.":
@@ -1056,6 +1057,7 @@ namespace Telegram.Common
                 case "El administrador de estados no pudo consultar la configuración.":
                 case "Falha do Gerenciador de Estado ao consultar a configuração.":
                 case "Fehler beim Abfragen der Einstellung.":
+                case "Le gestionnaire d’états n’a pas pu interroger le paramètre.":
                     return "State Manager failed to query the setting.";
 
                 case "Le processus ne peut pas accéder au fichier car ce fichier est utilisé par un autre processus.":
@@ -1096,6 +1098,7 @@ namespace Telegram.Common
 
                 case "La operación intentó tener acceso a datos fuera del rango válido":
                 case "Tentativo di accesso a dati esterni all'intervallo di validità":
+                case "Операция выполнила попытку доступа к данным вне допустимого диапазона":
                     return "The operation attempted to access data outside the valid range";
 
                 case "Cette interface n’est pas prise en charge":
@@ -1131,11 +1134,29 @@ namespace Telegram.Common
                 case "内存资源不足，无法完成此操作。":
                 case "Za mało zasobów pamięci, aby można było zakończyć tę operację.":
                 case "K dokončení této operace není dost paměťových prostředků.":
+                case "Nincs elegendő memória-erőforrás a művelet végrehajtásához.":
                     return "Not enough memory resources are available to complete this operation.";
 
                 case "{A composição de Área de Trabalho está desabilitada} Não foi possível concluir a operação porque essa composição está desabilitada.":
                 case "{Композиция рабочего стола отключена} Не удалось выполнить операцию, так как композиция рабочего стола отключена.":
                     return "{Desktop composition is disabled} The operation could not be completed because desktop composition is disabled.";
+
+                case "Неверный дескриптор.":
+                    return "The handle is invalid.";
+
+                case "Le gestionnaire d’états n’a pas pu écrire le paramètre.":
+                    return "State Manager failed to write the setting.";
+
+                case "El objeto no se encontraba en el estado correcto para procesar el método.":
+                case "Obiekt nie był w prawidłowym stanie do przetworzenia metody.":
+                case "Объект находился в состоянии, недопустимом для обработки метода.":
+                    return "The object was not in the correct state to process the method.";
+
+                case "Сканеру геометрии не удалось обработать данные.":
+                    return "The geometry scanner failed to process the data.";
+
+                case "Произошла ошибка представления, которая, возможно, исправима. Вызывающий объект должен повторно создать и прорисовать весь кадр, а затем повторить попытку представления.":
+                    return "There has been a presentation error that may be recoverable. The caller needs to recreate, rerender the entire frame, and reattempt present.";
 
                 default:
                     return text;

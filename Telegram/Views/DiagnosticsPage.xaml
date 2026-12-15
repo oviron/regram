@@ -44,23 +44,12 @@
                         </controls:SettingsButton.Badge>
                     </controls:SettingsButton>
 
-                    <controls:SettingsButton Content="Native Text Input (restart)">
-                        <controls:SettingsButton.Badge>
-                            <controls:SettingsComboBox ItemsSource="{x:Bind ViewModel.NativeTextInputOptions}"
-                                                       SelectedIndex="{x:Bind ViewModel.NativeTextInput, Mode=TwoWay}" />
-                        </controls:SettingsButton.Badge>
-                    </controls:SettingsButton>
-
                     <CheckBox IsChecked="{x:Bind services:AppSettings.Diagnostics.EditorMeter, Mode=TwoWay}"
                               Content="Editor Meter (Ctrl+Alt+Shift+M in an Editor)"
                               Style="{StaticResource SettingsCheckBoxStyle}" />
 
                     <CheckBox IsChecked="{x:Bind services:AppSettings.Diagnostics.AnalyzerTextLayout, Mode=TwoWay}"
                               Content="Analyzer Text Layout in Editors (restart)"
-                              Style="{StaticResource SettingsCheckBoxStyle}" />
-
-                    <CheckBox IsChecked="{x:Bind ViewModel.LegacyScrollBars, Mode=TwoWay}"
-                              Content="Legacy ScrollBar Style"
                               Style="{StaticResource SettingsCheckBoxStyle}" />
 
                     <CheckBox IsChecked="{x:Bind services:AppSettings.Diagnostics.ShowMemoryUsage, Mode=TwoWay}"
@@ -99,6 +88,11 @@
                               Content="Disable Package Manager"
                               Style="{StaticResource SettingsCheckBoxStyle}" />
 
+                    <CheckBox IsChecked="{x:Bind services:AppSettings.Diagnostics.LayoutCycleTracing, Mode=TwoWay}"
+                              Visibility="{x:Bind ViewModel.CanTraceLayoutCycles}"
+                              Content="Trace Layout Cycles"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+
                     <CheckBox IsChecked="{x:Bind ViewModel.PreferIpv6, Mode=TwoWay}"
                               Content="{CustomResource ConnectWithIPv6}"
                               Style="{StaticResource SettingsCheckBoxStyle}" />
@@ -129,10 +123,6 @@
 
                     <CheckBox IsChecked="{x:Bind services:AppSettings.Diagnostics.AlbumPreloadDebug, Mode=TwoWay}"
                               Content="Album Preload Debug"
-                              Style="{StaticResource SettingsCheckBoxStyle}" />
-
-                    <CheckBox IsChecked="{x:Bind services:AppSettings.Diagnostics.ConnectedAnimationsDebug, Mode=TwoWay}"
-                              Content="Connected Animations Debug"
                               Style="{StaticResource SettingsCheckBoxStyle}" />
 
                     <CheckBox IsChecked="{x:Bind services:AppSettings.Diagnostics.DirectTextDebug, Mode=TwoWay}"

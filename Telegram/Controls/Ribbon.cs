@@ -29,6 +29,9 @@ namespace Telegram.Controls
         protected override void OnApplyTemplate()
         {
             this.RegisterPropertyChangedCallback(ForegroundProperty, OnForegroundChanged, ref _foregroundToken);
+
+            // Text set in XAML creates the brush before the style gives the control its foreground.
+            UpdateForeground();
         }
 
         protected override void OnLoaded()
@@ -43,7 +46,12 @@ namespace Telegram.Controls
 
         private void OnForegroundChanged(DependencyObject sender, DependencyProperty dp)
         {
-            _foregroundBrush?.PropertyChanged(Background as SolidColorBrush, IsConnected);
+            UpdateForeground();
+        }
+
+        private void UpdateForeground()
+        {
+            _foregroundBrush?.PropertyChanged(Foreground as SolidColorBrush, IsConnected);
         }
 
         #region Text
@@ -64,7 +72,7 @@ namespace Telegram.Controls
 
         private void OnTextChanged(string newValue)
         {
-            _foregroundBrush = new CompositionColorSource(Foreground, IsConnected);
+            _foregroundBrush ??= new CompositionColorSource(Foreground, IsConnected);
 
             var path = Direct2D.Current.GetTextOutline(newValue, "Segoe UI", 500, 12, 64, out Vector2 size);
             var geometry = BootStrapper.Current.Compositor.CreatePathGeometry(path);

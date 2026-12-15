@@ -19,9 +19,15 @@
 [submodule "Libraries/tdlib"]
 	path = Libraries/tdlib
 	url = https://github.com/tdlib/td.git
-[submodule "Libraries/MicroTeX"]
-	path = Libraries/MicroTeX
-	url = https://github.com/desktop-app/MicroTeX.git
+[submodule "Libraries/tmath"]
+	path = Libraries/tmath
+	url = https://github.com/desktop-app/tmath.git
+[submodule "Libraries/tlottie"]
+	path = Libraries/tlottie
+	url = https://github.com/dkaraush/tlottie.git
+[submodule "Libraries/wallet-engine"]
+	path = Libraries/wallet-engine
+	url = https://github.com/i582/wallet-engine.git
 [submodule "Libraries/gzip-hpp"]
 	path = Libraries/gzip-hpp
 	url = https://github.com/mapbox/gzip-hpp.git

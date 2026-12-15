@@ -6,26 +6,24 @@
 #include "Highlight/SyntaxToken.g.cpp"
 #endif
 
-#include <sstream>
-#include <fstream>
-
-#include "TokenList.h"
+#include <memory>
+#include <vector>
 
 namespace winrt::Telegram::Native::Highlight::implementation
 {
-    SyntaxToken::SyntaxToken(const Syntax& syntax)
-        : m_type(winrt::to_hstring(syntax.type()))
-        , m_alias(winrt::to_hstring(syntax.alias()))
-        , m_children(Wrap(syntax.begin(), syntax.end()))
+    namespace
     {
+        std::string_view ToView(const prisma_str& value)
+        {
+            return { value.data, value.length };
+        }
     }
 
-    SyntaxToken::SyntaxToken(const std::string& type, const std::string& alias, TokenList&& children)
-        : m_type(winrt::to_hstring(type))
-        , m_alias(winrt::to_hstring(alias))
-        , m_children(Wrap(children.begin(), children.end()))
+    SyntaxToken::SyntaxToken(hstring type, hstring alias, IVector<winrt::Telegram::Native::Highlight::Token> children)
+        : m_type(type)
+        , m_alias(alias)
+        , m_children(children)
     {
-
     }
 
     hstring SyntaxToken::Type()
@@ -61,119 +59,119 @@ namespace winrt::Telegram::Native::Highlight::implementation
         co_return tokens;
     }
 
-    bool SyntaxToken::m_initialize = true;
-    std::mutex SyntaxToken::m_initializeLock;
-    std::shared_ptr<SyntaxHighlighter> SyntaxToken::m_highlighter;
-
-    inline std::string DecompressFromFile(winrt::hstring filePath)
+    const prisma_highlighter* SyntaxToken::Highlighter()
     {
-        FILE* file;
-        _wfopen_s(&file, filePath.c_str(), L"rb");
-        if (file == NULL)
-        {
-            return "";
-        }
+        static const prisma_highlighter* highlighter = []() -> const prisma_highlighter*
+            {
+                FILE* file;
+                _wfopen_s(&file, L"Assets\\grammars.dat", L"rb");
+                if (file == NULL)
+                {
+                    return nullptr;
+                }
 
-        fseek(file, 0, SEEK_END);
-        size_t length = ftell(file);
-        fseek(file, 0, SEEK_SET);
-        char* buffer = (char*)malloc(length);
-        fread(buffer, 1, length, file);
-        fclose(file);
+                fseek(file, 0, SEEK_END);
+                std::vector<uint8_t> grammars(ftell(file));
+                fseek(file, 0, SEEK_SET);
+                const size_t length = fread(grammars.data(), 1, grammars.size(), file);
+                fclose(file);
 
-        std::string data;
+                return prisma_highlighter_new(grammars.data(), length);
+            }();
 
-        //bool compressed = gzip::is_compressed(buffer, length);
-        //if (compressed)
-        //{
-        //    data = gzip::decompress(buffer, length);
-        //}
-        //else
-        {
-            data = std::string(buffer, length);
-        }
-
-        free(buffer);
-        return data;
-    }
-
-    void SyntaxToken::Initialize()
-    {
-        std::lock_guard const guard(m_initializeLock);
-
-        if (m_initialize)
-        {
-            m_initialize = false;
-
-            auto grammars = DecompressFromFile(L"Assets\\grammars.dat");
-            m_highlighter = std::make_shared<SyntaxHighlighter>(grammars);
-        }
+        return highlighter;
     }
 
     IVector<winrt::Telegram::Native::Highlight::SyntaxLanguage> SyntaxToken::Languages()
     {
-        Initialize();
-
-        auto languages = winrt::single_threaded_vector<winrt::Telegram::Native::Highlight::SyntaxLanguage>();
-
-        for (const auto& group : m_highlighter->languageGroups())
+        struct Group
         {
+            prisma_language language;
             std::vector<hstring> aliases;
-            aliases.reserve(group.aliases.size());
+        };
 
-            for (const auto& alias : group.aliases)
+        const auto highlighter = Highlighter();
+        const size_t count = highlighter != nullptr ? prisma_language_count(highlighter) : 0;
+
+        std::vector<Group> groups;
+
+        // Where the group of each language is in the list above.
+        std::vector<size_t> positions(count);
+
+        for (size_t i = 0; i < count; i++)
+        {
+            prisma_language language;
+            prisma_language_at(highlighter, i, &language);
+
+            if (language.group == i)
             {
-                aliases.push_back(winrt::to_hstring(alias));
+                positions[i] = groups.size();
+                groups.push_back({ language, {} });
             }
-
-            languages.Append(winrt::make<SyntaxLanguage>(winrt::to_hstring(group.id), winrt::to_hstring(group.name), winrt::single_threaded_vector<hstring>(std::move(aliases)).GetView()));
+            else
+            {
+                groups[positions[language.group]].aliases.push_back(winrt::to_hstring(ToView(language.name)));
+            }
         }
 
-        return languages;
+        std::vector<winrt::Telegram::Native::Highlight::SyntaxLanguage> languages;
+        languages.reserve(groups.size());
+
+        for (auto& group : groups)
+        {
+            languages.push_back(winrt::make<SyntaxLanguage>(winrt::to_hstring(ToView(group.language.name)), winrt::to_hstring(ToView(group.language.display_name)), winrt::single_threaded_vector<hstring>(std::move(group.aliases)).GetView()));
+        }
+
+        return winrt::single_threaded_vector<winrt::Telegram::Native::Highlight::SyntaxLanguage>(std::move(languages));
     }
 
     hstring SyntaxToken::GetLanguageName(hstring languageCode)
     {
-        Initialize();
-        return winrt::to_hstring(m_highlighter->languageName(winrt::to_string(languageCode)));
+        const auto highlighter = Highlighter();
+        if (highlighter == nullptr)
+        {
+            return languageCode;
+        }
+
+        const auto language = winrt::to_string(languageCode);
+        return winrt::to_hstring(ToView(prisma_language_name(highlighter, language.data(), language.size())));
     }
 
     winrt::Telegram::Native::Highlight::SyntaxToken SyntaxToken::Tokenize(hstring language, hstring coddiri)
     {
-        Initialize();
+        const auto highlighter = Highlighter();
+        if (highlighter == nullptr)
+        {
+            auto children = winrt::single_threaded_vector<winrt::Telegram::Native::Highlight::Token>({ winrt::make<TextToken>(coddiri) });
+            return winrt::make<SyntaxToken>(language, L"alias", children);
+        }
 
-        std::lock_guard const guard(m_initializeLock);
+        const auto text = winrt::to_string(coddiri);
+        const auto name = winrt::to_string(language);
 
-        std::string hcode = winrt::to_string(coddiri);
-        std::string hlanguage = winrt::to_string(language);
+        const std::unique_ptr<prisma_tokens, decltype(&prisma_tokens_free)> tokens(prisma_tokenize(highlighter, text.data(), text.size(), name.data(), name.size()), &prisma_tokens_free);
 
-        auto tokens = m_highlighter->tokenize(hcode, hlanguage);
-
-        auto wrapped = winrt::make_self<SyntaxToken>(hlanguage, "alias", std::move(tokens));
-        return wrapped.as<winrt::Telegram::Native::Highlight::SyntaxToken>();
+        return winrt::make<SyntaxToken>(language, L"alias", Wrap(prisma_tokens_data(tokens.get()), 0, prisma_tokens_count(tokens.get()), text));
     }
 
-    IVector<winrt::Telegram::Native::Highlight::Token> SyntaxToken::Wrap(TokenList::ConstIterator begin, TokenList::ConstIterator end)
+    IVector<winrt::Telegram::Native::Highlight::Token> SyntaxToken::Wrap(const prisma_token* tokens, size_t begin, size_t end, std::string_view text)
     {
-        auto children = winrt::single_threaded_vector<winrt::Telegram::Native::Highlight::Token>();
+        std::vector<winrt::Telegram::Native::Highlight::Token> children;
 
-        for (auto it = begin; it != end; ++it)
+        for (size_t i = begin; i < end; i = tokens[i].end)
         {
-            auto& node = *it;
-            if (node.isSyntax())
+            const auto& token = tokens[i];
+
+            if (token.type.data != nullptr)
             {
-                const auto& child = dynamic_cast<const Syntax&>(node);
-                auto wrapped = winrt::make_self<SyntaxToken>(child);
-                children.Append(wrapped.as<winrt::Telegram::Native::Highlight::SyntaxToken>());
+                children.push_back(winrt::make<SyntaxToken>(winrt::to_hstring(ToView(token.type)), winrt::to_hstring(ToView(token.alias)), Wrap(tokens, i + 1, token.end, text)));
             }
             else
             {
-                const auto& child = dynamic_cast<const Text&>(node);
-                auto wrapped = winrt::make_self<winrt::Telegram::Native::Highlight::implementation::TextToken>(child);
-                children.Append(wrapped.as<winrt::Telegram::Native::Highlight::TextToken>());
+                children.push_back(winrt::make<TextToken>(winrt::to_hstring(text.substr(token.start, token.length))));
             }
         }
 
-        return children;
+        return winrt::single_threaded_vector<winrt::Telegram::Native::Highlight::Token>(std::move(children));
     }
 }

@@ -66,6 +66,11 @@ namespace Telegram.Controls
             }
 
             var window = WindowContext.ForXamlRoot(XamlRoot);
+            if (window == null)
+            {
+                Logger.Error($"No window, XamlRoot: {XamlRoot != null}, IsLoaded: {IsLoaded}, page: {page != null}");
+            }
+
             window.RaiseBackRequested();
         }
     }

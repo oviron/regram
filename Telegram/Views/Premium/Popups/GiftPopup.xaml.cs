@@ -361,10 +361,25 @@ namespace Telegram.Views.Premium.Popups
 
             if (e.ClickedItem is ReceivedGift receivedGift)
             {
-                if (await TransferGiftPopup.ConfirmTransferAsync(_clientService, _navigationService, receivedGift, _chat))
+                var chat = _chat;
+                if (chat == null && _receiverId is MessageSenderUser receiver)
+                {
+                    // There is no chat with a user until something creates one.
+                    var response = await _clientService.SendAsync(new CreatePrivateChat(receiver.UserId, false));
+                    if (response is Error error)
+                    {
+                        ToastPopup.ShowError(XamlRoot, error);
+                        return;
+                    }
+
+                    chat = response as Chat;
+                }
+
+                var confirmed = await TransferGiftPopup.ConfirmTransferAsync(_clientService, _navigationService, receivedGift, chat);
+                if (confirmed)
                 {
                     Hide();
-                    await TransferGiftPopup.TransferAsync(_clientService, _navigationService, receivedGift, _chat);
+                    await TransferGiftPopup.TransferAsync(_clientService, _navigationService, receivedGift, chat);
                 }
 
                 return;

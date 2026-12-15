@@ -45,8 +45,8 @@ $target_list = SplitList $target @('uwp', 'windows') "target"
 
 $td_root = Resolve-Path "../tdlib"
 
-# TDLib and the app share one manifest, so that openssl and zlib cannot drift between the
-# tdjson.dll we ship and the copies the app links against.
+# TDLib and the app share one manifest: tdjson.dll links the zlib the app ships, and the BoringSSL
+# inside its webrtc.lib.
 $manifest_root = Resolve-Path "../.."
 
 function CheckLastExitCode {
@@ -167,6 +167,13 @@ function config {
       # Trailing backslashes are trimmed: cmake.exe parses \" as an escaped quote, and MSBuild hands
       # directory properties back with one.
       $installed_root = $vcpkg.VcpkgInstalledDir.TrimEnd('\')
+      # Given OPENSSL_FOUND, TDLib does not search for OpenSSL and takes these paths as they are.
+      $triplet_root = "$installed_root/$($vcpkg.TelegramVcpkgTriplet)".Replace('\', '/')
+      $ssl = @(
+        "-DOPENSSL_FOUND=ON",
+        "-DOPENSSL_INCLUDE_DIR=$triplet_root/include/third_party/boringssl/src/include",
+        "-DOPENSSL_CRYPTO_LIBRARY=$triplet_root/lib/webrtc.lib",
+        "-DOPENSSL_SSL_LIBRARY=$triplet_root/lib/webrtc.lib")
       # A system name given explicitly is what makes CMake treat the build as a cross-compile, and
       # only then does TDLib take the sources the prepare step generated: otherwise it builds its
       # generators for the target and runs them, which an ARM64 build on an x64 host cannot do.
@@ -190,7 +197,7 @@ function config {
       if ($target -eq "windows") {
         $link += " /LTCG"
       }
-      cmake -A $arch @system @tuning $link -DCMAKE_TOOLCHAIN_FILE="$vcpkg_cmake" -DVCPKG_MANIFEST_DIR="$manifest_root" -DVCPKG_INSTALLED_DIR="$installed_root" -DVCPKG_TARGET_TRIPLET="$($vcpkg.TelegramVcpkgTriplet)" -DTD_ENABLE_MULTI_PROCESSOR_COMPILATION=ON -DTD_ENABLE_PCH=ON "$td_root"
+      cmake -A $arch @system @tuning @ssl $link -DCMAKE_TOOLCHAIN_FILE="$vcpkg_cmake" -DVCPKG_MANIFEST_DIR="$manifest_root" -DVCPKG_INSTALLED_DIR="$installed_root" -DVCPKG_TARGET_TRIPLET="$($vcpkg.TelegramVcpkgTriplet)" -DTD_ENABLE_MULTI_PROCESSOR_COMPILATION=ON -DTD_ENABLE_PCH=ON "$td_root"
       CheckLastExitCode
       cd ..
     }
@@ -222,7 +229,7 @@ function export {
       Remove-Item $folder -Force -Recurse -ErrorAction SilentlyContinue
       New-Item -ItemType Directory -Force -Path $folder
 
-      cp build-$target/${arch}/RelWithDebInfo/* -include "SSLEAY*","LIBEAY*","libcrypto*","libssl*","zlib*","tdjson.pdb","tdjson.dll" $folder
+      cp build-$target/${arch}/RelWithDebInfo/* -include "zlib*","tdjson.pdb","tdjson.dll" $folder
     }
   }
 }

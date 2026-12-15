@@ -8,6 +8,7 @@
                      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                      mc:Ignorable="d"
                      PrimaryButtonClick="ContentDialog_PrimaryButtonClick"
+                     Closed="OnClosed"
                      VerticalContentAlignment="Stretch"
                      Padding="24,24,24,0">
 
@@ -31,25 +32,10 @@
                  Grid.Row="1" />
 
         <Grid Grid.Row="1">
-            <controls:IdentityIcon x:Name="Identity"
-                                   Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
-                                   HorizontalAlignment="Left"
-                                   VerticalAlignment="Center"
-                                   Margin="12,0" />
-            <Grid x:Name="IconRoot"
-                  VerticalAlignment="Center"
-                  Margin="12,0">
-                <Path x:Name="IconPath"
-                      Data="M18 10C18 5.58172 14.4183 2 10 2C5.58172 2 2 5.58172 2 10L2.00738 10.3463L2.03275 10.7283C2.12433 11.7422 2.4066 12.7186 2.86169 13.6153L2.925 13.735L2.01493 17.3787L2.00114 17.4624L2.00131 17.5438C2.02622 17.8369 2.31127 18.0625 2.62109 17.9851L6.266 17.075L6.38669 17.1393C7.49591 17.7018 8.72679 18 10 18C14.4183 18 18 14.4183 18 10Z" />
-                <TextBlock x:Name="IconText"
-                           TextAlignment="Center"
-                           Foreground="#FFFFFF"
-                           FontSize="12"
-                           FontWeight="SemiBold"
-                           HorizontalAlignment="Left"
-                           Margin="2,2,0,0"
-                           Width="16" />
-            </Grid>
+            <controls:TopicIcon x:Name="TopicIcon"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Margin="12,0" />
 
             <HyperlinkButton Click="Color_Click"
                              VerticalAlignment="Stretch"

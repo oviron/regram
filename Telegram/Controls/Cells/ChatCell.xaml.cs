@@ -67,6 +67,9 @@ namespace Telegram.Controls.Cells
 
         private SavedMessagesTopic _savedMessagesTopic;
 
+        private Chat _subtitleChat;
+        private string _subtitle;
+
         private int _thumbnailId;
 
         private IClientService _clientService;
@@ -186,24 +189,27 @@ namespace Telegram.Controls.Cells
 
         private bool _templateApplied;
 
+        // UnreadBadge may not exist yet when the notification settings are applied.
+        private bool _unmuted = true;
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            var size = base.MeasureOverride(availableSize);
+
+            // The cell is always stretched. Reporting the width of its content instead would invalidate
+            // the measure of the container, and of the list's panel, whenever that content changes.
+            return double.IsInfinity(availableSize.Width)
+                ? size
+                : new Size(availableSize.Width, size.Height);
+        }
+
         protected override void OnApplyTemplate()
         {
             PhotoPanel = GetTemplateChild(nameof(PhotoPanel)) as Grid;
-            BotVerified = GetTemplateChild(nameof(BotVerified)) as CustomEmojiIcon;
             TitleLabel = GetTemplateChild(nameof(TitleLabel)) as TextBlock;
-            Identity = GetTemplateChild(nameof(Identity)) as IdentityIcon;
-            MutedIcon = GetTemplateChild(nameof(MutedIcon)) as TextBlock;
             TimeLabel = GetTemplateChild(nameof(TimeLabel)) as TextBlock;
             PreviewPanel = GetTemplateChild(nameof(PreviewPanel)) as Grid;
             MinithumbnailPanel = GetTemplateChild(nameof(MinithumbnailPanel)) as Border;
-            ChatActionIndicator = GetTemplateChild(nameof(ChatActionIndicator)) as ChatActionIndicator;
-            TypingLabel = GetTemplateChild(nameof(TypingLabel)) as TextBlock;
-            PinnedIcon = GetTemplateChild(nameof(PinnedIcon)) as TextBlock;
-            UnreadMentionsBadge = GetTemplateChild(nameof(UnreadMentionsBadge)) as Border;
-            UnreadBadge = GetTemplateChild(nameof(UnreadBadge)) as BadgeControl;
-            BotOpen = GetTemplateChild(nameof(BotOpen)) as Button;
-            DropVisual = GetTemplateChild(nameof(DropVisual)) as Rectangle;
-            UnreadMentionsLabel = GetTemplateChild(nameof(UnreadMentionsLabel)) as TextBlock;
             FromLabel = GetTemplateChild(nameof(FromLabel)) as Run;
             DraftLabel = GetTemplateChild(nameof(DraftLabel)) as Run;
             BriefText = GetTemplateChild(nameof(BriefText)) as FormattedTextBlock;
@@ -211,13 +217,8 @@ namespace Telegram.Controls.Cells
             Minithumbnail = GetTemplateChild(nameof(Minithumbnail)) as ImageBrush;
             Segments = GetTemplateChild(nameof(Segments)) as ActiveStoriesSegments;
             Photo = GetTemplateChild(nameof(Photo)) as ProfilePicture;
-            Folders = GetTemplateChild(nameof(Folders)) as StackPanel;
-
-            UnreadMentionsBrush = new SolidColorBrush();
-            UnreadMentionsLabel.Foreground = UnreadMentionsBrush;
 
             Segments.Click += Segments_Click;
-            BotOpen.Click += BotOpen_Click;
 
             _selection.SetTarget(PhotoPanel, Segments, 48, 24);
 
@@ -239,6 +240,10 @@ namespace Telegram.Controls.Cells
             else if (_savedMessagesTopic != null)
             {
                 UpdateSavedMessagesTopic(_clientService, _savedMessagesTopic);
+            }
+            else if (_subtitleChat != null)
+            {
+                UpdateChatWithSubtitle(_clientService, _subtitleChat, _subtitle);
             }
         }
 
@@ -270,6 +275,47 @@ namespace Telegram.Controls.Cells
             Update(chat, chatList);
         }
 
+        /// <summary>
+        /// Shows a chat by its title and photo, with a line of text where the last message goes:
+        /// for a chat the current user is not in.
+        /// </summary>
+        public void UpdateChatWithSubtitle(IClientService clientService, Chat chat, string subtitle)
+        {
+            // The other modes are cleared because OnApplyTemplate replays whichever is set, and
+            // this one is checked last.
+            _clientService = clientService;
+            _chat = null;
+            _message = null;
+            _savedMessagesTopic = null;
+            _subtitleChat = chat;
+            _subtitle = subtitle;
+
+            if (!_templateApplied)
+            {
+                return;
+            }
+
+            UpdateChatTitle(chat);
+            UpdateChatPhoto(chat);
+            UpdateChatEmojiStatus(chat);
+            UpdateChatChatLists(chat);
+
+            UpdateTemplateChild(ref MutedIcon, false);
+            UpdateTemplateChild(ref PinnedIcon, false);
+            UpdateTemplateChild(ref UnreadBadge, false);
+            UpdateTemplateChild(ref UnreadMentionsBadge, false);
+            UpdateTemplateChild(ref BotOpen, false);
+
+            _draft = false;
+            FromLabel.Text = string.Empty;
+            DraftLabel.Text = string.Empty;
+            TimeLabel.Text = string.Empty;
+            UpdateTicks(false, MessageTicksState.None);
+
+            UpdateBriefLabel(chat, subtitle.AsFormattedText());
+            UpdateMinithumbnail(null);
+        }
+
         public void UpdateSavedMessagesTopic(IClientService clientService, SavedMessagesTopic savedMessagesTopic)
         {
             _clientService = clientService;
@@ -299,15 +345,15 @@ namespace Telegram.Controls.Cells
                 {
                     TitleLabel.Text = Strings.MyNotes;
                     Photo.Source = ProfilePictureSourceText.GetGlyph(Icons.MyNotesFilled, 5);
-                    Identity.ClearStatus();
-                    BotVerified.Visibility = Visibility.Collapsed;
+                    Identity?.ClearStatus();
+                    UpdateTemplateChild(ref BotVerified, false);
                 }
                 else if (savedMessagesTopic.Type is SavedMessagesTopicTypeAuthorHidden)
                 {
                     TitleLabel.Text = Strings.AnonymousForward;
                     Photo.Source = ProfilePictureSourceText.GetGlyph(Icons.AuthorHiddenFilled, 5);
-                    Identity.ClearStatus();
-                    BotVerified.Visibility = Visibility.Collapsed;
+                    Identity?.ClearStatus();
+                    UpdateTemplateChild(ref BotVerified, false);
                 }
 
                 if (message != null)
@@ -316,19 +362,17 @@ namespace Telegram.Controls.Cells
                 }
             }
 
-            MutedIcon.Visibility = Visibility.Collapsed;
-            UnreadBadge.Visibility = Visibility.Collapsed;
-            UnreadMentionsBadge.Visibility = Visibility.Collapsed;
-            BotOpen.Visibility = Visibility.Collapsed;
-            PinnedIcon.Visibility = savedMessagesTopic.IsPinned
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+            UpdateTemplateChild(ref MutedIcon, false);
+            UpdateTemplateChild(ref UnreadBadge, false);
+            UpdateTemplateChild(ref UnreadMentionsBadge, false);
+            UpdateTemplateChild(ref BotOpen, false);
+            UpdateTemplateChild(ref PinnedIcon, savedMessagesTopic.IsPinned);
 
             if (message != null)
             {
                 TimeLabel.Text = Formatter.DateExtended(message.Date);
 
-                UpdateBriefLabel(null, UpdateBriefLabel(message.Content, message.IsOutgoing, false, out MinithumbnailId thumbnail));
+                UpdateBriefLabel(null, UpdateBriefLabel(message.Content, message.IsOutgoing, false, out MinithumbnailId thumbnail, true));
                 UpdateMinithumbnail(thumbnail);
             }
         }
@@ -354,7 +398,7 @@ namespace Telegram.Controls.Cells
             {
                 TitleLabel.Text = _clientService.GetTitle(message.SenderId);
                 Photo.Source = ProfilePictureSource.MessageSender(_clientService, message.SenderId);
-                MutedIcon.Visibility = Visibility.Collapsed;
+                UpdateTemplateChild(ref MutedIcon, false);
             }
             else
             {
@@ -364,10 +408,10 @@ namespace Telegram.Controls.Cells
                 UpdateChatNotificationSettings(chat);
             }
 
-            PinnedIcon.Visibility = Visibility.Collapsed;
-            UnreadBadge.Visibility = Visibility.Collapsed;
-            UnreadMentionsBadge.Visibility = Visibility.Collapsed;
-            BotOpen.Visibility = Visibility.Collapsed;
+            UpdateTemplateChild(ref PinnedIcon, false);
+            UpdateTemplateChild(ref UnreadBadge, false);
+            UpdateTemplateChild(ref UnreadMentionsBadge, false);
+            UpdateTemplateChild(ref BotOpen, false);
 
             if (showAsSender)
             {
@@ -382,7 +426,7 @@ namespace Telegram.Controls.Cells
 
             TimeLabel.Text = Formatter.DateExtended(message.Date);
 
-            UpdateBriefLabel(chat, UpdateBriefLabel(message.Content, message.IsOutgoing, false, out MinithumbnailId thumbnail));
+            UpdateBriefLabel(chat, UpdateBriefLabel(message.Content, message.IsOutgoing, false, out MinithumbnailId thumbnail, true));
             UpdateMinithumbnail(thumbnail);
         }
 
@@ -404,29 +448,21 @@ namespace Telegram.Controls.Cells
                 TitleLabel.Text = Strings.ArchivedChats;
                 Photo.Source = ProfilePictureSourceText.GetGlyph(Icons.ArchiveFilled, 5);
 
-                UnreadMentionsBadge.Visibility = Visibility.Collapsed;
-                PinnedIcon.Visibility = Visibility.Collapsed;
+                UpdateTemplateChild(ref UnreadMentionsBadge, false);
+                UpdateTemplateChild(ref PinnedIcon, false);
 
                 //DraftLabel.Text = string.Empty;
                 TimeLabel.Text = string.Empty;
 
-                MutedIcon.Visibility = Visibility.Collapsed;
+                UpdateTemplateChild(ref MutedIcon, false);
 
-                MinithumbnailPanel.Visibility = Visibility.Collapsed;
+                ShowMinithumbnail(false);
 
                 UpdateTicks(false, MessageTicksState.None);
 
                 var unreadCount = clientService.GetUnreadCount(chatList);
-                UnreadBadge.Visibility = unreadCount.UnreadChatCount.UnreadCount > 0 ? Visibility.Visible : Visibility.Collapsed;
-                UnreadBadge.Text = unreadCount.UnreadChatCount.UnreadCount.ToString();
-                UnreadBadge.IsUnmuted = false;
-
-                if (CompactBadge != null)
-                {
-                    CompactBadgeRoot.Visibility = UnreadBadge.Visibility;
-                    CompactBadge.Text = UnreadBadge.Text;
-                    CompactBadge.IsUnmuted = false;
-                }
+                UpdateUnmuted(false);
+                UpdateUnreadBadge(unreadCount.UnreadChatCount.UnreadCount > 0, unreadCount.UnreadChatCount.UnreadCount);
 
                 BriefLabel.Inlines.Clear();
 
@@ -511,8 +547,25 @@ namespace Telegram.Controls.Cells
             {
                 return UpdateAutomation(_clientService, _savedMessagesTopic, _savedMessagesTopic.LastMessage);
             }
+            else if (_subtitleChat != null)
+            {
+                return UpdateAutomation(_clientService, _subtitleChat, _subtitle);
+            }
 
             return null;
+        }
+
+        private static string UpdateAutomation(IClientService clientService, Chat chat, string subtitle)
+        {
+            var type = clientService.TryGetUser(chat, out User user) && user.Type is UserTypeBot
+                ? Strings.Bot
+                : chat.Type is ChatTypeSupergroup { IsChannel: true }
+                ? Strings.AccDescrChannel
+                : Strings.AccDescrGroup;
+
+            return string.IsNullOrEmpty(subtitle)
+                ? $"{type}, {clientService.GetTitle(chat)}"
+                : $"{type}, {clientService.GetTitle(chat)}, {subtitle}";
         }
 
         private string UpdateAutomation(IClientService clientService, SavedMessagesTopic savedMessagesTopic, Message message)
@@ -701,7 +754,11 @@ namespace Telegram.Controls.Cells
 
             if (message == null)
             {
-                //AutomationProperties.SetName(this, builder.ToString());
+                if (chat.LastReadOutboxMessageId != 0 || chat.LastReadInboxMessageId != 0)
+                {
+                    builder.Append(Strings.HistoryCleared);
+                }
+
                 return builder.ToString();
             }
 
@@ -805,28 +862,17 @@ namespace Telegram.Controls.Cells
                 ? _clientService.UnreadTopicCount(chat.Id)
                 : chat.UnreadCount;
 
-            PinnedIcon.Visibility = unreadCount == 0
+            UpdateTemplateChild(ref PinnedIcon, unreadCount == 0
                 && chat.UnreadMentionCount == 0
+                && chat.UnreadReactionCount == 0
                 && chat.UnreadPollVoteCount == 0
                 && !chat.IsMarkedAsUnread
-                && (position?.IsPinned ?? false) ? Visibility.Visible : Visibility.Collapsed;
+                && (position?.IsPinned ?? false));
 
-            var unread = (unreadCount > 0 || chat.IsMarkedAsUnread) ? unreadCount == 1 && chat.UnreadMentionCount == 1 && chat.LastMessage?.ContainsUnreadMention is true ? Visibility.Collapsed : Visibility.Visible : Visibility.Collapsed;
-            if (unread == Visibility.Visible)
-            {
-                UnreadBadge.Visibility = Visibility.Visible;
-                UnreadBadge.Text = unreadCount > 0 ? unreadCount.ToString() : string.Empty;
-            }
-            else
-            {
-                UnreadBadge.Visibility = Visibility.Collapsed;
-            }
+            var unread = (unreadCount > 0 || chat.IsMarkedAsUnread)
+                && !(unreadCount == 1 && chat.UnreadMentionCount == 1 && chat.LastMessage?.ContainsUnreadMention is true);
 
-            if (CompactBadge != null)
-            {
-                CompactBadgeRoot.Visibility = UnreadBadge.Visibility;
-                CompactBadge.Text = UnreadBadge.Text;
-            }
+            UpdateUnreadBadge(unread, unreadCount);
 
             //UpdateAutomation(_clientService, chat, chat.LastMessage);
 
@@ -863,15 +909,22 @@ namespace Telegram.Controls.Cells
             var unread = chat.UnreadMentionCount > 0 || chat.UnreadReactionCount > 0 || chat.UnreadPollVoteCount > 0;
             if (unread)
             {
+                if (UnreadMentionsBadge == null)
+                {
+                    LoadTemplateChild(ref UnreadMentionsBadge);
+                    LoadTemplateChild(ref UnreadMentionsLabel);
+
+                    UnreadMentionsBrush = new SolidColorBrush();
+                    UnreadMentionsLabel.Foreground = UnreadMentionsBrush;
+                }
+
                 UnreadMentionsBadge.Visibility = Visibility.Visible;
                 UnreadMentionsLabel.Text = chat.UnreadMentionCount > 0 ? Icons.MentionFilled : chat.UnreadReactionCount > 0 ? Icons.HeartFilled : Icons.PollFilled;
                 UnreadMentionsBrush.Color = chat.UnreadMentionCount > 0 ? Color.FromArgb(0xFF, 0x00, 0x7a, 0xff) : chat.UnreadReactionCount > 0 ? Color.FromArgb(0xFF, 0xff, 0x2d, 0x55) : Color.FromArgb(0xFF, 0xaf, 0x52, 0xde);
-                PinnedIcon.Opacity = 0;
             }
             else
             {
-                UnreadMentionsBadge.Visibility = Visibility.Collapsed;
-                PinnedIcon.Opacity = 1;
+                UpdateTemplateChild(ref UnreadMentionsBadge, false);
             }
 
             if (updateBotOpen)
@@ -882,17 +935,54 @@ namespace Telegram.Controls.Cells
 
         private void UpdateBotOpen(Chat chat)
         {
-            if (UnreadMentionsBadge.Visibility == Visibility.Collapsed
-                && UnreadBadge.Visibility == Visibility.Collapsed
+            if (UnreadMentionsBadge is not { Visibility: Visibility.Visible }
+                && UnreadBadge is not { Visibility: Visibility.Visible }
                 && _clientService.TryGetUser(chat, out User user)
                 && user.Type is UserTypeBot { HasMainWebApp: true })
             {
+                if (BotOpen == null)
+                {
+                    LoadTemplateChild(ref BotOpen);
+                    BotOpen.Click += BotOpen_Click;
+                }
+
                 BotOpen.Visibility = Visibility.Visible;
             }
             else
             {
-                BotOpen.Visibility = Visibility.Collapsed;
+                UpdateTemplateChild(ref BotOpen, false);
             }
+        }
+
+        private void UpdateUnreadBadge(bool visible, int unreadCount)
+        {
+            UpdateTemplateChild(ref UnreadBadge, visible);
+
+            if (visible)
+            {
+                UnreadBadge.Text = unreadCount > 0 ? unreadCount.ToString() : string.Empty;
+                UnreadBadge.IsUnmuted = _unmuted;
+            }
+
+            UpdateCompactBadge();
+        }
+
+        private void UpdateCompactBadge()
+        {
+            if (CompactBadge != null)
+            {
+                CompactBadgeRoot.Visibility = UnreadBadge?.Visibility ?? Visibility.Collapsed;
+                CompactBadge.Text = UnreadBadge?.Text ?? string.Empty;
+                CompactBadge.IsUnmuted = _unmuted;
+            }
+        }
+
+        private void UpdateUnmuted(bool unmuted)
+        {
+            _unmuted = unmuted;
+
+            UnreadBadge?.IsUnmuted = unmuted;
+            CompactBadge?.IsUnmuted = unmuted;
         }
 
         public void UpdateChatNotificationSettings(Chat chat)
@@ -903,10 +993,8 @@ namespace Telegram.Controls.Cells
             }
 
             var muted = _clientService.Notifications.IsMuted(chat);
-            MutedIcon.Visibility = muted ? Visibility.Visible : Visibility.Collapsed;
-            UnreadBadge.IsUnmuted = !muted;
-
-            CompactBadge?.IsUnmuted = !muted;
+            UpdateTemplateChild(ref MutedIcon, muted);
+            UpdateUnmuted(!muted);
         }
 
         public void UpdateChatTitle(Chat chat)
@@ -959,14 +1047,26 @@ namespace Telegram.Controls.Cells
             if (_clientService.TryGetUser(chat, out User user) && user.Id != _clientService.Options.MyId)
             {
                 verification = user.VerificationStatus?.BotVerificationIconCustomEmojiId;
-                Identity.SetStatus(_clientService, user, true);
+
+                if (user.IsPremium || user.EmojiStatus != null || user.VerificationStatus != null)
+                {
+                    LoadTemplateChild(ref Identity);
+                }
+
+                Identity?.SetStatus(_clientService, user, true);
 
                 UnloadTemplateChild(ref DirectMessagesGroup);
             }
             else if (_clientService.TryGetSupergroup(chat, out Supergroup supergroup))
             {
                 verification = supergroup.VerificationStatus?.BotVerificationIconCustomEmojiId;
-                Identity.SetStatus(_clientService, chat);
+
+                if (chat.EmojiStatus != null || supergroup.VerificationStatus != null)
+                {
+                    LoadTemplateChild(ref Identity);
+                }
+
+                Identity?.SetStatus(_clientService, chat);
 
                 if (supergroup.IsDirectMessagesGroup)
                 {
@@ -980,17 +1080,18 @@ namespace Telegram.Controls.Cells
             else
             {
                 verification = null;
-                Identity.ClearStatus();
+                Identity?.ClearStatus();
 
                 UnloadTemplateChild(ref DirectMessagesGroup);
             }
 
             if (verification is not null and not 0)
             {
+                LoadTemplateChild(ref BotVerified);
                 BotVerified.Source = new CustomEmojiFileSource(_clientService, verification.Value);
                 BotVerified.Visibility = Visibility.Visible;
             }
-            else
+            else if (BotVerified != null)
             {
                 BotVerified.Source = null;
                 BotVerified.Visibility = Visibility.Collapsed;
@@ -1030,6 +1131,9 @@ namespace Telegram.Controls.Cells
             var actions = _clientService.GetChatActions(chat.Id);
             if (actions != null && actions.Count > 0)
             {
+                LoadTemplateChild(ref ChatActionIndicator);
+                LoadTemplateChild(ref TypingLabel);
+
                 TypingLabel.Text = InputChatActionManager.GetTypingString(chat.Type, actions, _clientService, out ChatAction commonAction);
                 ChatActionIndicator.UpdateAction(commonAction);
                 ChatActionIndicator.Visibility = Visibility.Visible;
@@ -1038,9 +1142,13 @@ namespace Telegram.Controls.Cells
             }
             else
             {
-                ChatActionIndicator.Visibility = Visibility.Collapsed;
-                ChatActionIndicator.UpdateAction(null);
-                TypingLabel.Visibility = Visibility.Collapsed;
+                if (ChatActionIndicator != null)
+                {
+                    ChatActionIndicator.Visibility = Visibility.Collapsed;
+                    ChatActionIndicator.UpdateAction(null);
+                    TypingLabel.Visibility = Visibility.Collapsed;
+                }
+
                 BriefText.Visibility = Visibility.Visible;
             }
         }
@@ -1086,6 +1194,7 @@ namespace Telegram.Controls.Cells
             }
         }
 
+        private Visual _onlineStatusVisual;
         private bool _onlineStatusCollapsed = true;
         private bool _onlineStatusActiveCall;
 
@@ -1100,6 +1209,8 @@ namespace Telegram.Controls.Cells
             {
                 return;
             }
+
+            var collapsed = _onlineStatusCollapsed;
 
             _onlineStatusCollapsed = !show;
             ShowHideAutoDelete(autoDeleteTime, animate);
@@ -1142,37 +1253,57 @@ namespace Telegram.Controls.Cells
                 _onlineStatusActiveCall = activeCall;
             }
 
-            if (!animate)
+            if (animate)
+            {
+                OnlineBadge.Visibility = Visibility.Visible;
+
+                if (_onlineStatusVisual == null)
+                {
+                    _onlineStatusVisual = ElementComposition.GetElementVisual(OnlineBadge);
+
+                    if (show && collapsed)
+                    {
+                        _onlineStatusVisual.Scale = Vector3.Zero;
+                        _onlineStatusVisual.Opacity = 0;
+                    }
+                }
+
+                var visual = _onlineStatusVisual;
+                visual.CenterPoint = new Vector3(activeCall ? 10 : 6);
+
+                var batch = visual.Compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
+                batch.Completed += (s, args) =>
+                {
+                    if (_onlineStatusCollapsed)
+                    {
+                        OnlineBadge.Visibility = Visibility.Collapsed;
+                    }
+                };
+
+                var scale = visual.Compositor.CreateVector3KeyFrameAnimation();
+                scale.InsertKeyFrame(1, new Vector3(show ? 1 : 0));
+
+                var opacity = visual.Compositor.CreateScalarKeyFrameAnimation();
+                opacity.InsertKeyFrame(1, show ? 1 : 0);
+
+                visual.StartAnimation("Scale", scale);
+                visual.StartAnimation("Opacity", opacity);
+
+                batch.End();
+            }
+            else
             {
                 OnlineBadge.Visibility = show
                     ? Visibility.Visible
                     : Visibility.Collapsed;
-            }
 
-            OnlineBadge.Visibility = Visibility.Visible;
-
-            var visual = ElementComposition.GetElementVisual(OnlineBadge);
-            visual.CenterPoint = new Vector3(activeCall ? 10 : 6);
-
-            var batch = visual.Compositor.CreateScopedBatch(CompositionBatchTypes.Animation);
-            batch.Completed += (s, args) =>
-            {
-                if (_onlineStatusCollapsed)
+                // Only a badge that has been animated before has a visual to bring up to date.
+                if (_onlineStatusVisual != null)
                 {
-                    OnlineBadge.Visibility = Visibility.Collapsed;
+                    _onlineStatusVisual.Scale = new Vector3(show ? 1 : 0);
+                    _onlineStatusVisual.Opacity = show ? 1 : 0;
                 }
-            };
-
-            var scale = visual.Compositor.CreateVector3KeyFrameAnimation();
-            scale.InsertKeyFrame(1, new Vector3(show ? 1 : 0));
-
-            var opacity = visual.Compositor.CreateScalarKeyFrameAnimation();
-            opacity.InsertKeyFrame(1, show ? 1 : 0);
-
-            visual.StartAnimation("Scale", scale);
-            visual.StartAnimation("Opacity", opacity);
-
-            batch.End();
+            }
 
             if (show && activeCall)
             {
@@ -1423,11 +1554,21 @@ namespace Telegram.Controls.Cells
 
             if (!_clientService.IsPremium || !_clientService.AreTagsEnabled)
             {
-                Folders.Children.Clear();
+                Folders?.Children.Clear();
                 return;
             }
 
             var folders = _clientService.GetChatFolders(chat);
+
+            if (Folders == null)
+            {
+                if (folders.Count == 0)
+                {
+                    return;
+                }
+
+                LoadTemplateChild(ref Folders);
+            }
 
             // Realizing a cell reaches here through UpdateViewState and again through
             // UpdateChatLastMessage, which every incoming message also runs: without this the
@@ -1545,9 +1686,7 @@ namespace Telegram.Controls.Cells
                 LoadTemplateChild(ref CompactBadgeRoot);
                 LoadTemplateChild(ref CompactBadge);
 
-                CompactBadgeRoot.Visibility = UnreadBadge.Visibility;
-                CompactBadge.Text = UnreadBadge.Text;
-                CompactBadge.IsUnmuted = UnreadBadge.IsUnmuted;
+                UpdateCompactBadge();
             }
 
             //ElementCompositionPreview.SetIsTranslationEnabled(LayoutRoot, true);
@@ -1584,7 +1723,9 @@ namespace Telegram.Controls.Cells
             if (CompactBadgeRoot != null)
             {
                 var badge = ElementComposition.GetElementVisual(CompactBadgeRoot);
-                badge.CenterPoint = new Vector3(UnreadBadge.ActualSize.X / 2 + 2, UnreadBadge.ActualSize.Y / 2 + 2, 0);
+                var size = UnreadBadge?.ActualSize ?? Vector2.Zero;
+
+                badge.CenterPoint = new Vector3(size.X / 2 + 2, size.Y / 2 + 2, 0);
 
                 if (animate)
                 {
@@ -1599,6 +1740,25 @@ namespace Telegram.Controls.Cells
                     badge.Scale = compact ? Vector3.One : Vector3.Zero;
                 }
             }
+        }
+
+        private bool _minithumbnailVisible = true;
+
+        // Sized rather than collapsed: a text block that formats its lines while arranging measures
+        // its inline elements again, and a collapsed one always invalidates it, which costs a layout
+        // iteration per row.
+        private void ShowMinithumbnail(bool value)
+        {
+            if (_minithumbnailVisible == value)
+            {
+                return;
+            }
+
+            _minithumbnailVisible = value;
+
+            MinithumbnailPanel.Width = value ? 18 : 0;
+            MinithumbnailPanel.Height = value ? 18 : 0;
+            MinithumbnailPanel.Margin = value ? new Thickness(0, -2, 6, -4) : new Thickness();
         }
 
         private void UpdateMinithumbnail(MinithumbnailId thumbnail)
@@ -1627,7 +1787,7 @@ namespace Telegram.Controls.Cells
                 };
 
                 Minithumbnail.ImageSource = bitmap;
-                MinithumbnailPanel.Visibility = Visibility.Visible;
+                ShowMinithumbnail(true);
 
                 MinithumbnailPanel.CornerRadius = new CornerRadius(thumbnail.IsVideoNote ? 9 : 2);
 
@@ -1649,7 +1809,7 @@ namespace Telegram.Controls.Cells
             {
                 _thumbnailId = 0;
 
-                MinithumbnailPanel.Visibility = Visibility.Collapsed;
+                ShowMinithumbnail(false);
                 Minithumbnail.ImageSource = null;
             }
         }
@@ -1704,8 +1864,8 @@ namespace Telegram.Controls.Cells
             {
                 return draft.Content switch
                 {
-                    DraftMessageContentText draftText => draftText.Text,
-                    DraftMessageContentRichMessage draftRichMessage => draftRichMessage.Message.ToFormattedText(),
+                    DraftMessageContentText draftText => TrimBriefLabel(draftText.Text),
+                    DraftMessageContentRichMessage draftRichMessage => PageBlockHelper.GetPreviewText(draftRichMessage.Message, false),
                     _ => string.Empty.AsFormattedText()
                 };
             }
@@ -1714,11 +1874,11 @@ namespace Telegram.Controls.Cells
                 FormattedText text;
                 if (_clientService.TryGetMediaAlbum(chat.Id, topMessage.MediaAlbumId, out MessageAlbumLastMessage album))
                 {
-                    text = UpdateBriefLabel(album, topMessage.IsOutgoing, false, out thumbnail);
+                    text = UpdateBriefLabel(album, topMessage.IsOutgoing, false, out thumbnail, true);
                 }
                 else
                 {
-                    text = UpdateBriefLabel(topMessage.Content, topMessage.IsOutgoing, false, out thumbnail);
+                    text = UpdateBriefLabel(topMessage.Content, topMessage.IsOutgoing, false, out thumbnail, true);
                 }
 
                 // TODO: this is better than nothing, although it's not the best 
@@ -1756,7 +1916,46 @@ namespace Telegram.Controls.Cells
             return string.Empty.AsFormattedText();
         }
 
-        public static FormattedText UpdateBriefLabel(MessageContent content, bool outgoing, bool forceEmoji, out MinithumbnailId thumbnail)
+        // Enough to fill the line at the widest the chat list gets, where 181 dots fit.
+        private const int BriefLabelLength = 200;
+
+        /// <summary>
+        /// Cuts a text to what a single line can show: the text block lays out all it's given,
+        /// including what doesn't fit, which takes milliseconds for a long message.
+        /// </summary>
+        public static FormattedText TrimBriefLabel(FormattedText text)
+        {
+            if (text == null || text.Text.Length <= BriefLabelLength)
+            {
+                return text;
+            }
+
+            var length = BriefLabelLength;
+            if (char.IsHighSurrogate(text.Text[length - 1]))
+            {
+                length--;
+            }
+
+            for (int i = 0; i < text.Entities.Count; i++)
+            {
+                // Part of an emoji's alternative text would still draw as the emoji.
+                var entity = text.Entities[i];
+                if (entity.Type is TextEntityTypeCustomEmoji && entity.Offset < length && entity.Offset + entity.Length > length)
+                {
+                    length = entity.Offset;
+                }
+            }
+
+            return text.Substring(0, length);
+        }
+
+        public static FormattedText UpdateBriefLabel(MessageContent content, bool outgoing, bool forceEmoji, out MinithumbnailId thumbnail, bool trim = false)
+        {
+            var text = GetBriefLabel(content, outgoing, forceEmoji, out thumbnail);
+            return trim ? TrimBriefLabel(text) : text;
+        }
+
+        private static FormattedText GetBriefLabel(MessageContent content, bool outgoing, bool forceEmoji, out MinithumbnailId thumbnail)
         {
             thumbnail = null;
 
@@ -1938,7 +2137,18 @@ namespace Telegram.Controls.Cells
                 case MessageText text:
                     return text.Text;
                 case MessageRichMessage richMessage:
-                    return richMessage.Message.ToFormattedText();
+                    if (!forceEmoji)
+                    {
+                        // The media's own word stays in the text, so the thumbnail adds no prefix.
+                        thumbnail = PageBlockHelper.GetPreviewMedia(richMessage.Message) switch
+                        {
+                            PageBlockVideo { Video.Minithumbnail: not null } x => new MinithumbnailId(x.Video.VideoValue.Id, x.Video.Minithumbnail, false),
+                            PageBlockPhoto { Photo: { Minithumbnail: not null, Sizes.Count: > 0 } } x => new MinithumbnailId(x.Photo.Sizes[^1].Photo.Id, x.Photo.Minithumbnail, false),
+                            _ => null
+                        };
+                    }
+
+                    return PageBlockHelper.GetPreviewText(richMessage.Message, forceEmoji);
                 case MessageDice dice:
                     return dice.Emoji.AsFormattedText();
                 case MessageStakeDice dice:
@@ -2287,14 +2497,9 @@ namespace Telegram.Controls.Cells
 
             try
             {
-                if (_dragInside && _chat == chat && e.DataView.AvailableFormats.Count > 0)
+                if (_dragInside && _chat == chat && MessageHelper.GetDataView(e).AvailableFormats.Count > 0)
                 {
-                    if (DropVisual == null)
-                    {
-                        FindName(nameof(DropVisual));
-                    }
-
-                    DropVisual.Visibility = Visibility.Visible;
+                    UpdateTemplateChild(ref DropVisual, true);
                     e.AcceptedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Copy;
                 }
                 else
@@ -2341,7 +2546,7 @@ namespace Telegram.Controls.Cells
 
             try
             {
-                var package = e.DataView;
+                var package = MessageHelper.GetDataView(e);
                 if (package.AvailableFormats.Count > 0)
                 {
                     var service = WindowContext.GetNavigationService(this);
@@ -2375,15 +2580,14 @@ namespace Telegram.Controls.Cells
             TitleLabel.Text = title;
             Photo.Source = type is ChatTypeSupergroup ? ProfilePictureSourceText.GetNameForChat(title, color) : ProfilePictureSourceText.GetNameForUser(title, color);
 
-            MutedIcon.Visibility = muted ? Visibility.Visible : Visibility.Collapsed;
+            UpdateTemplateChild(ref MutedIcon, muted);
 
-            MinithumbnailPanel.Visibility = Visibility.Collapsed;
+            ShowMinithumbnail(false);
 
-            PinnedIcon.Visibility = pinned ? Visibility.Visible : Visibility.Collapsed;
-            UnreadBadge.Visibility = unread > 0 ? Visibility.Visible : Visibility.Collapsed;
-            UnreadBadge.Text = unread.ToString();
-            UnreadBadge.IsUnmuted = !muted;
-            UnreadMentionsBadge.Visibility = Visibility.Collapsed;
+            UpdateTemplateChild(ref PinnedIcon, pinned);
+            UpdateUnmuted(!muted);
+            UpdateUnreadBadge(unread > 0, unread);
+            UpdateTemplateChild(ref UnreadMentionsBadge, false);
 
             FromLabel.Text = from;
             BriefLabel.Inlines.Add(new Run { Text = message });

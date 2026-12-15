@@ -9,6 +9,7 @@ using Telegram.Common;
 using Telegram.Td.Api;
 using Telegram.ViewModels;
 using Telegram.ViewModels.Delegates;
+using Telegram.Views.Popups;
 using Windows.Foundation;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Automation;
@@ -93,7 +94,14 @@ namespace Telegram.Controls.Messages
             }
             else if (e.Type is TextEntityTypeTextUrl textUrl)
             {
-                message.Delegate.OpenUrl(textUrl.Url, true, new OpenUrlSourceChat(message.ChatId, message.SenderId));
+                if (MessageServiceText.TryGetCommunityId(textUrl.Url, out long communityId))
+                {
+                    message.Delegate.NavigationService.ShowPopup(new CommunityPopup(), communityId);
+                }
+                else
+                {
+                    message.Delegate.OpenUrl(textUrl.Url, true, new OpenUrlSourceChat(message.ChatId, message.SenderId));
+                }
             }
             else if (e.Type is TextEntityTypeUrl && e.Text is string url)
             {

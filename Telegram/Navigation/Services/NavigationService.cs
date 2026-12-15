@@ -217,6 +217,9 @@ namespace Telegram.Navigation.Services
 
         private bool _blocked;
 
+        // Until the page is resumed, or another navigation activates one in the meantime.
+        private bool _suspended;
+
         public NavigationService(ISession session, WindowContext window, NavigationFrame frame, string id)
         {
             Window = window;
@@ -598,6 +601,8 @@ namespace Telegram.Navigation.Services
 
         private void OnPreparing(object sender, NavigatedEventArgs e)
         {
+            _suspended = false;
+
             var page = e.Content;
 
             try
@@ -725,6 +730,9 @@ namespace Telegram.Navigation.Services
                 return;
             }
 
+            // Async callers can outlive the host, and a page shown with the frame unhooked has no view model.
+            _blocked = true;
+
             Frame.Clear();
 
             Frame.Navigating -= OnNavigating;
@@ -736,6 +744,15 @@ namespace Telegram.Navigation.Services
 
         public async void Resume()
         {
+            // Activating a page again would give it a second view model, with the first one still
+            // loading into it.
+            if (_suspended is false)
+            {
+                return;
+            }
+
+            _suspended = false;
+
             var page = Content;
             if (page != null)
             {
@@ -756,6 +773,8 @@ namespace Telegram.Navigation.Services
 
         public void Suspend()
         {
+            _suspended = true;
+
             var page = Content;
             if (page != null)
             {

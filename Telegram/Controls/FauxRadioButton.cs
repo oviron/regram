@@ -5,6 +5,7 @@
 // file LICENSE or copy at https://www.gnu.org/licenses/gpl-3.0.txt)
 //
 
+using Telegram.Common;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 
@@ -33,8 +34,16 @@ namespace Telegram.Controls
                 return;
             }
 
-            base.OnToggle();
+            if (ToggleHelper.Toggle(this) is false)
+            {
+                ToggleFailed?.Invoke(this, null);
+            }
         }
+
+        /// <summary>
+        /// Raised in place of Checked when a click selects the button and XAML fails to say so.
+        /// </summary>
+        public event RoutedEventHandler ToggleFailed;
 
         #region IsFaux
 

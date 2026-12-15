@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Builds every Rust library the app uses, with cargo, into bin\<platform>:
+
+    telegram_rust.lib     this folder's crate, which Telegram.Native links
+    telegram_widgets.lib  widgets\'s crate, the widgets' engine, which Telegram.Native.Widgets links
+    wallet_engine.dll     which the app calls
+
+  They are three because each goes into a binary of its own. A new library for Telegram.Native is a
+  dependency in Cargo.toml.
+-->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|ARM64">
+      <Configuration>Debug</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|ARM64">
+      <Configuration>Release</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{c2e0b7d4-5a39-4f61-9b8e-71d6f0a3c845}</ProjectGuid>
+    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+    <!-- Visual Studio sees only the files listed here, and cargo reads far more. -->
+    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Utility</ConfigurationType>
+    <PlatformToolset>v145</PlatformToolset>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <RustTarget Condition="'$(Platform)' == 'ARM64'">aarch64-pc-windows-msvc</RustTarget>
+    <RustTarget Condition="'$(Platform)' != 'ARM64'">x86_64-pc-windows-msvc</RustTarget>
+    <RustLibraries>$(MSBuildThisFileDirectory)..\Libraries\</RustLibraries>
+    <RustOutput>$(MSBuildThisFileDirectory)bin\$(Platform)\</RustOutput>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="Cargo.lock" />
+    <None Include="Cargo.toml" />
+    <None Include="rust-toolchain.toml" />
+    <None Include="src\lib.rs" />
+    <None Include="widgets\Cargo.toml" />
+    <None Include="widgets\include\telegram_widgets.h" />
+    <None Include="widgets\src\document.rs" />
+    <None Include="widgets\src\ffi.rs" />
+    <None Include="widgets\src\lib.rs" />
+    <None Include="widgets\src\widget.rs" />
+  </ItemGroup>
+  <ItemGroup>
+    <RustLibrary Include="telegram_rust.lib">
+      <Workspace>$(MSBuildThisFileDirectory)</Workspace>
+      <Package>telegram-rust</Package>
+      <CrateType>staticlib</CrateType>
+    </RustLibrary>
+    <RustLibrary Include="telegram_widgets.lib">
+      <Workspace>$(MSBuildThisFileDirectory)</Workspace>
+      <Package>telegram-widgets</Package>
+      <CrateType>staticlib</CrateType>
+    </RustLibrary>
+    <!-- Telegram\Services\Wallet\Generated\wallet_engine.cs was generated from the commit this
+         submodule is at, and UniFFI checks every function against the library on first use: bump
+         the two together, or it fails at runtime rather than here. -->
+    <RustLibrary Include="wallet_engine.dll">
+      <Workspace>$(RustLibraries)wallet-engine\</Workspace>
+      <Package>wallet-engine</Package>
+      <CrateType>cdylib</CrateType>
+    </RustLibrary>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <!-- Always release: a debug Nova runs out of stack far sooner, and the rest is too slow to use. -->
+  <Target Name="CargoBuild" BeforeTargets="Build">
+    <Exec Command="where /q rustup &amp;&amp; where /q cargo" IgnoreExitCode="true" StandardOutputImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="RustFound" />
+    </Exec>
+    <Error Condition="'$(RustFound)' != '0'" Text="Parts of the app are written in Rust: install rustup from https://rustup.rs, with cargo on PATH." />
+    <Error Condition="!Exists('%(RustLibrary.Workspace)Cargo.toml')" Text="%(RustLibrary.Workspace) is empty: run git submodule update --init --recursive." />
+    <PropertyGroup>
+      <!-- rustc takes the linker and libraries of whatever Visual Studio environment it finds itself
+           in, and this project's is for $(Platform): the build scripts, which run on this machine,
+           would link against ARM64 libraries. Without one, rustc finds Visual Studio itself. -->
+      <CargoEnvironment>set VCINSTALLDIR=&amp;set VSTEL_MSBuildProjectFullPath=&amp;set VSCMD_ARG_TGT_ARCH=&amp;set LIB=&amp;set LIBPATH=&amp;set INCLUDE=</CargoEnvironment>
+    </PropertyGroup>
+    <!-- rustup installs the toolchain a workspace pins on first use, but only for this machine's platform. -->
+    <Exec Command="rustup target add $(RustTarget)" WorkingDirectory="%(RustLibrary.Workspace)" StandardOutputImportance="low" />
+    <Exec Command="$(CargoEnvironment)&#xD;&#xA;cargo rustc --release --locked --package %(RustLibrary.Package) --lib --crate-type %(RustLibrary.CrateType) --target $(RustTarget) --target-dir target" WorkingDirectory="%(RustLibrary.Workspace)" IgnoreStandardErrorWarningFormat="true" />
+    <Copy SourceFiles="%(RustLibrary.Workspace)target\$(RustTarget)\release\%(RustLibrary.Identity)" DestinationFolder="$(RustOutput)" SkipUnchangedFiles="true" />
+  </Target>
+  <ImportGroup Label="ExtensionTargets" />
+</Project>

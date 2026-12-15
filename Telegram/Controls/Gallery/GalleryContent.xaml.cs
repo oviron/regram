@@ -713,7 +713,17 @@ namespace Telegram.Controls.Gallery
                 return;
             }
 
-            var result = await available.Recognizer.RecognizeAsync(bitmap);
+            RecognizedText result = null;
+
+            try
+            {
+                result = await available.Recognizer.RecognizeAsync(bitmap);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex);
+            }
+
             if (result == null || result.Lines.Empty())
             {
                 ToastPopup.Show(XamlRoot, Strings.ScanTextNoTextDetected, ToastPopupIcon.Info);
@@ -764,9 +774,11 @@ namespace Telegram.Controls.Gallery
 
         private void Selection_LinkClicked(object sender, ImageTextSelectionLinkClickedEventArgs e)
         {
-            if (Uri.TryCreate(e.Link, UriKind.Absolute, out _))
+            // The first tap of a double tap may have closed the gallery already.
+            var viewModel = _window?.ViewModel;
+            if (viewModel != null && Uri.TryCreate(e.Link, UriKind.Absolute, out _))
             {
-                MessageHelper.OpenUrl(_window.ViewModel.ClientService, _window.ViewModel.NavigationService, e.Link, true);
+                MessageHelper.OpenUrl(viewModel.ClientService, viewModel.NavigationService, e.Link, true);
             }
         }
     }

@@ -906,12 +906,18 @@ namespace Telegram.ViewModels
 
     public partial class RichMessageDelegate : DialogMessageDelegate
     {
-        private readonly RichMessage _message;
+        private RichMessage _message;
 
         public RichMessageDelegate(RichMessage message, DialogMessageDelegate delegato)
             : base(delegato.ViewModel)
         {
             _message = message;
+        }
+
+        public RichMessage Message
+        {
+            get => _message;
+            set => _message = value;
         }
 
         public override void OpenMedia(MessageViewModel message, FrameworkElement target, double timestamp = 0)

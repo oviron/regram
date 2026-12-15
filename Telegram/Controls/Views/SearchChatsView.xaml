@@ -199,8 +199,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{x:Bind Text}"
-                                   VerticalAlignment="Bottom"
-                                   FontWeight="SemiBold" />
+                                   VerticalAlignment="Bottom" />
                         <controls:BadgeControl x:Name="Badge"
                                                x:Load="{x:Bind IsNew}"
                                                Text="NEW"

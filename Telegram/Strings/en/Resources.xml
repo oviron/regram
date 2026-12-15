@@ -3127,6 +3127,7 @@
 
 
 
+    <string name="AreYouSureDeletePhotoTitle">Delete photo</string>
     <string name="AreYouSureDeletePhoto">Are you sure you want to delete this photo?</string>
 
 
@@ -3698,6 +3699,7 @@
     <string name="FloodWait">Too many attempts, please try again later.</string>
     <string name="FloodWaitTime">Too many attempts, please try again in {0}</string>
     <string name="InvalidCode">Invalid code, please try again.</string>
+    <string name="WrongCode">Wrong code, please try again.</string>
     <string name="PhoneNumberFlood">Sorry, you have deleted and re-created your account too many times recently. Please wait for a few days before signing up again.</string>
     <string name="InvalidFirstName">This first name is not allowed, please try another.</string>
     <string name="InvalidLastName">Sorry, this last name can\'t be used</string>
@@ -4105,6 +4107,11 @@
     <string name="VoipGroupAllCanSpeak">New participants can speak</string>
     <string name="VoipGroupOnlyAdminsCanSpeak">New participants are muted</string>
     <string name="VoipGroupShareInviteLink">Share invite link</string>
+    <string name="VoipGroupInviteMember">Invite Members</string>
+    <string name="VoipGroupAddMemberTitle">Add Member</string>
+    <string name="VoipGroupAddMemberText">Do you want to add **{0}** to **{1}**?</string>
+    <string name="VoipGroupInvitedUser">You invited **{0}** to the video chat.</string>
+    <string name="VoipGroupInviteCanSpeak">Can speak</string>
     <string name="VoipGroupEndChat">End video chat</string>
 
     <string name="VoipChannelEndChat">End live stream</string>
@@ -4124,6 +4131,7 @@
 
 
     <string name="VoipGroupInviteText">Hey! Join our video chat: {0}</string>
+    <string name="VoipChannelInviteText">Hey! Join our live stream: {0}</string>
     <string name="VoipChannelLeaveAlertTitle">Leave live stream</string>
     <string name="VoipChannelLeaveAlertText">Do you want to leave this live stream?</string>
     <string name="VoipChannelEndAlertTitle">End live stream</string>
@@ -4976,6 +4984,9 @@
 
 
 
+    <string name="RequestToJoinGroup">Request to Join Group</string>
+    <string name="RequestToJoinChannel">Request to Join Channel</string>
+    <string name="RequestToJoinGroupDescription">This group accepts new members only after they are approved by its admins.</string>
     <string name="RequestToJoinChannelDescription">This channel accepts new subscribers only after they are approved by its admins.</string>
     <string name="RequestToJoinSent">Join request sent</string>
     <string name="RequestToJoinGroupSentDescription">You will be added to the group once an admin approves your request.</string>
@@ -5327,8 +5338,11 @@
     <string name="PricePerYear">{0}/year</string>
     <string name="GiftPremiumListFeaturesAndTerms">You can review the list of features and more details about Telegram Premium *here*.</string>
     <string name="GiftPremium">Gift Premium</string>
+    <string name="GiftPremiumFrequentContacts">Frequent Contacts</string>
+    <string name="BirthdayToday">&#127874; Birthday today</string>
 
     <string name="SendAGift">Send a Gift</string>
+    <string name="GiftMarket">Gift Market</string>
 
 
 
@@ -6148,6 +6162,7 @@
     <string name="DeleteStoriesSubtitle_other">Are you sure you want to delete {0} stories?</string>
 
     <string name="NobodyViews">No views yet</string>
+    <string name="NobodyViewsArchived">No views available</string>
 
 
     <string name="MyStory">My Story</string>
@@ -7636,6 +7651,11 @@
     <string name="MonetizationGraphImpressions">Ad impressions</string>
     <string name="MonetizationGraphRevenue">Ad rewards</string>
     <string name="MonetizationSelfWithdraw">Withdraw via Fragment</string>
+    <string name="MonetizationWithdraw">Collect via Fragment</string>
+    <string name="MonetizationStarsAds">Buy Ads</string>
+    <string name="MonetizationStarsBalance">Stars balance</string>
+    <string name="MonetizationStarsInfo">You can withdraw Stars using Fragment, or use Stars to advertise your channel. You cannot withdraw less than 1000 stars. **Learn more &gt;**</string>
+    <string name="MonetizationStarsInfoGroup">By withdrawing Stars using Fragment, you accept the **Terms of Service**.</string>
     <string name="ChartInTON">{0} in Grams</string>
     <string name="ChartInXTR">{0} in Stars</string>
     <string name="ChartInUSD">{0} in USD</string>
@@ -7970,6 +7990,7 @@
     <string name="BotStarsOverview">Proceeds overview</string>
     <string name="BotStarsOverviewAvailableBalance">Available balance</string>
     <string name="BotStarsOverviewTotalBalance">Total balance</string>
+    <string name="BotStarsOverviewTotalProceeds">Total lifetime proceeds</string>
 
     <string name="BotStarsAvailableBalance">Available balance</string>
     <string name="BotStarsOverviewInfo">Stars from your total balance can be used for ads or withdrawn as rewards 21 days after they are earned.</string>
@@ -11502,11 +11523,34 @@
     <string name="ResellGiftFilterSortPrice">Sort by Price</string>
     <string name="ResellGiftFilterSortDate">Sort by Date</string>
     <string name="ResellGiftFilterSortNumber">Sort by Number</string>
+    <string name="ResellGiftFilterSortPriceLowToHigh">Price: Low to High</string>
+    <string name="ResellGiftFilterSortPriceHighToLow">Price: High to Low</string>
+    <string name="ResellGiftFilterSortNumberLowToHigh">Number: Low to High</string>
     <string name="GiftResaleFilterForTon">For Grams</string>
     <string name="GiftResaleFilterForStars">For Stars</string>
     <string name="GiftResaleFilterFromFragment">From Fragment</string>
+    <string name="GiftResaleFilterAllListings">All Listings</string>
+    <string name="GiftResaleFilterForStarsOnly">For Stars Only</string>
     <string name="GiftResaleStarsOnly">Show listings for Stars only</string>
     <string name="Gift2ResaleFiltersSearch">Search…</string>
+    <string name="Gift2ResaleFiltersModelEmpty">No models found.</string>
+    <string name="Gift2ResaleFiltersBackdropEmpty">No backdrops found.</string>
+    <string name="Gift2ResaleFiltersSymbolEmpty">No symbols found.</string>
+    <string name="Gift2ResaleFiltersCollectionEmpty">No collections found.</string>
+    <string name="Gift2ResaleSearchHint">Collections and attributes</string>
+    <string name="Gift2ResaleFilterCollection">Collection</string>
+    <string name="Gift2ResaleFilterCollections_one">{0} Collection</string>
+    <string name="Gift2ResaleFilterCollections_other">{0} Collections</string>
+    <string name="Gift2ResaleCollectionsTitle_one">{0} Collection</string>
+    <string name="Gift2ResaleCollectionsTitle_other">{0} Collections</string>
+    <string name="Gift2ResaleCollectionsLimit_one">You can search up to {0} collection at once.</string>
+    <string name="Gift2ResaleCollectionsLimit_other">You can search up to {0} collections at once.</string>
+    <string name="Gift2ResaleFiltersClear">Clear Filters</string>
+    <string name="Gift2ResaleFiltersEmptyTitle">No gifts found</string>
+    <string name="Gift2ResaleFiltersEmptySubtitle">Currently, there are no gifts that match this filter.</string>
+    <string name="Gift2ResaleFiltersEmptyClear">Clear Filters</string>
+    <string name="Gift2BalanceStars">Stars</string>
+    <string name="Gift2BalanceGrams">Grams</string>
     <string name="ResellGiftBuy_one">Buy for &#11088;&#65039;{0}</string>
     <string name="ResellGiftBuy_other">Buy for &#11088;&#65039;{0}</string>
     <string name="Gift2BuyPriceText_one">Do you want to buy **{1}** for **{0} Star** and gift it to **{2}**?</string>
@@ -11989,16 +12033,13 @@
     <string name="PostSuggestionsOfferTitle">Suggest a Post</string>
 
     <string name="PostSuggestionsOfferTitlePriceStars">Enter Price in Stars</string>
-    <string name="PostSuggestionsOfferTitlePriceTON">Enter Price in Grams</string>
     <string name="PostSuggestionsOfferSubtitleStars">Choose how many Stars to pay to publish this post.</string>
-    <string name="PostSuggestionsOfferSubtitleTON">Choose how much to pay to publish this post.</string>
     <string name="PostSuggestionsOfferTitleTime">Publishing Time</string>
     <string name="PostSuggestionsAnytime">Anytime</string>
     <string name="PostSuggestionsAddTime">Edit Time</string>
     <string name="PostSuggestionsAddTimeHint">Select the date and time you want the post to be published.</string>
     <string name="PostSuggestionsAddTimeHint2">The post will remain available for at least {0} hours from this date.</string>
     <string name="PostSuggestionsOfferStars">Offer &#11088;&#65039;{0}</string>
-    <string name="PostSuggestionsOfferTON">Offer {0} Grams</string>
     <string name="PostSuggestionsOfferForFree">Offer for Free</string>
     <string name="SuggestAPostTooMuch">Maximum offer: {0}</string>
     <string name="SuggestAPostTooSmall">Minimum offer: {0}</string>
@@ -13115,6 +13156,125 @@
     <string name="CommunityServiceMessageBotYouRemoved">**You** removed this bot from the community</string>
     <string name="CommunityServiceMessageBotRemovedUnknown">This bot was removed from the community</string>
 
+    <string name="CommunityWithChats_one">Community with {0} chat</string>
+    <string name="CommunityWithChats_other">Community with {0} chats</string>
+    <string name="CommunityShowAsOneChat">Show as One Chat</string>
+    <string name="CommunityShowAsOneChatInfo">Group all community chats into one item in the chat list.</string>
+    <string name="CommunitySectionChatsYouAreIn">Chats you are in</string>
+    <string name="CommunitySectionChatsYouCanView">Chats you can view</string>
+    <string name="CommunitySectionChatsYouCanRequestToJoin">Chats you can request to join</string>
+    <string name="CommunitySectionHiddenChats">Hidden chats</string>
+    <string name="CommunityHiddenGroupUnavailable">You can\'t join or view this group until an admin invites you.</string>
+    <string name="CommunityHiddenChannelUnavailable">You can\'t join or view this channel until an admin invites you.</string>
+    <string name="CommunityHiddenStatus">Hidden</string>
+    <string name="CommunityMenuRemoveFromCommunity">Remove from Community</string>
+    <string name="CommunityMenuRemoveGroupFromCommunityConfirm">Are you sure you want to remove this group from the community?</string>
+    <string name="CommunityMenuRemoveChannelFromCommunityConfirm">Are you sure you want to remove this channel from the community?</string>
+    <string name="CommunityMenuRemoveBotFromCommunityConfirm">Are you sure you want to remove this bot from the community?</string>
+    <string name="CommunityServiceMessageView">View</string>
+    <string name="CommunityAddGroupToCommunity">Add Group to a Community</string>
+    <string name="CommunityAddChannelToCommunity">Add Channel to a Community</string>
+    <string name="CommunityAddBotToCommunity">Add Bot to a Community</string>
+    <string name="CommunityAddGroupToCommunityInfo">Make your group part of a community with multiple related chats.</string>
+    <string name="CommunityAddChannelToCommunityInfo">Make your channel part of a community with multiple related chats.</string>
+    <string name="CommunityAddBotToCommunityInfo">Make your bot part of a community with multiple related chats.</string>
+    <string name="CommunityRemoveGroupFromCommunity">Remove Group from Community</string>
+    <string name="CommunityRemoveChannelFromCommunity">Remove Channel from Community</string>
+    <string name="CommunityRemoveBotFromCommunity">Remove Bot from Community</string>
+    <string name="CommunityTitle">Community</string>
+    <string name="CommunityDescriptionGroup">Make your group part of a community with multiple related chats.</string>
+    <string name="CommunityDescriptionChannel">Make your channel part of a community with multiple related chats.</string>
+    <string name="CommunityDescriptionBot">Make your bot part of a community with multiple related chats.</string>
+    <string name="CommunityCreateCommunity">Create Community</string>
+    <string name="CommunityAddToExistingCommunity">Add to an existing community</string>
+    <string name="CommunityNewCommunityTitle">New Community</string>
+    <string name="CommunityNewCommunityNameHint">Community Name</string>
+    <string name="CommunityCommunityCreated">Community created!</string>
+    <string name="CommunityCommunityJoinedChannel">You added this channel to a community!</string>
+    <string name="CommunityCommunityJoinedGroup">You added this group to a community!</string>
+    <string name="CommunityCommunityPending">Your request to join community has been sent to the admins</string>
+    <string name="CommunityNoChatsToAdd">You have no chats to add to community.</string>
+    <string name="CommunityAddAChatToCommunity">Add a Chat to Community</string>
+    <string name="CommunityAddAChatToCommunityHeader">Add a Chat to Community</string>
+    <string name="CommunityAddChatTitle">Add Chat</string>
+    <string name="CommunityAddBotTitle">Add Bot</string>
+    <string name="CommunityChatVisibilitySection">Chat visibility</string>
+    <string name="CommunityChatVisibilityVisible">Visible</string>
+    <string name="CommunityChatVisibilityVisibleInfo">Anyone in the community will be able to see this chat.</string>
+    <string name="CommunityChatVisibilityVisibleBotInfo">Anyone in the community will be able to see this bot.</string>
+    <string name="CommunityChatVisibilityHidden">Hidden</string>
+    <string name="CommunityChatVisibilityHiddenInfo">Only invited members and community admins will see this chat.</string>
+    <string name="CommunityChatVisibilityHiddenBotInfo">Only invited members and community admins will see this bot.</string>
+    <string name="CommunityChatVisibilityCannotChange">You won\'t be able to change this later.</string>
+    <string name="CommunityAddToCommunityButton">Add to Community</string>
+    <string name="CommunityAddToCommunityRequestButton">Send Join Request</string>
+    <string name="CommunityAddToCommunityTitle">Add to Community</string>
+    <string name="CommunityAddToCommunityGroupMessage">If this group is approved by a community admin, its members will be able to join or request to join other chats in the community.</string>
+    <string name="CommunityAddToCommunityChannelMessage">If this channel is approved by a community admin, its subscribers will be able to join or request to join other chats in the community.</string>
+    <string name="CommunitySettingsTitle">Community</string>
+    <string name="CommunitySettingsSetPhoto">Set Community Photo</string>
+    <string name="CommunitySettingsChangePhoto">Change Community Photo</string>
+    <string name="CommunitySectionCommunityName">Community name</string>
+    <string name="CommunitySectionWhoCanAddChats">Who can add chats</string>
+    <string name="CommunityWhoCanAddChatsAllMembers">All members</string>
+    <string name="CommunityWhoCanAddChatsAllMembersInfo">Allow members to add their groups and channels to the community.</string>
+    <string name="CommunityWhoCanAddChatsOnlyAdmins">Only admins</string>
+    <string name="CommunityWhoCanAddChatsOnlyAdminsInfo">Chats suggested by community members require admin approval.</string>
+    <string name="CommunityPendingRequests">Pending Requests</string>
+    <string name="CommunityDelete">Delete Community</string>
+    <string name="CommunityMenuAddChat">Add Chat to Community</string>
+    <string name="CommunityPendingRequestsRow_one">{0} Pending Request</string>
+    <string name="CommunityPendingRequestsRow_other">{0} Pending Requests</string>
+    <string name="CommunityPendingRequestsTitle">Pending Requests</string>
+    <string name="CommunityPendingRequestsInfo">Chats require admin approval before they\'re added to the community. **Change Settings &gt;**</string>
+    <string name="CommunityPendingRequestsInfoNoChange">Chats require admin approval before they\'re added to the community.</string>
+    <string name="CommunityPendingRequestsSuggestedHeader_one">{0} chat suggested for this community</string>
+    <string name="CommunityPendingRequestsSuggestedHeader_other">{0} chats suggested for this community</string>
+    <string name="CommunityPendingRequestSuggestedGroup">**{0}** suggested this group</string>
+    <string name="CommunityPendingRequestSuggestedChannel">**{0}** suggested this channel</string>
+    <string name="CommunityPendingRequestSuggestedBot">**{0}** suggested this bot</string>
+    <string name="CommunityPendingRequestOnlyVisibleToMembers">Only visible to its members</string>
+    <string name="CommunityPendingRequestDeclineAll">Decline All</string>
+    <string name="CommunityPendingRequestAddAll">Add All</string>
+    <string name="CommunityDeclineAllTitle">Decline All</string>
+    <string name="CommunityDeclineAllMessage_one">Do you want to decline all **{0}** request to join the community?</string>
+    <string name="CommunityDeclineAllMessage_other">Do you want to decline all **{0}** requests to join the community?</string>
+    <string name="CommunityAddAllChatsTitle">Add All Chats</string>
+    <string name="CommunityAddAllChatsMessage_one">Do you want to add **{0}** chat to the community?</string>
+    <string name="CommunityAddAllChatsMessage_other">Do you want to add **{0}** chats to the community?</string>
+    <string name="CommunityInviteOnlyGroupInfo">This group is invite-only.\nOnly its members can view it.</string>
+    <string name="CommunityInviteOnlyChannelInfo">This channel is invite-only.\nOnly its members can view it.</string>
+    <string name="CommunityInviteOnlyGroupMessageOwner">Message Group Owner</string>
+    <string name="CommunityInviteOnlyChannelMessageOwner">Message Channel Owner</string>
+    <string name="CommunityMenuViewGroup">View Group</string>
+    <string name="CommunityMenuViewChannel">View Channel</string>
+    <string name="CommunityMenuViewBot">View Bot</string>
+    <string name="CommunityRequestApprovedToast">You approved the request to add **{0}** to the community.</string>
+    <string name="CommunityRequestDeclinedToast">You declined the request to add **{0}** to the community.</string>
+    <string name="NoCommunityJoinRequests">No join requests</string>
+    <string name="NoCommunityJoinRequestsDescription">You have no pending requests\nto join your community.</string>
+    <string name="CommunityAdministrators">Administrators</string>
+    <string name="CommunityRemovedUsers">Removed Users</string>
+    <string name="NoBlockedCommunity2">Users removed from the community by the admins can\'t rejoin via invite links.</string>
+    <string name="UserRemovedBy">Removed by {0}</string>
+    <string name="InviteToCommunityError">Sorry, you can\'t add this user to the community because of their privacy settings.</string>
+    <string name="CommunityAdminRightEditCommunityName">Edit Community Name</string>
+    <string name="CommunityAdminRightEditGroupList">Edit Chat List</string>
+    <string name="CommunityAdminRightBanMembers">Ban Members</string>
+    <string name="CommunityMakeAdminTitle">Make Community Admin</string>
+    <string name="CommunityMakeAdminMessage">**{0}** will be able to edit community info and use other admin tools.</string>
+    <string name="CommunityMakeAdminPromote">Promote</string>
+    <string name="CommunityBanFromCommunity">Ban from the Community</string>
+    <string name="CommunityBanFromCommunityInfo_one">User will be removed from **{0} chat &gt;**</string>
+    <string name="CommunityBanFromCommunityInfo_other">User will be removed from **{0} chats &gt;**</string>
+    <string name="CommunityBanWarningTitle">Warning</string>
+    <string name="CommunityBanUserTitle">Ban User</string>
+    <string name="CommunityBanWarningMessage_one">Banning **{1}** will also remove their **{0}** chat from the community.</string>
+    <string name="CommunityBanWarningMessage_other">Banning **{1}** will also remove their **{0}** chats from the community.</string>
+    <string name="CommunityBanWillRemoveFromChats_one">**{1}** will be removed from **{0}** community chat.</string>
+    <string name="CommunityBanWillRemoveFromChats_other">**{1}** will be removed from **{0}** community chats.</string>
+    <string name="DeletePhoto">Remove Photo</string>
+
     <string name="UnsupportedBlockMessage">Update Telegram to view this part of the message</string>
     <string name="UnsupportedBlockTitle">Unsupported Block</string>
     <string name="UnsupportedMessageMessage">Update Telegram to view this message</string>
@@ -13539,6 +13699,79 @@
     <string name="WalletTransactionTelegram">Telegram</string>
     <string name="WalletMovedFromProfile">moved from profile</string>
     <string name="WalletMovedToProfile">moved to profile</string>
+    <string name="WalletStakingTitle">Gram Staking</string>
+    <string name="WalletStakingCardEarn">Earn {0} per year</string>
+    <string name="WalletStakingCardWithdrawAnyTime">Withdraw any time</string>
+    <string name="WalletStakingIntroEarn">Earn</string>
+    <string name="WalletStakingIntroEarnInfo">Get {0} per year on staked Grams. Rewards arrive every 18 hours.</string>
+    <string name="WalletStakingIntroWithdraw">Withdraw</string>
+    <string name="WalletStakingIntroWithdrawInfo">Unstake any time. Grams return instantly or, at the latest, when the round ends.</string>
+    <string name="WalletStakingIntroButton">Stake Grams</string>
+    <string name="WalletStakingStaked">{0} staked</string>
+    <string name="WalletStakingAprPerYear">+{0} ({1}) per year</string>
+    <string name="WalletStakingUnstake">Unstake</string>
+    <string name="WalletStakingStakeMore">Stake More</string>
+    <string name="WalletStakingYourStake">Your Stake</string>
+    <string name="WalletStakingRowStaked">Staked</string>
+    <string name="WalletStakingRowRate">Rate</string>
+    <string name="WalletStakingRatePerYear">{0} per year</string>
+    <string name="WalletStakingFooterMore">**Stake your remaining Grams** and earn {0} per year.</string>
+    <string name="WalletStakingHalted">The pool is paused. Your Grams stay staked; staking and unstaking are unavailable for now.</string>
+    <string name="WalletStakingDepositsClosed">The pool doesn\'t accept new deposits for now. You can still unstake.</string>
+    <string name="WalletStakingUpdating">Updating your stake…</string>
+    <string name="WalletStakingUnlocks">{0} unlocks in {1}</string>
+    <string name="WalletStakingUnlocksSoon">{0} unlocks soon</string>
+    <string name="WalletStakeTitle">Stake Grams</string>
+    <string name="WalletUnstakeTitle">Unstake Grams</string>
+    <string name="WalletStakeEarnTitle">~{0}</string>
+    <string name="WalletStakeEarnInfo">you\'ll earn per year at {0}. Withdraw any time.</string>
+    <string name="WalletStakeEarnEmptyTitle">Up to ~{0} per year</string>
+    <string name="WalletStakeEarnEmptyInfo">on the Grams you stake. Withdraw any time.</string>
+    <string name="WalletStakeAll">Stake All</string>
+    <string name="WalletUnstakeAll">Unstake All</string>
+    <string name="WalletStakedAmount">Staked: {0}</string>
+    <string name="WalletStakeAmountButton">Stake {0}</string>
+    <string name="WalletUnstakeAmountButton">Unstake {0}</string>
+    <string name="WalletStakeMinimum">Minimum: {0}</string>
+    <string name="WalletUnstakeNeedFee">Unstaking needs ~{0} on your balance.</string>
+    <string name="WalletStakeNeedReserve">Staking needs {0} more for the gas reserve.</string>
+    <string name="WalletUnstakeInstantTitle">Returned instantly</string>
+    <string name="WalletUnstakeInstantInfo">The Grams come back to your wallet right after the transfer.</string>
+    <string name="WalletUnstakeTwoPartsTitle">Returned in 2 parts</string>
+    <string name="WalletUnstakePartNow">{0} now</string>
+    <string name="WalletUnstakePartLater">{0} {1}</string>
+    <string name="WalletUnstakeRoundTitle">Returned after the round</string>
+    <string name="WalletUnstakeRoundInfo">{0} {1}, once the current round ends.</string>
+    <string name="WalletStakingInTime">in {0}</string>
+    <string name="WalletStakingSoon">soon</string>
+    <string name="WalletStakingSent">Staking {0}…</string>
+    <string name="WalletUnstakingSent">Unstaking {0}…</string>
+    <string name="WalletUnstakingAllSent">Unstaking all Grams…</string>
+    <string name="WalletStakingRowTitle">Gram Staking</string>
+    <string name="WalletStakingDeposit">staking deposit</string>
+    <string name="WalletStakingWithdrawal">staking withdrawal</string>
+    <string name="WalletStakingRowRequested">withdrawal requested</string>
+    <string name="WalletStakingWithdrawalRequested">Withdrawal requested</string>
+    <string name="WalletStakingReturningIn">Returning in {0}</string>
+    <string name="WalletStakingReturningSoon">Returning soon</string>
+    <string name="WalletStakingRowReason">Reason</string>
+    <string name="WalletStakingRowStatus">Status</string>
+    <string name="WalletStakingReasonDeposit">Staking Deposit</string>
+    <string name="WalletStakingReasonWithdrawal">Staking Withdrawal</string>
+    <string name="WalletStakingReasonWithdrawalRequest">Staking Withdrawal Request</string>
+    <string name="WalletStakingStatusUnlocksIn">Unlocks in {0}</string>
+    <string name="WalletStakingStatusUnlocksSoon">Unlocks soon</string>
+    <string name="WalletStakingErrorTooSmall">This amount is too small to stake.</string>
+    <string name="WalletUnstakingErrorTooSmall">This amount is too small to unstake.</string>
+    <string name="WalletStakingErrorDepositsClosed">The pool doesn\'t accept new deposits for now.</string>
+    <string name="WalletStakingErrorHalted">The pool is paused. Try again later.</string>
+    <string name="WalletStakingErrorUnreachable">The pool can\'t be reached right now. Try again in a minute.</string>
+    <string name="WalletStakingErrorNothing">You have no staked Grams.</string>
+    <string name="WalletStakingErrorBalanceLow">Not enough Grams on the balance for this operation and its fee.</string>
+    <string name="WalletStakingErrorDisabled">Staking isn\'t available for you.</string>
+    <string name="WalletStakingErrorMismatch">The amount has changed. Check it and try again.</string>
+    <string name="WalletStakingWaitTransfer">Wait until your previous transfer is confirmed.</string>
+    <string name="WalletStakingErrorWalletUnavailable">Your wallet isn\'t available right now.</string>
 
     <string name="Grams_one">{0} Gram</string>
     <string name="Grams_other">{0} Grams</string>
@@ -13626,6 +13859,36 @@
   <!-- new from translations.telegram.org -->
 
   <string name="VoipConferenceShareLink">Invite via Link</string>
+  <string name="ConferenceClosed">Group chat has been ended.</string>
+  <string name="VoipInConferenceCallBranding">Telegram Group Call</string>
+  <string name="VoipConferenceAddPeople">Add Member</string>
+  <string name="ConferenceCalling">calling...</string>
+  <string name="Invited">invited</string>
+  <string name="GroupCallStopCallingInvite">Stop Calling</string>
+  <string name="GroupCallDiscardInvite">Cancel Invite</string>
+  <string name="CallInviteMembersButton">Call</string>
+  <string name="CallInviteViaLinkTitle">Invite via Link</string>
+  <string name="InviteCallRestrictedUsersOne">**{0}** restricts calling them. You can send them an invite link to this call instead.</string>
+  <string name="InviteCallRestrictedUsers_one">**{0} user** restricts calling them. You can send them an invite link to this call instead.</string>
+  <string name="InviteCallRestrictedUsers_other">**{0} users** restrict calling them. You can send them an invite link to this call instead.</string>
+  <string name="InviteLinkSentSingle">Invite link sent to **{0}**.</string>
+  <string name="InviteLinkSent_one">Invite link sent to {0} user.</string>
+  <string name="InviteLinkSent_other">Invite link sent to {0} users.</string>
+  <string name="ConferenceCallWithVideo">Join with camera on</string>
+  <string name="AndOther_one">and {0} other</string>
+  <string name="AndOther_other">and {0} others</string>
+  <string name="VoipGroupInviteAlreadyParticipant">The selected user is already in this video chat.</string>
+  <string name="InviteCallMessagePremiumBlockedOne">**{0}** only accepts messages and invitations to calls from Contacts and **Premium** users.</string>
+  <string name="InviteCallMessagePremiumBlockedTwo">**{0}** and **{1}** only accept messages and invitations to calls from Contacts and **Premium** users.</string>
+  <string name="InviteCallMessagePremiumBlockedThree">**{0}**, **{1}** and **{2}** only accept invitations to calls from Contacts and **Premium** users.</string>
+  <string name="InviteCallMessagePremiumBlockedMany_other">**{1}**, **{2}** and **{0}** more people only accept messages and invitations to calls from Contacts and **Premium** users.</string>
+
+  <!--NOT FINAL: the export has no text for someone the owner removed from a call. Replace with the
+      final strings once they ship, and remove this block.-->
+  <string name="InviteCallBannedUsersOne">**{0}** was removed from this call. Only its owner can invite them back.</string>
+  <string name="InviteCallBannedUsers_one">**{0} user** was removed from this call. Only its owner can invite them back.</string>
+  <string name="InviteCallBannedUsers_other">**{0} users** were removed from this call. Only its owner can invite them back.</string>
+
   <string name="WelcomeMessageHint_one">New members will see this message\nwhen they join</string>
   <string name="WelcomeMessageHint_other">New members will see these messages\nwhen they join</string>
 
@@ -13713,4 +13976,77 @@
     <string name="DeleteAllMessagesFrom">Delete all messages from {0}</string>
     <string name="DeleteAllReactionsFrom">Delete all reactions from {0}</string>
 
+    <string name="SelectChatToStartMessaging">Select a chat to start messaging</string>
+    <string name="LandingTips">Tips</string>
+    <string name="LandingTipsPrevious">Previous Tip</string>
+    <string name="LandingTipsNext">Next Tip</string>
+    <string name="LandingTipsSystem">System</string>
+    <string name="LandingTipsLight">Light</string>
+    <string name="LandingTipsAppearanceInfo">You can change these and many other settings in **Settings > Appearance**.</string>
+    <string name="LandingTipsStickersInfo">More trending stickers are available in **Trending Stickers**.</string>
+    <string name="LandingTipsPopular">Popular</string>
+    <string name="LandingTipsSearched">Searched</string>
+    <string name="LandingTipsClosed">Closed</string>
+    <string name="LandingTipsChatsEmpty">Nothing here yet.</string>
+    <string name="LandingTipsChatsInfo">Use {0} to enter **search** mode.</string>
+    <string name="NewsTitle">News</string>
+    <string name="NewsForYou">For you</string>
+    <string name="NewsReloadFeed">Reload Feed</string>
+    <string name="NewsInteresting">Interesting</string>
+    <string name="NewsNotInterested">Not Interested</string>
+    <string name="NewsInterestingDone">You will see more posts like this.</string>
+    <string name="NewsNotInterestedDone">You will see fewer posts like this.</string>
+    <string name="NewsCompact">Compact</string>
+    <string name="NewsExpanded">Expanded</string>
+    <string name="NewsExpandPost">Expand</string>
+    <string name="NewsCollapsePost">Collapse</string>
+    <string name="NewsInterests">What are you interested in?</string>
+    <string name="NewsEmpty">No news yet</string>
+    <string name="NewsCaughtUpTitle">You\'re all caught up!</string>
+    <string name="NewsCaughtUpSubtitle">The world can wait. Go live a little.</string>
+    <string name="NewsCaughtUpTitleScroll">Nothing left to scroll.</string>
+    <string name="NewsCaughtUpSubtitleScroll">Go make some news of your own.</string>
+    <string name="NewsCaughtUpTitleHeadlines">No more headlines!</string>
+    <string name="NewsCaughtUpSubtitleHeadlines">Your brain deserves a little vacation.</string>
+    <string name="NewsAddedEmpty">Posts from channels you add will appear here.</string>
+    <string name="NewsSaveInterests">Save Interests</string>
+    <string name="NewsInterestsSaved">Interests saved</string>
+    <string name="NewsInterestsError">Could not save your interests. Please try again.</string>
+    <string name="SearchEmptyViewTitle2">No Results</string>
+    <string name="SearchEmptyViewFilteredSubtitle2">Try a new search.</string>
+    <string name="NewsNewPosts">New posts</string>
+    <string name="NewsNewPostsCount">{0} new</string>
+    <string name="ChannelAddToNews">Add to News</string>
+    <string name="ChannelAddedToNews">Added to News</string>
+    <string name="ChannelAddedToChats">Added to Chats</string>
+    <string name="ChannelAddToChats">Add to Chats</string>
+    <string name="ChannelRemoveFromNews">Remove from News</string>
+    <string name="ChannelRemoveFromChats">Remove from Chats</string>
+    <string name="ChannelNotify">Notify</string>
+    <string name="ChannelDoNotNotify">Do Not Notify</string>
+    <string name="ChannelNotifyBulletin">Notifications enabled for **{0}**.</string>
+    <string name="ChannelDoNotNotifyBulletin">Notifications disabled for **{0}**.</string>
+    <string name="ChannelArchivedBulletin">**{0}** archived.</string>
+    <string name="ChannelUnarchivedBulletin">**{0}** unarchived.</string>
+    <string name="ChannelAddedToNewsBulletin">**{0}** added to **News**.</string>
+    <string name="ChannelAddedToChatsBulletin">**{0}** added to **Chats**.</string>
+    <string name="ChannelRemovedFromNewsBulletin">**{0}** removed from **News**.</string>
+    <string name="ChannelRemovedFromChatsBulletin">**{0}** removed from **Chats**.</string>
+
+    <!--NOT FINAL: buying a gift from the Gift Market for someone else. Replace with the final
+        strings once they ship, and remove this block.-->
+    <string name="GiftMarketSendAsGift">Send as a Gift</string>
+    <string name="GiftMarketChooseRecipient">Choose Recipient</string>
+
+    <!--NOT FINAL: adding a chat to a community. Replace with the final strings once they ship,
+        and remove this block.-->
+    <string name="CommunityCommunityJoinedBot">You added this bot to a community!</string>
+    <string name="CommunityTooMuchChats_one">A community can\'t have more than {0} chat.</string>
+    <string name="CommunityTooMuchChats_other">A community can\'t have more than {0} chats.</string>
+    <string name="CommunityTooMuchBots_one">A community can\'t have more than {0} bot.</string>
+    <string name="CommunityTooMuchBots_other">A community can\'t have more than {0} bots.</string>
+
+    <!--NOT FINAL: deleting a community. Replace with the final string once it ships, and remove
+        this block.-->
+    <string name="CommunityDeleteAlert">Are you sure you want to delete the community **{0}**? This action cannot be undone.</string>
 </resources>

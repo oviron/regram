@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Numerics;
+using System.Threading.Tasks;
 using Telegram.Collections;
 using Telegram.Common;
 using Telegram.Composition;
@@ -73,6 +74,7 @@ namespace Telegram.Views.Calls
 
         private readonly GroupCallParticipantsCollection _participants;
         private readonly ObservableCollection<GroupCallMessage> _messages;
+        private readonly ObservableCollection<VoipGroupCallInvitation> _invitations;
 
         private ParticipantsGridMode _mode = ParticipantsGridMode.Compact;
         private bool _docked = true;
@@ -108,6 +110,8 @@ namespace Telegram.Views.Calls
             _participants = new GroupCallParticipantsCollection(_call.Participants, _dispatcherQueue);
             _participants.ParticipantChanged += OnParticipantChanged;
 
+            _invitations = new ObservableCollection<VoipGroupCallInvitation>();
+
             _call.NetworkStateChanged += OnNetworkStateChanged;
             _call.JoinedStateChanged += OnJoinedStateChanged;
             _call.VerificationStateChanged += OnVerificationStateChanged;
@@ -115,8 +119,10 @@ namespace Telegram.Views.Calls
             _call.AudioLevelsUpdated += OnAudioLevelsUpdated;
             _call.MutedChanged += OnMutedChanged;
             _call.Changed += OnChanged;
+            _call.Invitations.Changed += OnInvitationsChanged;
 
             ScrollingHost.ItemsSource = _participants;
+            InvitationsHost.ItemsSource = _invitations;
 
             LoadVideoInfo();
 
@@ -124,13 +130,20 @@ namespace Telegram.Views.Calls
             MessagesHost.ItemsSource = _messages;
             var emojiDrawer = EmojiDrawerViewModel.Create(_call.ClientService.Session);
             EmojiPanel.DataContext = emojiDrawer;
-            MessageField.CustomEmoji = CustomEmoji;
             MessageField.DataContext = emojiDrawer;
-            MessageField.ViewModel = emojiDrawer;
+            MessageField.ClientService = emojiDrawer.ClientService;
             MessageField.MaxLength = (int)_call.ClientService.Options.GroupCallMessageTextLengthMax;
             MessageReactions.Initialize(_call.ClientService);
 
+            if (_call.Chat != null)
+            {
+                // For the link to the chat, see GetChatInviteLink.
+                _call.ClientService.LoadFullInfo(_call.Chat);
+            }
+
             Update(call, call.CurrentUser);
+            UpdateInvitations();
+            ReportInitialInvite();
 
             var verificationState = _call.VerificationState;
             if (verificationState != null)
@@ -301,6 +314,16 @@ namespace Telegram.Views.Calls
             // Changes only reach this window between Loaded and Unloaded, so whatever it missed
             // before then is read here.
             OnWindowVisibilityChanged(Window.IsVisible);
+
+            // Ended before the constructor subscribed, so the event that closes the window is gone.
+            if (_call.IsClosed)
+            {
+                Window.Close();
+            }
+            else if (_call.TakeShareLink())
+            {
+                InviteLink_Click(null, null);
+            }
         }
 
         protected override void OnWindowVisibilityChanged(bool visible)
@@ -334,6 +357,7 @@ namespace Telegram.Views.Calls
             _call.AudioLevelsUpdated -= OnAudioLevelsUpdated;
             _call.MutedChanged -= OnMutedChanged;
             _call.Changed -= OnChanged;
+            _call.Invitations.Changed -= OnInvitationsChanged;
 
             _participants.ParticipantChanged -= OnParticipantChanged;
             _participants.Dispose();
@@ -450,7 +474,7 @@ namespace Telegram.Views.Calls
                 if (ParticipantsPanel.Children.Contains(ViewportAspect))
                 {
                     ParticipantsPanel.Children.Remove(ViewportAspect);
-                    ListHeader.Children.Add(ViewportAspect);
+                    ListHeader.Children.Insert(ListHeader.Children.IndexOf(ListViewport), ViewportAspect);
                 }
 
                 BottomShadow.Visibility = Visibility.Visible;
@@ -814,6 +838,23 @@ namespace Telegram.Views.Calls
                 UpdateVideo();
                 UpdateScreen();
             }
+
+            // People are called into a call without a chat, and invited to the video chat of one.
+            var canAddMember = call.Chat == null && call.Id != 0;
+            var canInviteMembers = call.CanInviteMembers || (currentUser != null && HasPublicChat());
+
+            InvitePanel.Visibility = canAddMember || canInviteMembers
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            AddMemberButton.Visibility = canAddMember
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            InviteMembersButton.Visibility = canInviteMembers
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            InviteLinkButton.Visibility = string.IsNullOrEmpty(call.InviteLink)
+                ? Visibility.Collapsed
+                : Visibility.Visible;
 
             UpdateNetworkState(currentUser, _call.IsConnected);
             UpdateLayout(ActualSize, ActualSize, true);
@@ -1500,7 +1541,10 @@ namespace Telegram.Views.Calls
                 flyout.CreateFlyoutItem(() => _call.IsNoiseSuppressionEnabled = !_call.IsNoiseSuppressionEnabled, Strings.VoipNoiseCancellation, _call.IsNoiseSuppressionEnabled ? Icons.Checkmark : null);
             }
 
-            //flyout.CreateFlyoutItem(ShareInviteLink, Strings.VoipGroupShareInviteLink, Icons.Link);
+            if (HasPublicChat() || GetChatInviteLink() != null)
+            {
+                flyout.CreateFlyoutItem(ShareInviteLink, Strings.VoipGroupShareInviteLink, Icons.Link);
+            }
 
             if (_call.CanBeManaged)
             {
@@ -1566,10 +1610,379 @@ namespace Telegram.Views.Calls
             }
         }
 
+        private bool HasPublicChat()
+        {
+            return _call.Chat != null && _call.ClientService.HasActiveUsername(_call.Chat, out _);
+        }
+
+        // Only the video chat of a public chat has a link of its own: a private one has to be joined
+        // first, with the link known to those who can invite others.
+        private string GetChatInviteLink()
+        {
+            if (_call.ClientService.TryGetSupergroupFull(_call.Chat, out SupergroupFullInfo supergroup))
+            {
+                return supergroup.InviteLink?.InviteLink;
+            }
+            else if (_call.ClientService.TryGetBasicGroupFull(_call.Chat, out BasicGroupFullInfo basicGroup))
+            {
+                return basicGroup.InviteLink?.InviteLink;
+            }
+
+            return null;
+        }
+
         private void ShareInviteLink()
         {
-            this.ShowPopup(_call.ClientService.Session, new ChooseChatsPopup(), new ChooseChatsConfigurationGroupCall(_call.Id, false));
+            var inviteLink = HasPublicChat()
+                ? null
+                : GetChatInviteLink();
+
+            var popup = new ChooseChatsPopup
+            {
+                RequestedTheme = ElementTheme.Dark
+            };
+
+            this.ShowPopup(_call.ClientService.Session, popup, new ChooseChatsConfigurationGroupCall(_call, inviteLink));
         }
+
+        #region Invitations
+
+        private async void InviteMembers_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_call.CanInviteMembers)
+            {
+                if (HasPublicChat())
+                {
+                    ShareInviteLink();
+                }
+
+                return;
+            }
+
+            var configuration = new ChooseChatsConfigurationInviteToVideoChat(_call);
+            var popup = new ChooseChatsPopup
+            {
+                RequestedTheme = ElementTheme.Dark
+            };
+
+            var confirm = await this.ShowPopupAsync(_call.ClientService.Session, popup, configuration);
+            if (confirm != ModalPopupResult.Primary || _call.IsClosed || configuration.UserIds.Count == 0)
+            {
+                return;
+            }
+
+            var result = await _call.Invitations.InviteToVideoChatAsync(configuration.UserIds, configuration.NonMemberIds);
+            if (!_disposed)
+            {
+                ReportInviteToVideoChat(result);
+            }
+        }
+
+        private async void ReportInviteToVideoChat(VoipGroupCallInviteResult result)
+        {
+            // Even if some were invited: they are in the list, and nothing else tells about the others.
+            if (result.Error != null)
+            {
+                ToastPopup.ShowError(XamlRoot, result.Error);
+            }
+            else if (result.InvitedUserIds.Count == 1 && _call.ClientService.TryGetUser(result.InvitedUserIds[0], out User user))
+            {
+                ToastPopup.Show(XamlRoot, string.Format(Strings.VoipGroupInvitedUser, user.FullName()), ToastPopupIcon.Success);
+            }
+            else if (result.InvitedUserIds.Count > 0)
+            {
+                ToastPopup.Show(XamlRoot, Locale.Declension(Strings.R.BotInviteDoneMany, result.InvitedUserIds.Count, _call.GetTitle()), ToastPopupIcon.Success);
+            }
+
+            if (result.FailedToAddMembers.Count > 0)
+            {
+                var popup = new ChatInviteFallbackPopup(_call.ClientService, _call.Chat.Id, result.FailedToAddMembers.ToArray())
+                {
+                    RequestedTheme = ElementTheme.Dark
+                };
+
+                await popup.ShowQueuedAsync(XamlRoot);
+            }
+        }
+
+        private async void AddMember_Click(object sender, RoutedEventArgs e)
+        {
+            var video = new CheckBox
+            {
+                Content = Strings.ConferenceCallWithVideo,
+                Margin = new Thickness(24, 0, 24, 0)
+            };
+
+            var popup = new ChooseChatsPopup
+            {
+                RequestedTheme = ElementTheme.Dark,
+                Header = video
+            };
+
+            var confirm = await this.ShowPopupAsync(_call.ClientService.Session, popup, new ChooseChatsConfigurationInviteToGroupCall(_call));
+            if (confirm != ModalPopupResult.Primary || _call.IsClosed)
+            {
+                return;
+            }
+
+            var userIds = popup.ViewModel.SelectedItems
+                .Select(x => x.Type)
+                .OfType<ChatTypePrivate>()
+                .Select(x => x.UserId)
+                .ToList();
+
+            if (userIds.Count == 0)
+            {
+                return;
+            }
+
+            var isVideo = video.IsChecked is true;
+            var invite = _call.Invitations.InviteAsync(userIds, isVideo);
+
+            if (isVideo && !_disposed && !_call.IsVideoEnabled && _call.CanEnableVideo)
+            {
+                Video_Click(null, null);
+            }
+
+            var result = await invite;
+            if (!_disposed)
+            {
+                ReportInvite(result);
+            }
+        }
+
+        private async void InviteLink_Click(object sender, RoutedEventArgs e)
+        {
+            var popup = new ShareGroupCallPopup(_call)
+            {
+                RequestedTheme = ElementTheme.Dark
+            };
+
+            var confirm = await popup.ShowQueuedAsync(XamlRoot);
+            if (confirm == ModalPopupResult.Primary && !_disposed)
+            {
+                var chats = new ChooseChatsPopup
+                {
+                    RequestedTheme = ElementTheme.Dark
+                };
+
+                this.ShowPopup(_call.ClientService.Session, chats, new ChooseChatsConfigurationPostLink(new InternalLinkTypeGroupCall(_call.InviteLink)));
+            }
+        }
+
+        private async void ReportInitialInvite()
+        {
+            var invite = _call.InitialInvite;
+            if (invite == null)
+            {
+                return;
+            }
+
+            var result = await invite;
+            if (!_disposed && _call.TakeInitialInvite())
+            {
+                ReportInvite(result);
+            }
+        }
+
+        private async void ReportInvite(VoipGroupCallInviteResult result)
+        {
+            var clientService = _call.ClientService;
+
+            var restricted = clientService.GetUsers(result.RestrictedUserIds).ToList();
+            var premium = new List<User>();
+
+            // Whoever doesn't take messages either can't be sent the link.
+            var responses = await Task.WhenAll(restricted.Select(x => clientService.SendAsync(new CanSendMessageToUser(x.Id, false))));
+
+            for (int i = responses.Length - 1; i >= 0; i--)
+            {
+                if (responses[i] is CanSendMessageToUserResultUserRestrictsNewChats)
+                {
+                    premium.Insert(0, restricted[i]);
+                    restricted.RemoveAt(i);
+                }
+            }
+
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (restricted.Count > 0 && !string.IsNullOrEmpty(_call.InviteLink))
+            {
+                var popup = new ChatInviteFallbackPopup(clientService, restricted, _call.InviteLink)
+                {
+                    RequestedTheme = ElementTheme.Dark
+                };
+
+                await popup.ShowQueuedAsync(XamlRoot);
+
+                if (_disposed)
+                {
+                    return;
+                }
+            }
+
+            var lines = new List<string>();
+
+            if (premium.Count > 0)
+            {
+                lines.Add(premium.Count switch
+                {
+                    1 => string.Format(Strings.InviteCallMessagePremiumBlockedOne, premium[0].FirstName),
+                    2 => string.Format(Strings.InviteCallMessagePremiumBlockedTwo, premium[0].FirstName, premium[1].FirstName),
+                    3 => string.Format(Strings.InviteCallMessagePremiumBlockedThree, premium[0].FirstName, premium[1].FirstName, premium[2].FirstName),
+                    _ => Locale.Declension(Strings.R.InviteCallMessagePremiumBlockedMany, premium.Count - 2, premium[0].FirstName, premium[1].FirstName)
+                });
+            }
+
+            // Several of them need no telling: they are in the list.
+            if (result.AlreadyParticipantUserIds.Count == 1)
+            {
+                lines.Add(Strings.VoipGroupInviteAlreadyParticipant);
+            }
+
+            if (result.BannedUserIds.Count == 1 && clientService.TryGetUser(result.BannedUserIds[0], out User banned))
+            {
+                lines.Add(string.Format(Strings.InviteCallBannedUsersOne, banned.FullName()));
+            }
+            else if (result.BannedUserIds.Count > 0)
+            {
+                lines.Add(Locale.Declension(Strings.R.InviteCallBannedUsers, result.BannedUserIds.Count));
+            }
+
+            if (lines.Count > 0)
+            {
+                ToastPopup.Show(XamlRoot, string.Join("\n", lines), ToastPopupIcon.Info);
+            }
+            else if (result.Error != null)
+            {
+                ToastPopup.ShowError(XamlRoot, result.Error);
+            }
+        }
+
+        private void OnInvitationsChanged(VoipGroupCallInvitations sender, EventArgs args)
+        {
+            this.BeginOnUIThread(UpdateInvitations);
+        }
+
+        private void UpdateInvitations()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            var invitations = _call.Invitations.GetInvitations();
+
+            for (int i = _invitations.Count - 1; i >= 0; i--)
+            {
+                var userId = _invitations[i].UserId;
+                if (!invitations.Any(x => x.UserId == userId))
+                {
+                    _invitations.RemoveAt(i);
+                }
+            }
+
+            for (int i = 0; i < invitations.Count; i++)
+            {
+                if (i >= _invitations.Count || _invitations[i].UserId != invitations[i].UserId)
+                {
+                    _invitations.Insert(i, invitations[i]);
+                }
+                else if (_invitations[i].IsCalling != invitations[i].IsCalling)
+                {
+                    _invitations[i].IsCalling = invitations[i].IsCalling;
+
+                    if (InvitationsHost.ContainerFromItem(_invitations[i]) is SelectorItem { ContentTemplateRoot: Grid content })
+                    {
+                        UpdateInvitation(content, _invitations[i]);
+                    }
+                }
+            }
+
+            // Somebody who left the list and was invited again meanwhile is now further down, and
+            // their old row is what the insertion pushed past the end.
+            while (_invitations.Count > invitations.Count)
+            {
+                _invitations.RemoveAt(_invitations.Count - 1);
+            }
+
+            InvitationsHost.Visibility = _invitations.Count > 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        private void UpdateInvitation(Grid content, VoipGroupCallInvitation invitation)
+        {
+            var photo = content.Children[0] as ProfilePicture;
+            var title = content.Children[1] as TextBlock;
+            var subtitle = content.Children[2] as TextBlock;
+
+            if (_call.ClientService.TryGetUser(invitation.UserId, out User user))
+            {
+                photo.Source = ProfilePictureSource.User(_call.ClientService, user);
+                title.Text = user.FullName();
+            }
+
+            subtitle.Text = invitation.IsCalling
+                ? Strings.ConferenceCalling
+                : Strings.Invited;
+        }
+
+        private void Invitations_ChoosingItemContainer(ListViewBase sender, ChoosingItemContainerEventArgs args)
+        {
+            if (args.ItemContainer == null)
+            {
+                args.ItemContainer = new TextListViewItem();
+                args.ItemContainer.Style = sender.ItemContainerStyle;
+                args.ItemContainer.ContentTemplate = sender.ItemTemplate;
+                args.ItemContainer.ContextRequested += Invitation_ContextRequested;
+            }
+
+            args.IsContainerPrepared = true;
+        }
+
+        private void Invitations_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+        {
+            if (args.InRecycleQueue)
+            {
+                return;
+            }
+            else if (args.ItemContainer.ContentTemplateRoot is Grid content && args.Item is VoipGroupCallInvitation invitation)
+            {
+                UpdateInvitation(content, invitation);
+                args.Handled = true;
+            }
+        }
+
+        private void Invitation_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
+        {
+            // Nothing to stop or take back in a video chat.
+            if (_call.Chat != null)
+            {
+                return;
+            }
+
+            // They may have just joined, with the container still animating out.
+            if (InvitationsHost.ItemFromContainer(sender) is not VoipGroupCallInvitation { IsExpected: false } invitation)
+            {
+                return;
+            }
+
+            var flyout = new MenuFlyout();
+
+            if (invitation.IsCalling)
+            {
+                flyout.CreateFlyoutItem(_call.Invitations.StopCalling, invitation.UserId, Strings.GroupCallStopCallingInvite, Icons.Dismiss);
+            }
+
+            flyout.CreateFlyoutItem(_call.Invitations.Cancel, invitation.UserId, Strings.GroupCallDiscardInvite, Icons.Delete, destructive: true);
+            flyout.ShowAt(sender, args);
+        }
+
+        #endregion
 
         private void OnChoosingItemContainer(ListViewBase sender, ChoosingItemContainerEventArgs args)
         {
@@ -1941,6 +2354,12 @@ namespace Telegram.Views.Calls
 
             var element = sender as FrameworkElement;
             var participant = (element.Tag ?? ScrollingHost.ItemFromContainer(sender)) as GroupCallParticipant;
+
+            // They may have just left, with the container still animating out.
+            if (participant == null)
+            {
+                return;
+            }
 
             var call = _call;
 
@@ -2328,9 +2747,6 @@ namespace Telegram.Views.Calls
                 return;
             }
 
-            var visual = ElementComposition.GetElementVisual(panel);
-            ElementCompositionPreview.SetIsTranslationEnabled(panel, true);
-
             var prev = e.PreviousSize.ToVector2();
             var next = e.NewSize.ToVector2();
 
@@ -2338,9 +2754,17 @@ namespace Telegram.Views.Calls
             animation.InsertKeyFrame(0, new Vector3(0, prev.Y - next.Y, 0));
             animation.InsertKeyFrame(1, Vector3.Zero);
 
-            visual.StartAnimation("Translation", animation);
+            // Everything below the viewport moves with it.
+            StartTranslation(panel, animation);
+            StartTranslation(ListFooter, animation);
 
             UpdateVisibleParticipants(false);
+        }
+
+        private static void StartTranslation(UIElement element, CompositionAnimation animation)
+        {
+            ElementCompositionPreview.SetIsTranslationEnabled(element, true);
+            ElementComposition.GetElementVisual(element).StartAnimation("Translation", animation);
         }
 
         private void OnItemsPanelSizeChanged(object sender, SizeChangedEventArgs e)

@@ -98,11 +98,12 @@ namespace Telegram.Common
                 }
                 catch { }
             }
-            else if (flyout.Items.Count > 0)
+            else if (flyout.Items.Count > 0 && element is FrameworkElement target)
             {
+                // Never null: XAML dereferences the target, which no catch can stop.
                 try
                 {
-                    flyout.ShowAt(element as FrameworkElement);
+                    flyout.ShowAt(target);
                     return true;
                 }
                 catch { }

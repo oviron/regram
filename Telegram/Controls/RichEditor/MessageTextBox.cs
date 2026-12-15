@@ -27,8 +27,7 @@ using Windows.UI.Xaml.Input;
 namespace Telegram.Controls.RichEditor
 {
     /// <summary>
-    /// A message's text on the native editor: what <see cref="FormattedTextBox"/> is over
-    /// RichEdit, without RichEdit. The engine runs in a <see cref="RichSchema"/> built from
+    /// A message's text on the native editor. The engine runs in a <see cref="RichSchema"/> built from
     /// <see cref="AllowedEntities"/>, so a heading or a list cannot be made in it, and the text
     /// goes in and out through <see cref="RichFormattedTextConverter"/>.
     /// </summary>
@@ -45,8 +44,8 @@ namespace Telegram.Controls.RichEditor
 
         private FormattedTextEntity _allowedEntities = FormattedTextEntity.All;
 
-        // Custom emoji picked out of a pack, as FormattedTextBox keeps them: intersected with the
-        // text on the way out rather than pruned as the user edits.
+        // Custom emoji picked out of a pack: intersected with the text on the way out rather than
+        // pruned as the user edits.
         private HashSet<long> _insertedCustomEmojiIds;
 
         private bool _trimPending;
@@ -60,11 +59,48 @@ namespace Telegram.Controls.RichEditor
         private bool _focused;
         private bool _pointerOver;
 
+        private static readonly char[] _unsafeChars = new[]
+        {
+            '\u0000', '\u0001', '\u0002', '\u0003', '\u0004', '\u0005', '\u0006', '\u0007', '\u0008',
+            '\u0009', '\u000a', '\u000b', '\u000c', '\u000d', '\u000e', '\u000f', '\u0010', '\u0011',
+            '\u0012', '\u0013', '\u0014', '\u0015', '\u0016', '\u0017', '\u0018', '\u0019', '\u001a',
+            '\u001b', '\u001c', '\u001d', '\u001e', '\u001f', '\u0020', '\u007f', '\u0080', '\u0081',
+            '\u0082', '\u0083', '\u0084', '\u0085', '\u0086', '\u0087', '\u0088', '\u0089', '\u008a',
+            '\u008b', '\u008c', '\u008d', '\u008e', '\u008f', '\u0090', '\u0091', '\u0092', '\u0093',
+            '\u0094', '\u0095', '\u0096', '\u0097', '\u0098', '\u0099', '\u009a', '\u009b', '\u009c',
+            '\u009d', '\u009e', '\u009f', '\u00a0', '\u0600', '\u0601', '\u0602', '\u0603', '\u06dd',
+            '\u070f', '\u1680', '\u17b4', '\u17b5', '\u180e', '\u2000', '\u2001', '\u2002', '\u2003',
+            '\u2004', '\u2005', '\u2006', '\u2007', '\u2008', '\u2009', '\u200a', '\u200b', '\u200c',
+            '\u200d', '\u200e', '\u200f', '\u2028', '\u2029', '\u202a', '\u202b', '\u202c', '\u202d',
+            '\u202e', '\u202f', '\u205f', '\u2060', '\u2061', '\u2062', '\u2063', '\u2064', '\u206a',
+            '\u206b', '\u206c', '\u206d', '\u206e', '\u206f', '\u3000', '\ufdd0', '\ufdd1', '\ufdd2',
+            '\ufdd3', '\ufdd4', '\ufdd5', '\ufdd6', '\ufdd7', '\ufdd8', '\ufdd9', '\ufdda', '\ufddb',
+            '\ufddc', '\ufddd', '\ufdde', '\ufddf', '\ufde0', '\ufde1', '\ufde2', '\ufde3', '\ufde4',
+            '\ufde5', '\ufde6', '\ufde7', '\ufde8', '\ufde9', '\ufdea', '\ufdeb', '\ufdec', '\ufded',
+            '\ufdee', '\ufdef', '\ufeff', '\ufff9', '\ufffa', '\ufffb', '\ufffc', '\ufffe'
+        };
+
+        public static bool IsUnsafe(string text)
+        {
+            return !IsSafe(text);
+        }
+
+        public static bool IsSafe(string text, TextEntity entity = null)
+        {
+            if (entity != null)
+            {
+                text = text.Substring(entity.Offset, entity.Length);
+            }
+
+            text = text.Trim(_unsafeChars);
+            return text.Length > 0;
+        }
+
         public MessageTextBox()
         {
             DefaultStyleKey = typeof(MessageTextBox);
 
-            _engine.Schema = ToSchema(_allowedEntities);
+            _engine.Schema = ToSchema(_allowedEntities, false);
             _engine.Load(new RichDocument());
 
             // The engine is this control's own, so the subscription lives and dies with both.
@@ -294,6 +330,10 @@ namespace Telegram.Controls.RichEditor
         }
 
         public string Text => Converted().Text;
+
+        // The cached conversion itself, without GetFormattedText's copy, for readers that run on
+        // every keystroke. Shared with every other caller: never modify it.
+        public FormattedText PeekFormattedText() => Converted();
 
         public bool IsEmpty => _engine.Document.IsEmpty;
 
@@ -604,7 +644,7 @@ namespace Telegram.Controls.RichEditor
             }
 
             // Drawn over the text, its prefix in no colour so that the hint starts where the text
-            // ends, as the old box does it.
+            // ends.
             InlinePlaceholder.Inlines.Clear();
 
             if (prefix != null && hint != null)
@@ -669,7 +709,7 @@ namespace Telegram.Controls.RichEditor
                 && Emoticon.Matches.ContainsKey(focus.Leaf[focus.Offset - 1]);
         }
 
-        /// <summary>The emoticon just typed, as the emoji it stands for. Not in code, as the old box did not.</summary>
+        /// <summary>The emoticon just typed, as the emoji it stands for. Not in code, where the text is the content.</summary>
         private void ReplaceEmoticon()
         {
             _emoticonPending = false;
@@ -778,7 +818,7 @@ namespace Telegram.Controls.RichEditor
                     e.Handled = true;
                     break;
 
-                // Ctrl+Shift+. quotes, as in the old box.
+                // Ctrl+Shift+. quotes.
                 case (VirtualKey)190 when ctrl && shift && !alt:
                     _engine.ToggleBlockQuote();
                     e.Handled = true;
@@ -914,7 +954,7 @@ namespace Telegram.Controls.RichEditor
 
         private void ToggleStrikethrough() => _engine.ToggleMark(RichMarks.Strikethrough);
 
-        private void ToggleMonospace() => _engine.ToggleMark(RichMarks.Monospace);
+        private void ToggleMonospace() => _engine.ToggleMonospace();
 
         private void ToggleSpoiler() => _engine.ToggleMark(RichMarks.Spoiler);
 
@@ -929,8 +969,8 @@ namespace Telegram.Controls.RichEditor
         }
 
         /// <summary>
-        /// A URL pasted over a selection labels it instead of replacing it, as the old box does,
-        /// unless the selection is a URL itself or already a link: that is replacing the link.
+        /// A URL pasted over a selection labels it instead of replacing it, unless the selection
+        /// is a URL itself or already a link: that is replacing the link.
         /// </summary>
         private async Task<bool> TryLinkSelectionAsync()
         {
@@ -971,7 +1011,7 @@ namespace Telegram.Controls.RichEditor
         }
 
         // Files and pictures are not text: whoever hosts the box decides what they become, as the
-        // composer's paste handler does for the old box.
+        // composer's paste handler does.
         private void OnPasteRequested(object sender, RichPasteRequestedEventArgs e)
         {
             PasteRequested?.Invoke(this, new FormattedTextPasteEventArgs(e.Content));
@@ -1123,16 +1163,44 @@ namespace Telegram.Controls.RichEditor
                 }
 
                 _allowedEntities = value;
-                _engine.Schema = ToSchema(value);
+                _engine.Schema = ToSchema(value, _isEmojiOnly);
+                ConformToSchema();
+            }
+        }
 
-                // What the text already holds is conformed to the new schema, as loading it would be.
+        private bool _isEmojiOnly;
+
+        /// <summary>Whether the text is emoji and nothing else, as a list of reactions is.</summary>
+        public bool IsEmojiOnly
+        {
+            get => _isEmojiOnly;
+            set
+            {
+                if (_isEmojiOnly == value)
+                {
+                    return;
+                }
+
+                _isEmojiOnly = value;
+                _engine.Schema = ToSchema(_allowedEntities, value);
+                ConformToSchema();
+            }
+        }
+
+        // What the text already holds is conformed to the new schema, as loading it would be.
+        // An empty box is left alone: set from XAML, this runs before the page has a view model,
+        // and reloading raises ContentChanged into its handler.
+        private void ConformToSchema()
+        {
+            if (!_engine.Document.IsEmpty)
+            {
                 _engine.Load(_engine.Document);
             }
         }
 
-        private static RichSchema ToSchema(FormattedTextEntity entities)
+        private static RichSchema ToSchema(FormattedTextEntity entities, bool emojiOnly)
         {
-            if (entities == FormattedTextEntity.All)
+            if (entities == FormattedTextEntity.All && !emojiOnly)
             {
                 return RichSchema.Message;
             }
@@ -1146,14 +1214,15 @@ namespace Telegram.Controls.RichEditor
             if ((entities & FormattedTextEntity.Spoiler) != 0) marks |= RichMarks.Spoiler;
             if ((entities & FormattedTextEntity.Mono) != 0) marks |= RichMarks.Monospace;
 
-            // Code blocks go with monospace: the old box made both out of the same font.
+            // Code blocks go with monospace: one entity flag stands for both.
             return new RichSchema(marks,
                 urls: (entities & FormattedTextEntity.TextUrl) != 0,
                 mentions: (entities & FormattedTextEntity.Mention) != 0,
                 dates: (entities & FormattedTextEntity.Date) != 0,
                 customEmoji: (entities & FormattedTextEntity.CustomEmoji) != 0,
                 quotes: (entities & FormattedTextEntity.Quote) != 0,
-                code: (entities & FormattedTextEntity.Mono) != 0);
+                code: (entities & FormattedTextEntity.Mono) != 0,
+                emojiOnly: emojiOnly);
         }
 
         /// <summary>The longest text, in UTF-16 units of what is sent; 0 for no limit.</summary>

@@ -197,11 +197,6 @@ namespace Telegram.Views
 
         protected override void OnNavigatedTo(NavigatedEventArgs e)
         {
-            if (PowerSavingPolicy.AreSmoothTransitionsEnabled && AppSettings.Diagnostics.ConnectedAnimationsDebug)
-            {
-                ProfileHeader.AnimateEntrance();
-            }
-
             ViewModel.PropertyChanged += OnPropertyChanged;
             _navigatedTo = true;
 
@@ -251,21 +246,6 @@ namespace Telegram.Views
             {
                 tabPage.ScrollingHost.UnregisterPropertyChangedCallback(ItemsControl.ItemsSourceProperty, ref _itemsSourceToken);
                 tabPage.ScrollingHost.UnregisterPropertyChangedCallback(ListViewBase.SelectionModeProperty, ref _selectionModeToken);
-            }
-        }
-
-        protected override void OnNavigatingFrom(NavigatingEventArgs e)
-        {
-            if (PowerSavingPolicy.AreSmoothTransitionsEnabled && AppSettings.Diagnostics.ConnectedAnimationsDebug && e.SourcePageType == typeof(ChatPage) && ViewModel.NavigationService.TryGetChatFromParameter(e.Parameter, out ChatMessageTopic nextTopic))
-            {
-                if (nextTopic.MessageTopic.IsDirectMessagesChat(ViewModel.ChatId))
-                {
-                    ProfileHeader.PrepareExit();
-                }
-                else if (ViewModel.ChatId == nextTopic.ChatId && ViewModel.ChatId != ViewModel.ClientService.Options.MyId && ViewModel.Topic.AreTheSame(nextTopic.MessageTopic))
-                {
-                    ProfileHeader.PrepareExit();
-                }
             }
         }
 
@@ -436,6 +416,11 @@ namespace Telegram.Views
         public void UpdateChatActiveStories(Chat chat)
         {
             ProfileHeader.UpdateChatActiveStories(chat);
+        }
+
+        public void UpdateChatCommunity(Chat chat)
+        {
+            ProfileHeader.UpdateChatCommunity(chat);
         }
 
         public void UpdateChatNotificationSettings(Chat chat)

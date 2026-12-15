@@ -21,86 +21,41 @@ namespace Telegram.Controls
     public partial class MultipleListViewItem : TableListViewItem
     {
         private readonly ListViewBase _owner;
-        private readonly bool _multi;
-        private bool _enabled;
         private bool _selected;
 
-        public MultipleListViewItem(ListViewBase owner, bool multi = true)
+        public MultipleListViewItem(ListViewBase owner)
         {
-            _owner = owner;
-            _multi = multi;
-            _enabled = owner.SelectionMode == ListViewSelectionMode.Multiple;
             DefaultStyleKey = typeof(MultipleListViewItem);
+
+            _owner = owner;
+
+            Connected += OnLoaded;
+            RegisterPropertyChangedCallback(IsSelectedProperty, OnSelectedChanged);
         }
 
-        public bool IsSingle => !_multi;
-
-        public bool UpdateState(bool selected, bool animate)
+        private void OnLoaded(object sender, RoutedEventArgs e)
         {
-            var enabled = _owner.SelectionMode == ListViewSelectionMode.Multiple;
-            if (enabled == _enabled && _selected == selected)
+            // IsSelected may have changed before the container had a cell to show it.
+            UpdateSelection(false);
+        }
+
+        private void OnSelectedChanged(DependencyObject sender, DependencyProperty dp)
+        {
+            UpdateSelection(IsConnected);
+        }
+
+        private void UpdateSelection(bool animate)
+        {
+            if (_selected != IsSelected && ContentTemplateRoot is IMultipleElement element)
             {
-                return ContentTemplateRoot is IMultipleElement;
+                _selected = IsSelected;
+                element.UpdateState(_selected, animate, _owner.SelectionMode == ListViewSelectionMode.Multiple);
             }
-
-            if (ContentTemplateRoot is IMultipleElement test)
-            {
-                _selected = selected;
-                _enabled = enabled;
-                test.UpdateState(selected, animate, enabled);
-
-                return true;
-            }
-
-            return false;
         }
     }
 
     public interface IMultipleElement
     {
         void UpdateState(bool selected, bool animate, bool multiple);
-    }
-
-    public partial class MultipleVisualStateManager : VisualStateManager
-    {
-        private bool _multi;
-        private State _state;
-
-        enum State
-        {
-            None,
-            Unselected,
-            Selected
-        }
-
-        protected override bool GoToStateCore(Control control, FrameworkElement templateRoot, string stateName, VisualStateGroup group, VisualState state, bool useTransitions)
-        {
-            var selector = control as MultipleListViewItem;
-            if (selector == null)
-            {
-                return false;
-            }
-
-            if (group.Name == "MultiSelectStates")
-            {
-                _multi = stateName == "MultiSelectEnabled";
-
-                if (selector.UpdateState((_multi || selector.IsSingle) && selector.IsSelected, _state != State.None))
-                {
-                    _state = selector.IsSelected ? State.Selected : State.Unselected;
-                }
-            }
-            else if ((_multi || selector.IsSingle) && stateName.EndsWith("Selected"))
-            {
-                stateName = stateName.Replace("Selected", string.Empty);
-
-                if (string.IsNullOrEmpty(stateName))
-                {
-                    stateName = "Normal";
-                }
-            }
-
-            return base.GoToStateCore(control, templateRoot, stateName, group, state, useTransitions);
-        }
     }
 }

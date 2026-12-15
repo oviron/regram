@@ -1,0 +1,100 @@
+<StackPanel x:Class="Telegram.Views.Wallet.WalletAmountBox"
+            xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:controls="using:Telegram.Controls"
+            xmlns:graphics="using:Telegram.Native.Graphics">
+
+    <!-- Not a TextBox: see AmountTextBlock for why an amount is better drawn than
+         edited. The fraction is two thirds of the whole part, which is the same ratio
+         the card's balance uses.
+
+         The symbol and the unit belong to the field rather than to a panel around it.
+         The number takes its final width the moment a digit lands, and what keeps that
+         from being a jump is the field gliding all three of them into place. -->
+    <controls:AmountTextBlock x:Name="Amount"
+                              TextChanged="Amount_TextChanged"
+                              FontFamily="ms-appx:///Assets/Fonts/Nunito.ttf#Nunito"
+                              FontWeight="SemiBold"
+                              FontSize="40"
+                              FractionFontSize="26"
+                              VerticalAlignment="Center"
+                              Canvas.ZIndex="1">
+        <controls:AmountTextBlock.Prefix>
+            <Grid x:Name="Prefix"
+                  HorizontalAlignment="Left"
+                  Margin="0,0,6,0">
+                <Border x:Name="PrefixGram"
+                        HorizontalAlignment="Right"
+                        Width="40"
+                        Height="40">
+                    <graphics:Scene3DPanel x:Name="Diamond"
+                                           Model="Diamond"
+                                           PressScale="3"
+                                           IsSpinning="True"
+                                           IsInteractive="True"
+                                           FallbackText="&#xEA7E;"
+                                           FallbackFontSize="36"
+                                           FallbackFontFamily="{StaticResource SymbolThemeFontFamily}"
+                                           FallbackForeground="{ThemeResource AccentFillColorDefaultBrush}"
+                                           Width="52"
+                                           Height="52"
+                                           Margin="-6,-14,-6,-6" />
+                </Border>
+                <TextBlock x:Name="PrefixCurrency"
+                           Text="&#xEA7E;"
+                           Foreground="{ThemeResource SuccessButtonBackground}"
+                           FontFamily="ms-appx:///Assets/Fonts/Nunito.ttf#Nunito, ms-appx:///Assets/Fonts/Telegram.ttf#Telegram"
+                           FontSize="40"
+                           HorizontalAlignment="Right"
+                           Visibility="Collapsed" />
+            </Grid>
+        </controls:AmountTextBlock.Prefix>
+        <controls:AmountTextBlock.Suffix>
+            <Grid x:Name="Suffix"
+                  HorizontalAlignment="Right"
+                  Margin="6,0,0,-8">
+                <TextBlock x:Name="SuffixGram"
+                           Foreground="{ThemeResource AccentFillColorDefaultBrush}"
+                           FontFamily="ms-appx:///Assets/Fonts/Nunito.ttf#Nunito"
+                           FontWeight="SemiBold"
+                           FontSize="26"
+                           HorizontalAlignment="Left" />
+                <TextBlock x:Name="SuffixCurrency"
+                           Foreground="{ThemeResource SuccessButtonBackground}"
+                           FontFamily="ms-appx:///Assets/Fonts/Nunito.ttf#Nunito"
+                           FontWeight="SemiBold"
+                           FontSize="26"
+                           HorizontalAlignment="Left"
+                           Visibility="Collapsed" />
+            </Grid>
+        </controls:AmountTextBlock.Suffix>
+    </controls:AmountTextBlock>
+
+    <Button x:Name="SwapButton"
+            Click="Swap_Click"
+            CornerRadius="14"
+            Padding="12,4"
+            MinHeight="28"
+            HorizontalAlignment="Center"
+            Margin="0,8,0,0">
+        <StackPanel Orientation="Horizontal">
+            <TextBlock x:Name="Converted"
+                       Style="{StaticResource InfoBodyTextBlockStyle}"
+                       VerticalAlignment="Center" />
+
+            <TextBlock x:Name="SwapGlyph"
+                       FontFamily="{StaticResource SymbolThemeFontFamily}"
+                       Style="{StaticResource InfoBodyTextBlockStyle}"
+                       VerticalAlignment="Center"
+                       Margin="4,0,0,0" />
+        </StackPanel>
+    </Button>
+
+    <TextBlock x:Name="Validation"
+               Style="{StaticResource InfoBodyTextBlockStyle}"
+               Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+               TextAlignment="Center"
+               TextWrapping="Wrap"
+               Visibility="Collapsed"
+               Margin="0,8,0,0" />
+</StackPanel>

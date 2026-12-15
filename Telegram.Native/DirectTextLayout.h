@@ -30,7 +30,7 @@ namespace abi
 namespace winrt::Telegram::Native::implementation
 {
     // Only ever held by an InlineObject, and only from the implementation file: kept out of
-    // this header so that MicroTeX does not reach everything that includes it.
+    // this header so that tmath does not reach everything that includes it.
     struct RichMathSurface;
 
     // The box an element the text flows around takes: DirectWrite asks for the metrics and,
@@ -190,6 +190,8 @@ namespace winrt::Telegram::Native::implementation
         void ClearColor(int32_t offset, int32_t length);
         void ClearColors();
         void AddColors(array_view<int32_t const> offsets, array_view<int32_t const> lengths, array_view<Windows::UI::Color const> colors);
+        void SetUnderline(int32_t offset, int32_t length);
+        void ClearUnderlines();
         void SetInlineObject(int32_t offset, int32_t length, Windows::Foundation::Size size, double baseline);
         bool SetMathObject(int32_t offset, int32_t length, hstring expression);
 
@@ -224,6 +226,12 @@ namespace winrt::Telegram::Native::implementation
             int32_t Offset;
             int32_t Length;
             Windows::UI::Color Color;
+        };
+
+        struct UnderlineRange
+        {
+            int32_t Offset;
+            int32_t Length;
         };
 
         struct InlineRange
@@ -282,6 +290,7 @@ namespace winrt::Telegram::Native::implementation
         std::wstring m_flattened;
         IVector<Telegram::Native::TextStylePart> m_entities{ nullptr };
         std::vector<ColorRange> m_colors;
+        std::vector<UnderlineRange> m_underlines;
         std::vector<InlineRange> m_inlines;
 
         double m_fontSize{ 14 };

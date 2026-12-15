@@ -23,51 +23,57 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition />
-                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <controls:ProfilePicture VerticalAlignment="Top"
                                                  Size="36"
                                                  AutomationProperties.AccessibilityView="Raw"
-                                                 Margin="0,0,12,0"
-                                                 Grid.RowSpan="2" />
+                                                 Margin="0,0,12,0" />
 
-                        <TextBlock TextWrapping="NoWrap"
-                                   TextTrimming="CharacterEllipsis"
-                                   AutomationProperties.AccessibilityView="Raw"
-                                   Grid.Column="1"
-                                   VerticalAlignment="Bottom" />
-                        <TextBlock VerticalAlignment="Bottom"
-                                   Style="{StaticResource InfoCaptionTextBlockStyle}"
-                                   TextTrimming="CharacterEllipsis"
-                                   TextWrapping="NoWrap"
-                                   AutomationProperties.AccessibilityView="Raw"
-                                   MaxLines="1"
-                                   Margin="8,0,0,0"
-                                   Grid.Column="2" />
-                        <TextBlock VerticalAlignment="Top"
-                                   Style="{StaticResource InfoCaptionTextBlockStyle}"
-                                   TextTrimming="CharacterEllipsis"
-                                   TextWrapping="NoWrap"
-                                   AutomationProperties.AccessibilityView="Raw"
-                                   MaxLines="1"
-                                   Grid.Column="1"
-                                   Grid.ColumnSpan="2"
-                                   Grid.Row="1" />
+                        <!-- A grid of its own: rows spanned by the picture take their share of its
+                             height before the title is measured, and come out taller than it. -->
+                        <Grid VerticalAlignment="Center"
+                              Grid.Column="1">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock TextWrapping="NoWrap"
+                                       TextTrimming="CharacterEllipsis"
+                                       AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock VerticalAlignment="Bottom"
+                                       Style="{StaticResource InfoCaptionTextBlockStyle}"
+                                       TextTrimming="CharacterEllipsis"
+                                       TextWrapping="NoWrap"
+                                       AutomationProperties.AccessibilityView="Raw"
+                                       MaxLines="1"
+                                       Margin="8,0,0,0"
+                                       Grid.Column="1" />
+                            <TextBlock Style="{StaticResource InfoCaptionTextBlockStyle}"
+                                       TextTrimming="CharacterEllipsis"
+                                       TextWrapping="NoWrap"
+                                       AutomationProperties.AccessibilityView="Raw"
+                                       MaxLines="1"
+                                       Grid.ColumnSpan="2"
+                                       Grid.Row="1" />
+                        </Grid>
 
                         <StackPanel Orientation="Horizontal"
                                     Margin="0,8,0,0"
                                     Grid.Column="1"
-                                    Grid.ColumnSpan="2"
-                                    Grid.Row="2">
+                                    Grid.Row="1">
                             <Button Click="Accept_Click"
                                     Style="{StaticResource AccentButtonStyle}" />
-                            <HyperlinkButton Click="Dismiss_Click"
-                                             Content="{CustomResource Dismiss}" />
+                            <Button Click="Dismiss_Click"
+                                    Content="{CustomResource Dismiss}"
+                                    Style="{StaticResource AccentTextButtonStyle}" />
                         </StackPanel>
                     </Grid>
                 </DataTemplate>

@@ -220,6 +220,17 @@ namespace Telegram.Services.Calls
         }
 
         /// <summary>
+        /// Whether someone is known to be in the call: in a large one, not everyone is.
+        /// </summary>
+        public bool Contains(MessageSender participantId)
+        {
+            lock (_lock)
+            {
+                return _participants.ContainsKey(participantId);
+            }
+        }
+
+        /// <summary>
         /// Every participant currently sharing video, whether or not a view has paged
         /// them in: the video grid covers the whole call, not the visible window.
         /// </summary>

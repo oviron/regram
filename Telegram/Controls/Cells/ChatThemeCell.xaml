@@ -50,6 +50,7 @@
             <TextBlock Text="&#xEADB;"
                        FontFamily="{StaticResource SymbolThemeFontFamily}"
                        FontSize="20"
+                       AutomationProperties.AccessibilityView="Raw"
                        Margin="2"
                        HorizontalAlignment="Right"
                        Grid.Column="1" />

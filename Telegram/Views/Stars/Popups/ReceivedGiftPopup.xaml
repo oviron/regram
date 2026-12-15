@@ -10,6 +10,7 @@
                      Padding="0,0,0,0"
                      IsDismissButtonVisible="True"
                      PrimaryButtonClick="OnPrimaryButtonClick"
+                     CloseButtonClick="OnSendAsGiftClick"
                      ButtonsLayout="Vertical">
 
     <Grid x:Name="ScrollingHost">

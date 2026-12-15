@@ -400,6 +400,25 @@
                         </controls:SettingsButton.IconSource>
                     </controls:SettingsButton>
 
+                    <controls:SettingsButton Click="GiftMarket_Click"
+                                             Style="{StaticResource IconBadgeButtonStyle}">
+                        <controls:SettingsButton.IconSource>
+                            <icons:GiftMarket />
+                        </controls:SettingsButton.IconSource>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{CustomResource GiftMarket}" />
+                            <controls:BadgeControl Text="NEW"
+                                                   VerticalAlignment="Bottom"
+                                                   CornerRadius="4"
+                                                   Margin="4,0,0,0"
+                                                   Grid.Column="1" />
+                        </Grid>
+                    </controls:SettingsButton>
+
                     <controls:SettingsButton x:Name="PremiumGifting"
                                              Click="{x:Bind ViewModel.PremiumGifting}"
                                              Content="{CustomResource SendAGift}"

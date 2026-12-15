@@ -271,11 +271,7 @@ namespace Telegram.ViewModels
 
                 ClearComposer();
 
-                // In another chat the server quotes a rich message itself, from its start, and
-                // takes no quote of one from the client.
-                var input = quote.RichTexts.Count > 0 ? null : quote.ToInput();
-
-                var confirm = await ShowPopupAsync(new ChooseChatsPopup(), new ChooseChatsConfigurationReplyToMessage(message, input));
+                var confirm = await ShowPopupAsync(new ChooseChatsPopup(), new ChooseChatsConfigurationReplyToMessage(message, quote.ToInput()));
                 if (confirm != ModalPopupResult.Primary)
                 {
                     ComposerHeader = header;
@@ -594,6 +590,11 @@ namespace Telegram.ViewModels
             foreach (var sender in popup.BanUser)
             {
                 ClientService.Send(new SetChatMemberStatus(chat.Id, sender, popup.SelectedStatus));
+            }
+
+            foreach (var sender in popup.BanFromCommunity)
+            {
+                ClientService.Send(new ToggleCommunityMemberIsBanned(popup.CommunityId, sender, true));
             }
 
             if (chat.Type is ChatTypeSupergroup supertype)
@@ -2379,6 +2380,10 @@ namespace Telegram.ViewModels
                         await EditPhotoAsync(media);
                     }
                 }
+            }
+            else if (message.Content is MessageChatAddedToCommunity chatAddedToCommunity)
+            {
+                ShowPopup(new CommunityPopup(), chatAddedToCommunity.CommunityId);
             }
             else if (message.Content is MessageSuggestBirthdate suggestBirthdate && !message.IsOutgoing)
             {

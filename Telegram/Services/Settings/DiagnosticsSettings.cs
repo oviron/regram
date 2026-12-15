@@ -7,7 +7,9 @@
 
 using Telegram.Common;
 using Telegram.Composition;
-using NativeTextInputMode = Telegram.Controls.NativeTextInputMode;
+#if WINUI3
+using Windows.UI.Xaml;
+#endif
 
 namespace Telegram.Services.Settings
 {
@@ -33,13 +35,6 @@ namespace Telegram.Services.Settings
             set => AddOrUpdateValue(ref _callIndicator, "CallIndicator", (int)value);
         }
 
-        private int? _nativeTextInput;
-        public NativeTextInputMode NativeTextInput
-        {
-            get => (NativeTextInputMode)(_nativeTextInput ??= GetValueOrDefault("NativeTextInput", (int)NativeTextInputMode.All));
-            set => AddOrUpdateValue(ref _nativeTextInput, "NativeTextInput", (int)value);
-        }
-
         // Ctrl+Alt+Shift+M in a native editor offers to measure what typing costs in it.
         private bool? _editorMeter;
         public bool EditorMeter
@@ -55,13 +50,6 @@ namespace Telegram.Services.Settings
         {
             get => _analyzerTextLayout ??= GetValueOrDefault("AnalyzerTextLayout", true);
             set => AddOrUpdateValue(ref _analyzerTextLayout, "AnalyzerTextLayout", value);
-        }
-
-        private bool? _legacyScrollBars;
-        public bool LegacyScrollBars
-        {
-            get => _legacyScrollBars ??= GetValueOrDefault("LegacyScrollBars", false);
-            set => AddOrUpdateValue(ref _legacyScrollBars, "LegacyScrollBars", value);
         }
 
         private bool? _disableDatabase;
@@ -262,11 +250,18 @@ namespace Telegram.Services.Settings
             set => AddOrUpdateValue(ref _albumPreloadDebug, "AlbumPreloadDebug", value);
         }
 
-        private bool? _connectedAnimationsDebug;
-        public bool ConnectedAnimationsDebug
+        // WinUI only: UWP's DebugSettings has no layout cycle tracing.
+        private bool? _layoutCycleTracing;
+        public bool LayoutCycleTracing
         {
-            get => _connectedAnimationsDebug ??= GetValueOrDefault("ConnectedAnimationsDebug", false);
-            set => AddOrUpdateValue(ref _connectedAnimationsDebug, "ConnectedAnimationsDebug", value);
+            get => _layoutCycleTracing ??= GetValueOrDefault("LayoutCycleTracing", false);
+            set
+            {
+                AddOrUpdateValue(ref _layoutCycleTracing, "LayoutCycleTracing", value);
+#if WINUI3
+                Application.Current.DebugSettings.LayoutCycleTracingLevel = value ? LayoutCycleTracingLevel.High : LayoutCycleTracingLevel.None;
+#endif
+            }
         }
 
         public bool IsLastErrorDiskFull { get; set; }

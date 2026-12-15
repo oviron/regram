@@ -7,9 +7,9 @@ The following tools and SDKs are mandatory for the project development:
         * C++ Clang Compiler for Windows
     * Universal Windows Platform deveopment
 	    * Windows 11 SDK (10.0.26100.0)
-* [Rust](https://rustup.rs), through rustup, with `cargo` on PATH. Message widgets build their
-  JavaScript engine from `Libraries\nova-safe`: rustup installs the toolchain it pins and the build
-  adds each platform's target, so the first build of a platform takes a few minutes longer.
+* [Rust](https://rustup.rs), through rustup, with `cargo` on PATH. `Telegram.Rust` builds the libraries
+  written in it: rustup installs the toolchains they pin and the build adds each platform's target,
+  so the first build of a platform takes a few minutes longer.
  
 ## Getting started
 
@@ -36,7 +36,7 @@ namespace Telegram
 6. Run `Bootstrap.ps1` from the repository root. It needs [CMake and PHP](#tdlib) and
    [Rust](https://rustup.rs) on PATH, and does everything the sections below describe: it
    initializes the submodules, finds or clones vcpkg, applies `Libraries\tdjson\tdjson.patch` to
-   TDLib, builds TDLib for both the UWP and the desktop triplets, builds wallet-engine, and builds
+   TDLib, builds TDLib for both the UWP and the desktop triplets, and builds
    [the WinUI app's XAML](#winui-xaml).
    ```shell
    > powershell -ExecutionPolicy ByPass -File .\Bootstrap.ps1
@@ -96,8 +96,8 @@ inline assembly that MSVC cannot compile: built with MSVC it is almost entirely 
 NEON at all on ARM64. The port builds it with the clang-cl that ships with Visual Studio, which is
 why the **C++ Clang Compiler for Windows** component is required.
 
-TDLib is built from the same manifest and into the same roots, so the openssl and zlib it links
-are the ones the app ships.
+TDLib is built from the same manifest and into the same roots, so the zlib it links is the one the
+app ships. The BoringSSL it links is the one inside `webrtc.lib`.
 
 ### TDLib
 In order to communicate with Telegram servers, Unigram uses TDLib. It comes as a submodule and is
@@ -121,8 +121,8 @@ Then, from `Libraries\tdjson`:
 ```
 
 The script finds vcpkg exactly as the rest of the build does — it asks MSBuild to evaluate
-`Directory.Build.props` — and builds against the manifest in the repository root, so openssl
-and zlib are the same builds the app links. Both architectures are built by default; pass
+`Directory.Build.props` — and builds against the manifest in the repository root, so zlib
+and WebRTC's BoringSSL are the same builds the app links. Both architectures are built by default; pass
 `-arch x64` or `-arch ARM64` for one of them.
 
 ### WebRTC

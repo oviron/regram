@@ -117,12 +117,12 @@ namespace Telegram.ViewModels.Settings
 
         public void ReorderUsernames(UsernameInfo username)
         {
-            if (ClientService.TryGetUser(ClientService.Options.MyId, out User user))
+            if (ClientService.TryGetUser(_userId, out User user))
             {
                 var active = user.Usernames?.ActiveUsernames;
 
                 var index = Items.IndexOf(username);
-                if (index >= active.Count)
+                if (active == null || index >= active.Count)
                 {
                     UpdateUsernames(user.Usernames, Username);
                 }

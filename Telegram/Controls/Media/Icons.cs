@@ -28,6 +28,7 @@ namespace Telegram.Controls.Media
 
         public const string DollarArrowUp = "\uEAAE";
         public const string DollarArrowUp16 = "\uEAAD";
+        public const string DollarArrowDown16 = "\uF7C3";
         public const string CalendarArrowUp = "\uEAB0";
         public const string CalendarArrowUp16 = "\uEAAF";
         public const string NumberSymbolArrowUp = "\uEAAC";
@@ -38,6 +39,7 @@ namespace Telegram.Controls.Media
         public const string ZoomCalendar = "\uEAC2";
 
         public const string Table = "\uEB08";
+        public const string TableFilled14 = "\uF7BF";
         public const string TableCellMerge = "\uEB10";
         public const string TableCellSplit = "\uEB0F";
         public const string TableDeleteColumn = "\uEB0E";
@@ -117,6 +119,8 @@ namespace Telegram.Controls.Media
         public const string Shrink = "\uEA46";
         public const string News = "\uEB25";
         public const string NewsFilled = "\uEB30";
+        public const string ThumbLike = "\uEAA7";
+        public const string ThumbDislike = "\uEB31";
 
         // TODO: wrong name
         public const string Location = "\uE1C4";
@@ -126,6 +130,8 @@ namespace Telegram.Controls.Media
 
         public const string CheckmarkSquare = "\uEABE";
         public const string CheckmarkSquareFilled = "\uEABF";
+        public const string CheckboxCheckedFilled14 = "\uF7C1";
+        public const string CheckboxUncheckedFilled14 = "\uF7C2";
 
         public const string AddCircle = "\uF164";
         public const string AddCircleFilled = "\uEA9C";
@@ -165,6 +171,7 @@ namespace Telegram.Controls.Media
         public const string ArrowClockwise = "\uE72C";
 
         public const string Info = "\uEA8C";
+        public const string LightbulbFilled = "\uE9C8";
         public const string Coin = "\uEA8D";
 
         public const string PollUndo = "\uEAC4";
@@ -256,9 +263,11 @@ namespace Telegram.Controls.Media
 
         public const string AlertOff = "\uE7ED";
         public const string AlertOffFilled = "\uEA53";
+        public const string AlertOffFilled14 = "\uF7C5";
         public const string AlertOn = "\uE9A4";
         public const string Alert = "\uEA8F";
         public const string AlertFilled = "\uEA54";
+        public const string AlertFilled14 = "\uF7C4";
         public const string AlertSnooze = "\uE99C";
 
         public const string StealthLocked = "\uEA29";
@@ -423,6 +432,7 @@ namespace Telegram.Controls.Media
         public const string DataUsage = "\uE9D9";
         public const string Add = "\uE710";
         public const string AddFilled12 = "\uF7AA";
+        public const string AddFilled14 = "\uF7C7";
         public const string AddFilled = "\uF7B9";
         public const string ChatStarsFilled = "\uE97C";
 
@@ -462,6 +472,7 @@ namespace Telegram.Controls.Media
         public const string ChevronUp16 = "\uEAF3";
         public const string ChevronDown = "\uE0E5";
         public const string ChevronDown16 = "\uEA16";
+        public const string ChevronDownFilled14 = "\uF7C6";
         public const string ChevronUpDown14 = "\uF7BE";
         public const string ChevronRight = "\uE0E3";
         public const string ChevronRight16 = "\uEAF4";
@@ -487,6 +498,7 @@ namespace Telegram.Controls.Media
 
         public const string MoreHorizontal = "\uE712";
         public const string MoreHorizontalFilled = "\uEA59";
+        public const string MoreHorizontalFilled14 = "\uF7C8";
 
         public const string GhostFilled = "\uE91A";
 
@@ -520,6 +532,7 @@ namespace Telegram.Controls.Media
         public const string Hd = "\uF7B0";
         public const string HdOff = "\uF7B1";
         public const string MathFormula = "\uEB07";
+        public const string MathFormulaFilled14 = "\uF7C0";
 
         public const string BotMarkup24 = "\uE9D5";
 
@@ -546,6 +559,7 @@ namespace Telegram.Controls.Media
 
         public const string Clock = "\uEA34";
         public const string ClockFilled = "\uEA33";
+        public const string ArrowTrendingLinesFilled = "\uE94D";
         public const string ClockEdit = "\uEA9E";
         public const string ClockArrowForward = "\uEA9F";
 

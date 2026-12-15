@@ -8,6 +8,7 @@
 #include <mferror.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 
 #pragma comment(lib, "mfuuid.lib")
@@ -188,28 +189,80 @@ namespace winrt::Telegram::Native::Media::implementation
 
         winrt::check_hresult(m_transform->ProcessMessage(MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0));
         winrt::check_hresult(m_transform->ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0));
+        m_streaming = true;
     }
 
     void H264Encoder::Close()
     {
-        if (m_transform)
+        if (m_streaming)
         {
+            // Abandoned with frames still inside, which a hardware transform goes on encoding on a
+            // thread of its own. Nobody wants them, but it has to be done with them first.
+            m_output = nullptr;
+            WaitForDrain();
+
+            m_transform->ProcessMessage(MFT_MESSAGE_COMMAND_FLUSH, 0);
             m_transform->ProcessMessage(MFT_MESSAGE_NOTIFY_END_STREAMING, 0);
+            m_streaming = false;
+        }
+
+        // An activated hardware transform keeps its resources until its activation shuts it down.
+        // That goes before the references it is holding are let go of, or it is what destroys the
+        // transform, while the driver may still be running.
+        if (m_activate)
+        {
+            m_activate->ShutdownObject();
         }
 
         m_events = nullptr;
         m_transform = nullptr;
-
-        // An activated hardware transform keeps its resources until its activation shuts it down.
-        if (m_activate)
-        {
-            m_activate->ShutdownObject();
-            m_activate = nullptr;
-        }
-
+        m_activate = nullptr;
         m_manager = nullptr;
         m_needInput = 0;
         m_name.clear();
+    }
+
+    void H264Encoder::WaitForDrain()
+    {
+        // A synchronous transform does nothing between two calls.
+        if (!m_events || m_drained)
+        {
+            return;
+        }
+
+        try
+        {
+            winrt::check_hresult(m_transform->ProcessMessage(MFT_MESSAGE_NOTIFY_END_OF_STREAM, 0));
+            winrt::check_hresult(m_transform->ProcessMessage(MFT_MESSAGE_COMMAND_DRAIN, 0));
+
+            // Bounded, as an encoder whose device was lost may never answer.
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
+
+            while (!m_drained && std::chrono::steady_clock::now() < deadline)
+            {
+                winrt::com_ptr<IMFMediaEvent> event;
+                const HRESULT result = m_events->GetEvent(MF_EVENT_FLAG_NO_WAIT, event.put());
+
+                if (result == MF_E_NO_EVENTS_AVAILABLE)
+                {
+                    Sleep(1);
+                    continue;
+                }
+
+                winrt::check_hresult(result);
+                Pump(event.get());
+            }
+        }
+        catch (winrt::hresult_error const& error)
+        {
+            LOGGER_WARNING(L"The H.264 encoder could not be drained ({:#x})", static_cast<uint32_t>(error.code()));
+            return;
+        }
+
+        if (!m_drained)
+        {
+            LOGGER_WARNING(L"The H.264 encoder did not drain in time");
+        }
     }
 
     void H264Encoder::EncodeTexture(ID3D11Texture2D* texture, int64_t time, int64_t duration)
@@ -277,7 +330,9 @@ namespace winrt::Telegram::Native::Media::implementation
             // Output is taken as it comes while waiting to be asked for input.
             while (m_needInput == 0)
             {
-                Pump();
+                winrt::com_ptr<IMFMediaEvent> event;
+                winrt::check_hresult(m_events->GetEvent(0, event.put()));
+                Pump(event.get());
             }
 
             m_needInput--;
@@ -305,11 +360,8 @@ namespace winrt::Telegram::Native::Media::implementation
         }
     }
 
-    void H264Encoder::Pump()
+    void H264Encoder::Pump(IMFMediaEvent* event)
     {
-        winrt::com_ptr<IMFMediaEvent> event;
-        winrt::check_hresult(m_events->GetEvent(0, event.put()));
-
         MediaEventType type = MEUnknown;
         winrt::check_hresult(event->GetType(&type));
 
@@ -388,17 +440,17 @@ namespace winrt::Telegram::Native::Media::implementation
                 continue;
             }
 
+            // A sample the encoder provided is ours to release, also when delivering it throws.
+            if (m_providesSamples)
+            {
+                allocated.attach(buffer.pSample);
+            }
+
             winrt::check_hresult(result);
 
-            if (buffer.pSample != nullptr)
+            if (allocated)
             {
-                Deliver(buffer.pSample);
-
-                // A sample the encoder provided is ours to release; one we allocated is held above.
-                if (m_providesSamples)
-                {
-                    buffer.pSample->Release();
-                }
+                Deliver(allocated.get());
             }
 
             return true;
@@ -423,7 +475,7 @@ namespace winrt::Telegram::Native::Media::implementation
 
         try
         {
-            if (length > 0)
+            if (length > 0 && m_output)
             {
                 m_output(data, length, time, key);
             }
@@ -449,11 +501,11 @@ namespace winrt::Telegram::Native::Media::implementation
 
         if (m_events)
         {
-            m_drained = false;
-
             while (!m_drained)
             {
-                Pump();
+                winrt::com_ptr<IMFMediaEvent> event;
+                winrt::check_hresult(m_events->GetEvent(0, event.put()));
+                Pump(event.get());
             }
         }
         else

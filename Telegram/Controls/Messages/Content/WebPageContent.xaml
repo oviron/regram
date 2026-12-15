@@ -113,10 +113,15 @@
                                                              Grid.Row="2" />
                             </Grid>
 
-                            <RichTextBlockOverflow x:Name="OverflowArea"
-                                                   MaxLines="7"
-                                                   Grid.ColumnSpan="2"
-                                                   Grid.Row="1" />
+                            <!--An overflow that no text block has linked to crashes caret browsing, so it is
+                                only loaded once ContentLabel has a template to link it.-->
+                            <Border x:Name="OverflowRoot"
+                                    Grid.ColumnSpan="2"
+                                    Grid.Row="1">
+                                <RichTextBlockOverflow x:Name="OverflowArea"
+                                                       x:Load="False"
+                                                       MaxLines="7" />
+                            </Border>
 
                             <Grid x:Name="MediaPanel"
                                   HorizontalAlignment="Left"

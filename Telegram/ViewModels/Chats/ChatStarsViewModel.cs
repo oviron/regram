@@ -6,6 +6,7 @@
 //
 
 using System;
+using System.Text;
 using System.Threading.Tasks;
 using Telegram.Collections;
 using Telegram.Common;
@@ -99,6 +100,13 @@ namespace Telegram.ViewModels.Chats
             set => Set(ref _nextWithdrawalDate, value);
         }
 
+        private bool _canBuyAds;
+        public bool CanBuyAds
+        {
+            get => _canBuyAds;
+            set => Set(ref _canBuyAds, value);
+        }
+
         public IncrementalCollection<object> Items { get; }
 
         protected override async Task OnNavigatedToAsync(object parameter, NavigationMode mode, NavigationState state)
@@ -119,6 +127,16 @@ namespace Telegram.ViewModels.Chats
             }
 
             _ownerId = parameter as MessageSender;
+
+            // Stars pay for ads only in a channel or a bot; a group or the user's own balance has
+            // nothing to advertise with them.
+            CanBuyAds = _ownerId switch
+            {
+                MessageSenderChat senderChat => ClientService.TryGetSupergroup(ClientService.GetChat(senderChat.ChatId), out Supergroup supergroup) && supergroup.IsChannel,
+                MessageSenderUser senderUser => senderUser.UserId != ClientService.Options.MyId,
+                _ => false
+            };
+
             IsLoading = true;
 
             await LoadAsync();
@@ -137,11 +155,11 @@ namespace Telegram.ViewModels.Chats
             if (response is StarRevenueStatistics statistics)
             {
                 // Rate before the assignment, for the reason given in ChatRevenueViewModel.
-                // Samples are whole stars, so this is only the dollars to cents step.
+                // Samples are whole stars and the rate is already in cents per star.
                 var revenue = ChartViewData.Create(ClientService, _ownerId is MessageSenderChat senderChat ? senderChat.ChatId : 0, statistics.RevenueByDayGraph, Strings.BotStarsChartRevenue, 8);
                 if (revenue != null && statistics.UsdRate > 0)
                 {
-                    revenue.yRate = (float)(1 / (statistics.UsdRate * 100));
+                    revenue.yRate = (float)(1 / statistics.UsdRate);
 
                     if (revenue.chartData != null)
                     {
@@ -195,9 +213,15 @@ namespace Telegram.ViewModels.Chats
 
         public async void Transfer()
         {
-            if (NextWithdrawalDate != 0)
+            if (!WithdrawalEnabled)
             {
-                ShowToast(string.Format(Strings.BotStarsWithdrawalToast, Formatter.Duration(NextWithdrawalDate - DateTime.Now.ToUnixTimeSeconds())), ToastPopupIcon.Info);
+                return;
+            }
+
+            var remaining = NextWithdrawalDate - DateTime.Now.ToUnixTimeSeconds();
+            if (remaining > 0)
+            {
+                ShowToast(string.Format(Strings.BotStarsWithdrawalToast, Formatter.Duration(remaining)), ToastPopupIcon.Info);
                 return;
             }
 
@@ -225,16 +249,96 @@ namespace Telegram.ViewModels.Chats
                 return;
             }
 
-            var result = await ShowInputAsync(InputPopupType.Password, Strings.PleaseEnterCurrentPasswordWithdraw, Strings.TwoStepVerification, Strings.LoginPassword, Strings.OK, Strings.Cancel);
+            var ownerId = _ownerId;
+            var starCount = (long)popup.Value;
+
+            await RequestWithdrawalAsync(password => new GetStarWithdrawalUrl(ownerId, starCount, password));
+        }
+
+        /// <summary>
+        /// Asks for the two-step verification password and opens the withdrawal page the request
+        /// returns. Shared with the TON balance, which differs only in the request.
+        /// </summary>
+        public async Task RequestWithdrawalAsync(Func<string, Function> request)
+        {
+            var state = await ClientService.SendAsync(new GetPasswordState());
+            if (state is not PasswordState passwordState)
+            {
+                return;
+            }
+            else if (!passwordState.HasPassword)
+            {
+                ShowSecurityCheck(true);
+                return;
+            }
+
+            var placeholder = string.IsNullOrEmpty(passwordState.PasswordHint)
+                ? Strings.LoginPassword
+                : passwordState.PasswordHint;
+
+            var result = await ShowInputAsync(InputPopupType.Password, Strings.PleaseEnterCurrentPasswordWithdraw, Strings.TwoStepVerification, placeholder, Strings.OK, Strings.Cancel);
             if (result.Result != ModalPopupResult.Primary)
             {
                 return;
             }
 
-            var response = await ClientService.SendAsync(new GetStarWithdrawalUrl(_ownerId, (long)popup.Value, result.Text));
+            var response = await ClientService.SendAsync(request(result.Text));
             if (response is HttpUrl httpUrl)
             {
                 MessageHelper.OpenUrl(null, null, httpUrl.Url);
+            }
+            else if (response is Error error)
+            {
+                if (error.Message.Equals("PASSWORD_MISSING") || error.Message.StartsWith("PASSWORD_TOO_FRESH_") || error.Message.StartsWith("SESSION_TOO_FRESH_"))
+                {
+                    ShowSecurityCheck(error.Message.Equals("PASSWORD_MISSING"));
+                }
+                else
+                {
+                    ShowToast(error);
+                }
+            }
+        }
+
+        private async void ShowSecurityCheck(bool passwordMissing)
+        {
+            var builder = new StringBuilder();
+            builder.AppendLine(Strings.WithdrawChannelAlertText);
+            builder.AppendLine($"\u2022 {Strings.EditAdminTransferAlertText1}");
+            builder.AppendLine($"\u2022 {Strings.EditAdminTransferAlertText2}");
+
+            if (passwordMissing)
+            {
+                var confirm = await ShowPopupAsync(builder.ToString(), Strings.EditAdminTransferAlertTitle, Strings.EditAdminTransferSetPassword, Strings.Cancel);
+                if (confirm == ModalPopupResult.Primary)
+                {
+                    NavigationService.NavigateToPasswordSetup();
+                }
+            }
+            else
+            {
+                builder.AppendLine();
+                builder.AppendLine(Strings.EditAdminTransferAlertText3);
+
+                await ShowPopupAsync(builder.ToString(), Strings.EditAdminTransferAlertTitle, Strings.OK);
+            }
+        }
+
+        public async void BuyAds()
+        {
+            if (_ownerId == null)
+            {
+                return;
+            }
+
+            var response = await ClientService.SendAsync(new GetStarAdAccountUrl(_ownerId));
+            if (response is HttpUrl httpUrl)
+            {
+                MessageHelper.OpenUrl(null, null, httpUrl.Url);
+            }
+            else if (response is Error error)
+            {
+                ShowToast(error);
             }
         }
 

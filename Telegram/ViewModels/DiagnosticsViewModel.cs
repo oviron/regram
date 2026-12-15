@@ -31,7 +31,6 @@ using Windows.UI.ViewManagement;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Navigation;
-using NativeTextInputMode = Telegram.Controls.NativeTextInputMode;
 
 namespace Telegram.ViewModels
 {
@@ -209,17 +208,6 @@ namespace Telegram.ViewModels
             return new DiagnosticsOption { Name = name, Value = value is bool boolean ? boolean ? "true" : "false" : value };
         }
 
-        public bool LegacyScrollBars
-        {
-            get => AppSettings.Diagnostics.LegacyScrollBars;
-            set
-            {
-                AppSettings.Diagnostics.LegacyScrollBars = value;
-                RaisePropertyChanged();
-                Window.Theme.UpdateScrolls();
-            }
-        }
-
         public bool PreferIpv6
         {
             get => ClientService.Options.PreferIpv6;
@@ -233,6 +221,12 @@ namespace Telegram.ViewModels
         public bool CanUseTestDC => ClientService.AuthorizationState is not AuthorizationStateReady;
 
         public bool IsDatabaseDisabled => AppSettings.Diagnostics.DisableDatabase;
+
+#if WINUI3
+        public bool CanTraceLayoutCycles => true;
+#else
+        public bool CanTraceLayoutCycles => false;
+#endif
 
         public bool UseTestDC
         {
@@ -353,35 +347,6 @@ namespace Telegram.ViewModels
         {
             new SettingsOptionItem<CallIndicatorStyle>(CallIndicatorStyle.Lens, "Lens"),
             new SettingsOptionItem<CallIndicatorStyle>(CallIndicatorStyle.LayeredLens, "Lens, layered"),
-        };
-
-        public int NativeTextInput
-        {
-            get => Array.IndexOf(_nativeTextInputIndexer, AppSettings.Diagnostics.NativeTextInput);
-            set
-            {
-                if (value >= 0 && value < _nativeTextInputIndexer.Length && AppSettings.Diagnostics.NativeTextInput != _nativeTextInputIndexer[value])
-                {
-                    AppSettings.Diagnostics.NativeTextInput = _nativeTextInputIndexer[value];
-                    RaisePropertyChanged();
-                }
-            }
-        }
-
-        private readonly NativeTextInputMode[] _nativeTextInputIndexer = new[]
-        {
-            NativeTextInputMode.Off,
-            NativeTextInputMode.Popups,
-            NativeTextInputMode.Secondary,
-            NativeTextInputMode.All,
-        };
-
-        public List<SettingsOptionItem<NativeTextInputMode>> NativeTextInputOptions { get; } = new()
-        {
-            new SettingsOptionItem<NativeTextInputMode>(NativeTextInputMode.Off, nameof(NativeTextInputMode.Off)),
-            new SettingsOptionItem<NativeTextInputMode>(NativeTextInputMode.Popups, nameof(NativeTextInputMode.Popups)),
-            new SettingsOptionItem<NativeTextInputMode>(NativeTextInputMode.Secondary, nameof(NativeTextInputMode.Secondary)),
-            new SettingsOptionItem<NativeTextInputMode>(NativeTextInputMode.All, nameof(NativeTextInputMode.All)),
         };
 
         public List<SettingsOptionItem<MessageDustEffect>> MessageDustOptions { get; } = new()

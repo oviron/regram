@@ -210,7 +210,9 @@ namespace Telegram.Common
                         itemInfos[0].LayoutFrame = Frame(0.0, 0.0, w0, h);
                         itemInfos[0].Position = MosaicItemPosition.Top | MosaicItemPosition.Left | MosaicItemPosition.Bottom;
 
-                        var w = Math.Round((availableHeight - 2 * spacing) / (1.0 / itemInfos[1].AspectRatio + 1.0 / itemInfos[2].AspectRatio + 1.0 / itemInfos[3].AspectRatio));
+                        // Rounded down: with two very tall items the half pixel of rounding up is enough
+                        // to push them past the height and leave the last one with a negative one.
+                        var w = Math.Floor((availableHeight - 2 * spacing) / (1.0 / itemInfos[1].AspectRatio + 1.0 / itemInfos[2].AspectRatio + 1.0 / itemInfos[3].AspectRatio));
                         var h0 = Math.Floor(w / itemInfos[1].AspectRatio);
                         var h1 = Math.Floor(w / itemInfos[2].AspectRatio);
                         var h2 = h - h0 - h1 - 2.0 * spacing;

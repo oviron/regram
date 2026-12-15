@@ -528,7 +528,7 @@ namespace Telegram.Controls
             var scrollable = _scrollingHost.ScrollableHeight;
 
             if (Settle(offset, _threshold, _threshold + CollapseRange, forward, scrollable, out var target)
-                || (_tabs != null && Settle(offset, _tabs.Threshold - StickyHeaderTabs.ApproachRange, _tabs.Threshold, forward, scrollable, out target)))
+                || (_tabs != null && Settle(offset, _tabs.Threshold - _tabs.Approach, _tabs.Threshold, forward, scrollable, out target)))
             {
                 _scrollingHost.TryChangeView(null, target, null, false);
             }

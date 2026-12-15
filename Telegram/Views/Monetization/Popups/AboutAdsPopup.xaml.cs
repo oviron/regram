@@ -25,6 +25,15 @@ namespace Telegram.Views.Monetization.Popups
         private readonly DialogViewModel _viewModel;
         private readonly SponsoredMessage _message;
 
+        /// <summary>
+        /// About ads in general, with nothing to do about one of them.
+        /// </summary>
+        public AboutAdsPopup()
+            : this(null, null)
+        {
+            MoreButton.Visibility = Visibility.Collapsed;
+        }
+
         public AboutAdsPopup(DialogViewModel viewModel, SponsoredMessage message)
         {
             InitializeComponent();

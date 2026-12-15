@@ -1658,7 +1658,14 @@ namespace Telegram.Services
             var previous = _items;
             if (previous != null && _sessionId == message.ClientService.SessionId && _chatId == message.ChatId && _topic.AreTheSame(topic))
             {
-                var already = previous.FirstOrDefault(x => message.AreTheSame(x));
+                PlaybackItem already;
+
+                // A page or a deletion changes the playlist from another thread.
+                lock (_mediaPlayerLock)
+                {
+                    already = previous.FirstOrDefault(x => message.AreTheSame(x));
+                }
+
                 if (already != null)
                 {
                     SetSource(null, already);
@@ -1721,7 +1728,13 @@ namespace Telegram.Services
             var previous = _items;
             if (previous != null && _sessionId == audio.ClientService.SessionId && _userId == audio.UserId)
             {
-                var already = previous.FirstOrDefault(x => audio.AreTheSame(x));
+                PlaybackItem already;
+
+                lock (_mediaPlayerLock)
+                {
+                    already = previous.FirstOrDefault(x => audio.AreTheSame(x));
+                }
+
                 if (already != null)
                 {
                     if (already != CurrentItem)

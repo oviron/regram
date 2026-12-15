@@ -114,6 +114,9 @@ namespace Telegram.Services.Wallet
             bool hasMoreCollectibles,
             int collectiblesGeneration,
             TonWalletGaslessTransfersInfo gasless,
+            TonWalletStakingInfo staking,
+            int stakingIdleDate,
+            bool isStakingUpdating,
             IReadOnlyList<WalletArchivedWallet> archive)
         {
             Address = address;
@@ -135,6 +138,9 @@ namespace Telegram.Services.Wallet
             HasMoreCollectibles = hasMoreCollectibles;
             CollectiblesGeneration = collectiblesGeneration;
             Gasless = gasless;
+            Staking = staking;
+            StakingIdleDate = stakingIdleDate;
+            IsStakingUpdating = isStakingUpdating;
             Archive = archive ?? NoArchive;
             HasWallet = address.Length > 0;
 
@@ -163,6 +169,24 @@ namespace Telegram.Services.Wallet
         /// and the day rolls over - so it arrives by update rather than being asked for.
         /// </summary>
         public TonWalletGaslessTransfersInfo Gasless { get; }
+
+        /// <summary>
+        /// What is staked and on what terms, or null where staking is not available or before the
+        /// account has said. Asked for rather than pushed, see <c>RefreshStakingAsync</c>.
+        /// </summary>
+        public TonWalletStakingInfo Staking { get; }
+
+        /// <summary>
+        /// When nothing was last waiting to come back, which is how a request that is still to be
+        /// paid is told from one that has been: the pending amount is only a total.
+        /// </summary>
+        public int StakingIdleDate { get; }
+
+        /// <summary>
+        /// Whether something was just staked or unstaked that <see cref="Staking"/> does not say
+        /// yet, and so nothing else should be.
+        /// </summary>
+        public bool IsStakingUpdating { get; }
 
         /// <summary>
         /// Which history <see cref="Activity"/> belongs to. A new number means the one before it

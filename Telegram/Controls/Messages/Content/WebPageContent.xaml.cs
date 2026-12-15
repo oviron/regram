@@ -127,6 +127,7 @@ namespace Telegram.Controls.Messages.Content
         private DashPath AccentDash;
         private MessageReplyPattern Pattern;
         private Grid Label;
+        private Border OverflowRoot;
         private RichTextBlockOverflow OverflowArea;
         private TextBlock TitleLabel;
         private TextBlock SubtitleLabel;
@@ -143,7 +144,8 @@ namespace Telegram.Controls.Messages.Content
         {
             AccentDash = GetTemplateChild(nameof(AccentDash)) as DashPath;
             Label = GetTemplateChild(nameof(Label)) as Grid;
-            OverflowArea = GetTemplateChild(nameof(OverflowArea)) as RichTextBlockOverflow;
+            OverflowRoot = GetTemplateChild(nameof(OverflowRoot)) as Border;
+            OverflowArea = null;
             TitleLabel = GetTemplateChild(nameof(TitleLabel)) as TextBlock;
             SubtitleLabel = GetTemplateChild(nameof(SubtitleLabel)) as TextBlock;
             ContentLabel = GetTemplateChild(nameof(ContentLabel)) as FormattedTextBlock;
@@ -154,7 +156,6 @@ namespace Telegram.Controls.Messages.Content
             ButtonLine = GetTemplateChild(nameof(ButtonLine)) as Grid;
             Button = GetTemplateChild(nameof(Button)) as TextBlock;
 
-            ContentLabel.OverflowContentTarget = OverflowArea;
             Click += Button_Click;
 
             _templateApplied = true;
@@ -200,7 +201,7 @@ namespace Telegram.Controls.Messages.Content
                     Grid.SetRow(MediaPanel, 2);
                     Grid.SetColumn(MediaPanel, 0);
 
-                    OverflowArea.Margin = new Thickness(0, 0, 0, 8);
+                    OverflowRoot.Margin = new Thickness(0, 0, 0, 8);
                     ButtonLine.Margin = new Thickness(0);
 
                     UpdateContent(message, linkPreview, false);
@@ -215,7 +216,7 @@ namespace Telegram.Controls.Messages.Content
                     Grid.SetRow(MediaPanel, 0);
                     Grid.SetColumn(MediaPanel, 1);
 
-                    OverflowArea.Margin = new Thickness(0, 0, 0, 4);
+                    OverflowRoot.Margin = new Thickness(0, 0, 0, 4);
                     ButtonLine.Margin = new Thickness(0, 4, 0, 0);
 
                     UpdateContent(message, linkPreview, true);
@@ -223,7 +224,7 @@ namespace Telegram.Controls.Messages.Content
             }
             else
             {
-                OverflowArea.Margin = new Thickness(0, 0, 0, 4);
+                OverflowRoot.Margin = new Thickness(0, 0, 0, 4);
                 ButtonLine.Margin = new Thickness(0, 4, 0, 0);
 
                 MediaPanel.Visibility = Visibility.Collapsed;
@@ -530,7 +531,7 @@ namespace Telegram.Controls.Messages.Content
             UpdateWebPage(clientService, linkPreview);
 
             MediaPanel.Visibility = Visibility.Collapsed;
-            OverflowArea.Margin = new Thickness(0);
+            OverflowRoot.Margin = new Thickness(0);
 
             ButtonLine.Visibility = Visibility.Collapsed;
         }
@@ -632,6 +633,13 @@ namespace Telegram.Controls.Messages.Content
                 if (!string.IsNullOrWhiteSpace(linkPreview.Description?.Text))
                 {
                     empty = false;
+
+                    if (OverflowArea == null)
+                    {
+                        OverflowArea = GetTemplateChild(nameof(OverflowArea)) as RichTextBlockOverflow;
+                        ContentLabel.OverflowContentTarget = OverflowArea;
+                    }
+
                     ContentLabel.SetText(clientService, linkPreview.Description);
                     ContentLabel.Visibility = Visibility.Visible;
                 }

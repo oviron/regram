@@ -440,7 +440,7 @@ namespace Telegram.ViewModels
             }
             else
             {
-                // TODO: the recipient picker lists contacts with birthdays today, yesterday and tomorrow first.
+                // TODO: the recipient picker lists contacts with birthdays yesterday and tomorrow first too.
                 GiftHelper.ChooseRecipient(ClientService, NavigationService);
             }
         }

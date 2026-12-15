@@ -6,7 +6,7 @@
 //
 
 using System;
-using System.Globalization;
+using System.Numerics;
 using Telegram.Common;
 using Telegram.Controls;
 using Telegram.Converters;
@@ -70,13 +70,12 @@ namespace Telegram.Views.Monetization.Popups
                 LearnCommand.Content = Strings.OK;
             }
 
-            var doubleAmount = Formatter.Amount(Math.Abs(info.CryptocurrencyAmount), info.Cryptocurrency);
-            var stringAmount = doubleAmount.ToString(CultureInfo.InvariantCulture).Split('.');
-            var decimalAmount = stringAmount.Length > 1 ? stringAmount[1] : "0";
+            var exponent = Formatter.GetAmountExponent(info.Cryptocurrency);
+            var amount = Formatter.SplitAmount(BigInteger.Abs(info.CryptocurrencyAmount), exponent, exponent);
 
             Symbol.Text = info.CryptocurrencyAmount < 0 ? "-" : "+";
-            Amount.Text = stringAmount[0];
-            Decimal.Text = string.Format(".{0}", decimalAmount.PadRight(2, '0'));
+            Amount.Text = amount.Integer;
+            Decimal.Text = amount.Fraction;
 
             Title.Foreground = BootStrapper.Current.Resources[info.CryptocurrencyAmount < 0 ? "SystemFillColorCriticalBrush" : "SystemFillColorSuccessBrush"] as Brush;
         }

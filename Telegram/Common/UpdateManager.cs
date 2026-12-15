@@ -250,8 +250,9 @@ namespace Telegram.Common
                 return true;
             }
             // Narrow enough to be sure of what it means: the only call in there is one projected
-            // property read, so nothing else can be the thing that was disposed.
-            catch (Exception ex) when (ex.IsInvalidComObject())
+            // property read, so nothing else can be the thing that was disposed. Caught half way
+            // through being released, the projection throws a null reference of its own.
+            catch (Exception ex) when (ex.IsInvalidComObject() || ex is NullReferenceException)
             {
                 dispatcher = null;
                 return false;

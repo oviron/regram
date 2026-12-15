@@ -576,6 +576,14 @@ namespace Telegram.Td.Api
             return 0;
         }
 
+        // TODO: temporary, remove once fixed in TDLib: the theme of a chat may carry
+        // a variation selector that the list of available themes omits.
+        public static bool AreTheSameThemeName(string x, string y)
+        {
+            return string.Equals(x, y)
+                || string.Equals(x?.Replace("\uFE0F", string.Empty), y?.Replace("\uFE0F", string.Empty));
+        }
+
         public static bool AreTheSame(this ChatTheme x, ChatTheme y)
         {
             if (x == null || y == null)
@@ -585,7 +593,7 @@ namespace Telegram.Td.Api
 
             if (x is ChatThemeEmoji xEmoji && y is ChatThemeEmoji yEmoji)
             {
-                return xEmoji.Name == yEmoji.Name;
+                return AreTheSameThemeName(xEmoji.Name, yEmoji.Name);
             }
             else if (x is ChatThemeGift xGift && y is ChatThemeGift yGift)
             {
@@ -604,7 +612,7 @@ namespace Telegram.Td.Api
 
             if (x is ChatThemeEmoji xEmoji && y.Type is ChatThemeEmoji yEmoji)
             {
-                return xEmoji.Name == yEmoji.Name;
+                return AreTheSameThemeName(xEmoji.Name, yEmoji.Name);
             }
             else if (x is ChatThemeGift xGift && y.Type is ChatThemeGift yGift)
             {
@@ -623,7 +631,7 @@ namespace Telegram.Td.Api
 
             if (x.Type is ChatThemeEmoji xEmoji && y is ChatThemeEmoji yEmoji)
             {
-                return xEmoji.Name == yEmoji.Name;
+                return AreTheSameThemeName(xEmoji.Name, yEmoji.Name);
             }
             else if (x.Type is ChatThemeGift xGift && y is ChatThemeGift yGift)
             {
@@ -640,7 +648,7 @@ namespace Telegram.Td.Api
                 return x == null && name == null;
             }
 
-            return x.Type is ChatThemeEmoji emoji && emoji.Name == name;
+            return x.Type is ChatThemeEmoji emoji && AreTheSameThemeName(emoji.Name, name);
         }
 
         public static bool AreTheSame(this ThemeSettings x, ThemeSettings y)
@@ -684,7 +692,7 @@ namespace Telegram.Td.Api
             }
             else if (prev.Type is BackgroundTypeChatTheme prevChatTheme && next.Type is BackgroundTypeChatTheme nextChatTheme)
             {
-                return string.Equals(prevChatTheme.ThemeName, nextChatTheme.ThemeName);
+                return AreTheSameThemeName(prevChatTheme.ThemeName, nextChatTheme.ThemeName);
             }
 
             return Equals(prev, next);
@@ -1970,7 +1978,7 @@ namespace Telegram.Td.Api
                         LinkPreviewTypeVideo video => (video.Video.VideoValue, video.Video.Thumbnail, video.Video.Minithumbnail, video.Video.FileName),
                         LinkPreviewTypeVideoNote videoNote => (videoNote.VideoNote.Video, videoNote.VideoNote.Thumbnail, videoNote.VideoNote.Minithumbnail, null),
                         LinkPreviewTypePhoto photo => (photo.Photo.GetFile(), null, null, null),
-                        LinkPreviewTypeApp app => (app.Photo.GetFile(), null, null, null),
+                        LinkPreviewTypeApp app => (app.Photo?.GetFile(), null, null, null),
                         LinkPreviewTypeArticle article => (article.Photo?.GetFile(), null, null, null),
                         LinkPreviewTypeChannelBoost channelBoost => (channelBoost.Photo?.GetFile(), null, null, null),
                         LinkPreviewTypeChat chat => (chat.Photo?.GetFile(), null, null, null),
@@ -2035,7 +2043,7 @@ namespace Telegram.Td.Api
                         LinkPreviewTypeVideo video => (video.Video.VideoValue, video.Video.Thumbnail, video.Video.Minithumbnail, video.Video.FileName),
                         LinkPreviewTypeVideoNote videoNote => (videoNote.VideoNote.Video, videoNote.VideoNote.Thumbnail, videoNote.VideoNote.Minithumbnail, null),
                         LinkPreviewTypePhoto photo => (photo.Photo.GetFile(), null, null, null),
-                        LinkPreviewTypeApp app => (app.Photo.GetFile(), null, null, null),
+                        LinkPreviewTypeApp app => (app.Photo?.GetFile(), null, null, null),
                         LinkPreviewTypeArticle article => (article.Photo?.GetFile(), null, null, null),
                         LinkPreviewTypeChannelBoost channelBoost => (channelBoost.Photo?.GetFile(), null, null, null),
                         LinkPreviewTypeChat chat => (chat.Photo?.GetFile(), null, null, null),
@@ -2074,7 +2082,7 @@ namespace Telegram.Td.Api
                 LinkPreviewTypeVideo video => video.Cover?.Minithumbnail ?? video.Video.Minithumbnail,
                 LinkPreviewTypeVideoNote videoNote => videoNote.VideoNote.Minithumbnail,
                 LinkPreviewTypePhoto photo => photo.Photo.Minithumbnail,
-                LinkPreviewTypeApp app => app.Photo.Minithumbnail,
+                LinkPreviewTypeApp app => app.Photo?.Minithumbnail,
                 LinkPreviewTypeArticle article => article.Photo?.Minithumbnail,
                 LinkPreviewTypeChannelBoost channelBoost => channelBoost.Photo?.Minithumbnail,
                 LinkPreviewTypeChat chat => chat.Photo?.Minithumbnail,
@@ -2223,7 +2231,7 @@ namespace Telegram.Td.Api
                         LinkPreviewTypeVideo video => video.Video.VideoValue,
                         LinkPreviewTypeVideoNote videoNote => videoNote.VideoNote.Video,
                         LinkPreviewTypePhoto photo => photo.Photo.GetFile(),
-                        LinkPreviewTypeApp app => app.Photo.GetFile(),
+                        LinkPreviewTypeApp app => app.Photo?.GetFile(),
                         LinkPreviewTypeArticle article => article.Photo?.GetFile(),
                         LinkPreviewTypeChannelBoost channelBoost => channelBoost.Photo?.GetFile(),
                         LinkPreviewTypeChat chat => chat.Photo?.GetFile(),
@@ -2296,7 +2304,7 @@ namespace Telegram.Td.Api
                         LinkPreviewTypeVideo video => video.Video.VideoValue,
                         LinkPreviewTypeVideoNote videoNote => videoNote.VideoNote.Video,
                         LinkPreviewTypePhoto photo => photo.Photo.GetFile(),
-                        LinkPreviewTypeApp app => app.Photo.GetFile(),
+                        LinkPreviewTypeApp app => app.Photo?.GetFile(),
                         LinkPreviewTypeArticle article => article.Photo?.GetFile(),
                         LinkPreviewTypeChannelBoost channelBoost => channelBoost.Photo?.GetFile(),
                         LinkPreviewTypeChat chat => chat.Photo?.GetFile(),
@@ -4369,7 +4377,7 @@ namespace Telegram.Td.Api
                 or ChatMemberStatusRestricted { Permissions.CanAddLinkPreviews: true };
         }
 
-        // Currently used only by ChatTextBox, if used somewhere TODO should be fixed
+        // Currently used only by ComposerController, if used somewhere TODO should be fixed
         public static bool CanSendOtherMessages(this Chat chat, IClientService clientService)
         {
             var status = clientService.GetChatMemberStatus(chat, out bool channel);
@@ -4900,6 +4908,85 @@ namespace Telegram.Td.Api
             }
 
             return basicGroup.Status is ChatMemberStatusCreator or ChatMemberStatusAdministrator or ChatMemberStatusMember;
+        }
+
+        public static bool IsAdministrator(this Community community)
+        {
+            return community.HaveAccess && community.Status is CommunityMemberStatusCreator
+                or CommunityMemberStatusAdministrator { Rights.CanManageCommunity: true };
+        }
+
+        public static bool CanChangeInfo(this Community community)
+        {
+            return community.HaveAccess && community.Status is CommunityMemberStatusCreator
+                or CommunityMemberStatusAdministrator { Rights.CanChangeInfo: true };
+        }
+
+        /// <summary>
+        /// The administrator right: removing any chat and handling add requests. Whether the user
+        /// may add a chat at all is <see cref="CanAddChat"/>.
+        /// </summary>
+        public static bool CanEditChatList(this Community community)
+        {
+            return community.HaveAccess && community.Status is CommunityMemberStatusCreator
+                or CommunityMemberStatusAdministrator { Rights.CanEditChatList: true };
+        }
+
+        /// <summary>
+        /// Whether a chat the user adds goes straight in; when false, adding it sends a request
+        /// to the administrators instead.
+        /// </summary>
+        public static bool CanAddChat(this Community community)
+        {
+            if (community.CanEditChatList())
+            {
+                return true;
+            }
+
+            return community.HaveAccess
+                && community.Status is CommunityMemberStatusMember or CommunityMemberStatusAdministrator
+                && community.Permissions.CanEditChatList;
+        }
+
+        public static bool CanPromoteMembers(this Community community)
+        {
+            return community.HaveAccess && community.Status is CommunityMemberStatusCreator
+                or CommunityMemberStatusAdministrator { Rights.CanPromoteMembers: true };
+        }
+
+        public static bool CanBanMembers(this Community community)
+        {
+            return community.HaveAccess && community.Status is CommunityMemberStatusCreator
+                or CommunityMemberStatusAdministrator { Rights.CanBanMembers: true };
+        }
+
+        public static CommunityChatType GetCommunityChatType(this CommunityChat communityChat, IClientService clientService)
+        {
+            if (clientService.TryGetChat(communityChat.ChatId, out Chat chat))
+            {
+                if (clientService.TryGetSupergroup(chat, out Supergroup supergroup))
+                {
+                    if (supergroup.IsMember())
+                    {
+                        return CommunityChatType.Joined;
+                    }
+                    else if (supergroup.HasActiveUsername() || communityChat.CanViewHistory)
+                    {
+                        return CommunityChatType.CanView;
+                    }
+                }
+                else if (chat.Type is ChatTypePrivate)
+                {
+                    // A bot is joined once its chat is in a list, which is when the user has started it.
+                    return chat.Positions.Count > 0
+                        ? CommunityChatType.Joined
+                        : CommunityChatType.CanView;
+                }
+            }
+
+            return communityChat.IsHidden
+                ? CommunityChatType.Hidden
+                : CommunityChatType.CanSendJoinRequest;
         }
 
         public static bool IsPublic(this Supergroup group)

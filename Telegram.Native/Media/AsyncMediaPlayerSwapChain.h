@@ -130,6 +130,7 @@ namespace winrt::Telegram::Native::Media::implementation
         void UpdateSize(int width, int height);
         void GetScale(float& scaleX, float& scaleY) const;
 
+        bool IsAttached(winrt::Windows::Foundation::IInspectable const& panel);
         void OnCompositionScaleChanged(SwapChainPanel const& sender, winrt::Windows::Foundation::IInspectable const& args);
         void OnSizeChanged(winrt::Windows::Foundation::IInspectable const& sender, SizeChangedEventArgs const& args);
         //void OnSuspending(winrt::Windows::Foundation::IInspectable const&, winrt::Windows::Foundation::IInspectable const&);

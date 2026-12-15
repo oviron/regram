@@ -4,11 +4,10 @@
 #include "TextToken.g.cpp"
 #endif
 
-#include "TokenList.h"
 namespace winrt::Telegram::Native::Highlight::implementation
 {
-    TextToken::TextToken(const Text& text)
-        : m_value(winrt::to_hstring(text.value()))
+    TextToken::TextToken(hstring value)
+        : m_value(value)
     {
 
     }

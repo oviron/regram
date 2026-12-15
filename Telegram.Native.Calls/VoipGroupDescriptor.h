@@ -35,6 +35,12 @@ namespace winrt::Telegram::Native::Calls::implementation
         int64_t AudioProcessId();
         void AudioProcessId(int64_t value);
 
+        hstring OpusDnnWeightsPath();
+        void OpusDnnWeightsPath(hstring value);
+
+        int32_t DredFixedPacketLossPercent();
+        void DredFixedPacketLossPercent(int32_t value);
+
     private:
         hstring m_audioInputId{ L"" };
         hstring m_audioOutputId{ L"" };
@@ -45,6 +51,8 @@ namespace winrt::Telegram::Native::Calls::implementation
         bool m_isReferenceImpl{ false };
         bool m_isStream{ false };
         int64_t m_audioProcessId{ 0 };
+        hstring m_opusDnnWeightsPath{ L"" };
+        int32_t m_dredFixedPacketLossPercent{ 0 };
     };
 }
 

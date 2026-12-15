@@ -894,7 +894,7 @@ namespace Telegram.Controls.RichEditor
 
             try
             {
-                var data = e.DataView;
+                var data = MessageHelper.GetDataView(e);
                 _dropMedia = data.Contains(StandardDataFormats.StorageItems) || data.Contains(StandardDataFormats.Bitmap);
                 _dropText = data.Contains(StandardDataFormats.Text);
                 _dropKnown = true;
@@ -957,7 +957,7 @@ namespace Telegram.Controls.RichEditor
             var deferral = e.GetDeferral();
             await Task.Yield();
 
-            var data = e.DataView;
+            var data = MessageHelper.GetDataView(e);
 
             if (media)
             {
@@ -1120,7 +1120,7 @@ namespace Telegram.Controls.RichEditor
             {
                 e.Handled = ProcessSuggestionKey(e.Key, ctrl, shift, alt) || HandleKey(e.Key, ctrl, shift, alt);
             }
-            catch (Exception ex) when (FallBackFromNative(ex))
+            catch (Exception ex) when (NoteException(ex))
             {
                 // Never reached: the filter only takes note.
             }
@@ -1310,7 +1310,7 @@ namespace Telegram.Controls.RichEditor
                         _engine.ToggleMark(RichMarks.Strikethrough);
                         return true;
                     case VirtualKey.M when shift:
-                        _engine.ToggleMark(RichMarks.Monospace);
+                        _engine.ToggleMonospace();
                         return true;
                     case VirtualKey.P when shift:
                         _engine.ToggleMark(RichMarks.Spoiler);

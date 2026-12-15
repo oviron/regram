@@ -1,0 +1,23 @@
+[package]
+name = "telegram-widgets"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+nova_meter = { path = "../../Libraries/nova-safe/nova_meter" }
+twidget_bundle_stamp = { path = "../../Libraries/widget-sandbox/packages/rust/crates/bundle_stamp" }
+twidget_compositor = { path = "../../Libraries/twidget/rust/crates/compositor" }
+twidget_document = { path = "../../Libraries/twidget/rust/crates/document" }
+twidget_engine = { path = "../../Libraries/widget-sandbox/packages/rust/crates/engine" }
+twidget_gesture = { path = "../../Libraries/widget-sandbox/packages/rust/crates/gesture" }
+twidget_host = { path = "../../Libraries/widget-sandbox/packages/rust/crates/host" }
+twidget_js = { path = "../../Libraries/widget-sandbox/packages/rust/crates/js" }
+twidget_json = { path = "../../Libraries/widget-sandbox/packages/rust/crates/json" }
+twidget_renderer = { path = "../../Libraries/twidget/rust/crates/renderer" }
+twidget_sdk_policy = { path = "../../Libraries/widget-sandbox/packages/rust/crates/sdk_policy" }
+twidget_server = { path = "../../Libraries/widget-sandbox/packages/rust/crates/server" }
+twidget_wire = { path = "../../Libraries/twidget/rust/crates/wire" }

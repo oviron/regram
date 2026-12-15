@@ -70,7 +70,6 @@ namespace Telegram.Views.Stars.Popups
             var emoji = EmojiDrawerViewModel.Create(clientService.Session);
             EmojiPanel.DataContext = emoji;
             CaptionInput.DataContext = emoji;
-            CaptionInput.CustomEmoji = CustomEmoji;
             CaptionInput.MaxLength = (int)clientService.Options.GiftTextLengthMax;
             CaptionInput.PlaceholderText = Strings.Gift2Message;
             CaptionInput.AllowedEntities = FormattedTextEntity.Bold
@@ -208,7 +207,7 @@ namespace Telegram.Views.Stars.Popups
 
         private async void InitializeGiftsForResale()
         {
-            var response = await _clientService.SendAsync(new SearchGiftsForResale(_gift.Id, new GiftForResaleOrderPrice(), false, false, false, false, Array.Empty<UpgradedGiftAttributeId>(), string.Empty, 1));
+            var response = await _clientService.SendAsync(new SearchGiftsForResale(new[] { _gift.Id }, string.Empty, new GiftForResaleOrderPrice(), false, false, false, false, false, Array.Empty<UpgradedGiftAttributeId>(), string.Empty, 1));
             if (response is GiftsForResale gifts && gifts.Gifts.Count > 0)
             {
                 _giftForResale = new AvailableGift(_gift, gifts.TotalCount, 0, gifts.Gifts[0].Gift.Title);
@@ -246,7 +245,6 @@ namespace Telegram.Views.Stars.Popups
             var emoji = EmojiDrawerViewModel.Create(clientService.Session);
             EmojiPanel.DataContext = emoji;
             CaptionInput.DataContext = emoji;
-            CaptionInput.CustomEmoji = CustomEmoji;
             CaptionInput.MaxLength = (int)clientService.Options.GiftTextLengthMax;
             CaptionInput.PlaceholderText = Strings.Gift2MessageOptional;
             CaptionInput.AllowedEntities = FormattedTextEntity.Bold

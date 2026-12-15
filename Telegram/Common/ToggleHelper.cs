@@ -92,15 +92,33 @@ namespace Telegram.Common
             }
         }
 
-        private static void Write(ToggleButton toggle, bool value, bool retry)
+        /// <summary>
+        /// Checks a radio button the user clicked, as RadioButton.OnToggle does. False when that
+        /// failed, and then Checked has not been raised even though the value usually holds.
+        /// </summary>
+        public static bool Toggle(RadioButton toggle)
+        {
+            if (Write(toggle, true, true))
+            {
+                return true;
+            }
+
+            // OnToggled was not called either, and a binding gets to the view model from here.
+            toggle.SetValue(IsCheckedProperty, true);
+            return false;
+        }
+
+        private static bool Write(ToggleButton toggle, bool value, bool retry)
         {
             try
             {
                 toggle.IsChecked = value;
+                return true;
             }
             catch (Exception ex)
             {
                 Report(toggle, value, ex, retry);
+                return false;
             }
         }
 

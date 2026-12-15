@@ -49,9 +49,14 @@ namespace Telegram.Views.Authorization
             switch (e.PropertyName)
             {
                 case "CODE_INVALID":
-                    PrimaryInput.HasError = true;
-                    PrimaryInput.SelectAll();
-                    VisualUtilities.ShakeView(PrimaryInput);
+                    if (string.IsNullOrEmpty(PrimaryInput.Text))
+                    {
+                        VisualUtilities.ShakeView(PrimaryInput);
+                    }
+                    else
+                    {
+                        PrimaryInput.Reject();
+                    }
                     break;
             }
         }

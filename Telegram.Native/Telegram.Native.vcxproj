@@ -145,7 +145,7 @@
       <PrecompiledHeaderOutputFile>$(IntDir)pch.pch</PrecompiledHeaderOutputFile>
       <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
       <DisableSpecificWarnings>28204;4251;4068</DisableSpecificWarnings>
-      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(IntDir);..\Libraries\gzip-hpp\include;..\Libraries\tlottie\include;..\Libraries\MicroTeX\src;..\Libraries\libutf;..\Libraries\flatbuffers\include;..\Libraries\libtextclassifier;..\Libraries\libwebp;..\Libraries\libprisma\libprisma;..\Libraries\libprisma;..\Libraries\Detours\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(IntDir);..\Libraries\gzip-hpp\include;..\Libraries\tlottie\include;..\Libraries\tmath\include;..\Libraries\libutf;..\Libraries\flatbuffers\include;..\Libraries\libtextclassifier;..\Libraries\libwebp;..\Libraries\libprisma\rust\include;..\Libraries\Detours\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
       <ObjectFileName>$(IntDir)%(Directory)</ObjectFileName>
@@ -166,7 +166,7 @@
       <PrecompiledHeaderOutputFile>$(IntDir)pch.pch</PrecompiledHeaderOutputFile>
       <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
       <DisableSpecificWarnings>28204;4251;4068</DisableSpecificWarnings>
-      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(IntDir);..\Libraries\gzip-hpp\include;..\Libraries\tlottie\include;..\Libraries\MicroTeX\src;..\Libraries\libutf;..\Libraries\flatbuffers\include;..\Libraries\libtextclassifier;..\Libraries\libwebp;..\Libraries\libprisma\libprisma;..\Libraries\libprisma;..\Libraries\Detours\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(IntDir);..\Libraries\gzip-hpp\include;..\Libraries\tlottie\include;..\Libraries\tmath\include;..\Libraries\libutf;..\Libraries\flatbuffers\include;..\Libraries\libtextclassifier;..\Libraries\libwebp;..\Libraries\libprisma\rust\include;..\Libraries\Detours\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
       <ObjectFileName>$(IntDir)%(Directory)</ObjectFileName>
@@ -187,7 +187,7 @@
       <PrecompiledHeaderOutputFile>$(IntDir)pch.pch</PrecompiledHeaderOutputFile>
       <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
       <DisableSpecificWarnings>28204;4251;4068</DisableSpecificWarnings>
-      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(IntDir);..\Libraries\gzip-hpp\include;..\Libraries\tlottie\include;..\Libraries\MicroTeX\src;..\Libraries\libutf;..\Libraries\flatbuffers\include;..\Libraries\libtextclassifier;..\Libraries\libwebp;..\Libraries\libprisma\libprisma;..\Libraries\libprisma;..\Libraries\Detours\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(IntDir);..\Libraries\gzip-hpp\include;..\Libraries\tlottie\include;..\Libraries\tmath\include;..\Libraries\libutf;..\Libraries\flatbuffers\include;..\Libraries\libtextclassifier;..\Libraries\libwebp;..\Libraries\libprisma\rust\include;..\Libraries\Detours\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
       <ObjectFileName>$(IntDir)%(Directory)</ObjectFileName>
@@ -208,7 +208,7 @@
       <PrecompiledHeaderOutputFile>$(IntDir)pch.pch</PrecompiledHeaderOutputFile>
       <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
       <DisableSpecificWarnings>28204;4251;4068</DisableSpecificWarnings>
-      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(IntDir);..\Libraries\gzip-hpp\include;..\Libraries\tlottie\include;..\Libraries\MicroTeX\src;..\Libraries\libutf;..\Libraries\flatbuffers\include;..\Libraries\libtextclassifier;..\Libraries\libwebp;..\Libraries\libprisma\libprisma;..\Libraries\libprisma;..\Libraries\Detours\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(IntDir);..\Libraries\gzip-hpp\include;..\Libraries\tlottie\include;..\Libraries\tmath\include;..\Libraries\libutf;..\Libraries\flatbuffers\include;..\Libraries\libtextclassifier;..\Libraries\libwebp;..\Libraries\libprisma\rust\include;..\Libraries\Detours\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <LanguageStandard_C>stdc17</LanguageStandard_C>
       <ObjectFileName>$(IntDir)%(Directory)</ObjectFileName>
@@ -239,11 +239,6 @@
     <ClInclude Include="..\Libraries\Detours\src\detours.h" />
     <ClInclude Include="..\Libraries\Detours\src\detver.h" />
     <ClInclude Include="..\Libraries\Detours\src\missingimports.h" />
-    <ClInclude Include="..\Libraries\libprisma\libprisma\Highlight.h" />
-    <ClInclude Include="..\Libraries\libprisma\libprisma\LanguageTree.h" />
-    <ClInclude Include="..\Libraries\libprisma\libprisma\SyntaxHighlighter.h" />
-    <ClInclude Include="..\Libraries\libprisma\libprisma\TokenList.h" />
-    <ClInclude Include="..\Libraries\libprisma\libprisma\UnicodeEscapes.h" />
     <ClInclude Include="..\Libraries\libwebp\sharpyuv\sharpyuv.h" />
     <ClInclude Include="..\Libraries\libwebp\sharpyuv\sharpyuv_cpu.h" />
     <ClInclude Include="..\Libraries\libwebp\sharpyuv\sharpyuv_csp.h" />
@@ -287,49 +282,6 @@
     <ClInclude Include="..\Libraries\libwebp\src\webp\mux.h" />
     <ClInclude Include="..\Libraries\libwebp\src\webp\mux_types.h" />
     <ClInclude Include="..\Libraries\libwebp\src\webp\types.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom_basic.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom_char.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom_impl.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom_matrix.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom_row.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\atom\atom_space.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\box\box.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\box\box_factory.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\box\box_group.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\box\box_single.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\common.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\config.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\core\core.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\core\formula.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\core\glue.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\core\macro.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\core\macro_impl.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\core\parser.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\alphabet.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\fonts.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\font_basic.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\font_info.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\font_reg.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\symbol_reg.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\fonts\tex_font.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\graphic\graphic.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\graphic\graphic_basic.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\latex.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\render.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\res\font_def.res.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\res\reg\builtin_font_reg.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\res\reg\builtin_syms_reg.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\res\symbol_def.res.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\utils\dict_tree.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\utils\enums.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\utils\exceptions.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\utils\indexed_arr.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\utils\log.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\utils\nums.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\utils\string_utils.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\utils\utf.h" />
-    <ClInclude Include="..\Libraries\MicroTeX\src\utils\utils.h" />
     <ClInclude Include="Controls\AnimatedImageBase.h">
       <DependentUpon>Controls\AnimatedImageBase.idl</DependentUpon>
       <SubType>Code</SubType>
@@ -435,7 +387,6 @@
       <DependentUpon>GarbageCollectionMonitor.idl</DependentUpon>
       <SubType>Code</SubType>
     </ClInclude>
-    <ClInclude Include="graphic_dwrite.h" />
     <ClInclude Include="Helpers\BlurHelper.h" />
     <ClInclude Include="Helpers\COMHelper.h" />
     <ClInclude Include="Helpers\DebugHelper.h" />
@@ -485,9 +436,6 @@
     <ClInclude Include="NativeUtils.h">
       <DependentUpon>NativeUtils.idl</DependentUpon>
     </ClInclude>
-    <ClInclude Include="TextHost.h">
-      <DependentUpon>TextHost.idl</DependentUpon>
-    </ClInclude>
     <ClInclude Include="AI\TextRecognizer.h">
       <DependentUpon>AI\TextRecognizer.idl</DependentUpon>
       <SubType>Code</SubType>
@@ -524,6 +472,7 @@
     <ClInclude Include="QR\BitBuffer.hpp" />
     <ClInclude Include="QR\QrCode.hpp" />
     <ClInclude Include="QR\QrSegment.hpp" />
+    <ClInclude Include="RichMathFont.h" />
     <ClInclude Include="RichMathSurface.h">
       <DependentUpon>RichMathSurface.idl</DependentUpon>
       <SubType>Code</SubType>
@@ -648,18 +597,6 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="..\Libraries\Detours\src\modules.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\libprisma\libprisma\Highlight.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\libprisma\libprisma\LanguageTree.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\libprisma\libprisma\SyntaxHighlighter.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\libprisma\libprisma\TokenList.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="..\Libraries\libtextclassifier\lang_id\common\embedding-feature-extractor.cc">
@@ -1106,234 +1043,6 @@
     <ClCompile Include="..\Libraries\libwebp\src\utils\utils.c">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\atom\atom_basic.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\atom\atom_char.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\atom\atom_impl.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\atom\atom_matrix.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\atom\atom_row.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\atom\atom_space.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\atom\colors_def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\atom\unit_conversion.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\box\box.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\box\box_factory.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\box\box_group.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\box\box_single.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\core\core.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\core\formula.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\core\formula_def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\core\glue.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\core\localized_num.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\core\macro.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\core\macro_def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\core\macro_impl.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\core\parser.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\fonts\alphabet.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\fonts\fonts.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\fonts\font_basic.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\fonts\font_info.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\latex.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\render.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\builtin\formula_mappings.res.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\builtin\symbol_mapping.res.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\builtin\tex_param.res.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\builtin\tex_symbols.res.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\bi10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\bx10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmbsy10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmbx10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmbxti10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmex10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmmi10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmmi10_unchanged.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmmib10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmmib10_unchanged.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmr10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmss10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmssbx10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmssi10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmsy10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmti10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmti10_unchanged.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\cmtt10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\dsrom10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\eufb10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\eufm10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\i10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\moustache.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\msam10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\msbm10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\r10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\r10_unchanged.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\rsfs10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\sb10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\sbi10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\si10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\special.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\ss10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\stmary10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\font\tt10.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\reg\builtin_font_reg.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\reg\builtin_syms_reg.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\sym\amsfonts.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\sym\amssymb.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\sym\base.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\sym\stmaryrd.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\res\sym\symspecial.def.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\utils\string_utils.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\utils\utf.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\Libraries\MicroTeX\src\utils\utils.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
     <ClCompile Include="Controls\AnimatedImageBase.cpp">
       <DependentUpon>Controls\AnimatedImageBase.idl</DependentUpon>
       <SubType>Code</SubType>
@@ -1408,7 +1117,6 @@
       <DependentUpon>GarbageCollectionMonitor.idl</DependentUpon>
       <SubType>Code</SubType>
     </ClCompile>
-    <ClCompile Include="graphic_dwrite.cpp" />
     <ClCompile Include="Highlight\SyntaxLanguage.cpp" />
     <ClCompile Include="Highlight\SyntaxToken.cpp" />
     <ClCompile Include="Highlight\TextToken.cpp" />
@@ -1460,6 +1168,7 @@
       <DependentUpon>ParticlesAnimation.idl</DependentUpon>
       <SubType>Code</SubType>
     </ClCompile>
+    <ClCompile Include="RichMathFont.cpp" />
     <ClCompile Include="RichMathSurface.cpp">
       <DependentUpon>RichMathSurface.idl</DependentUpon>
       <SubType>Code</SubType>
@@ -1519,9 +1228,6 @@
     </ClCompile>
     <ClCompile Include="NativeUtils.cpp">
       <DependentUpon>NativeUtils.idl</DependentUpon>
-    </ClCompile>
-    <ClCompile Include="TextHost.cpp">
-      <DependentUpon>TextHost.idl</DependentUpon>
     </ClCompile>
     <ClCompile Include="Opus\OpusOutput.cpp">
       <DependentUpon>Opus\OpusOutput.idl</DependentUpon>
@@ -1750,7 +1456,6 @@
     <Midl Include="Text\CoreTextEditContext.idl" Condition="'$(TelegramWinUI)' == 'true'" />
     <Midl Include="StartupSplash.idl" Condition="'$(TelegramWinUI)' == 'true'" />
     <Midl Include="NativeUtils.idl" />
-    <Midl Include="TextHost.idl" />
     <Midl Include="AI\TextRecognizer.idl" />
     <Midl Include="AI\RecognizedLine.idl" />
     <Midl Include="AI\RecognizedText.idl" />
@@ -1790,16 +1495,19 @@
       <SubType>Designer</SubType>
     </Midl>
   </ItemGroup>
-  <!--
-    tlottie is a prebuilt Rust static library, one per shipping platform. Item definitions are
-    cumulative, so this appends to whichever configuration is active.
-    Regenerate the .lib with the command in Libraries\tlottie\README.md.
-  -->
+  <!-- The Rust libraries, and after them what rustc's "print native-static-libs" lists for them. -->
   <ItemDefinitionGroup>
     <Link>
-      <AdditionalDependencies>..\Libraries\tlottie\lib\$(Platform)\tlottie.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>..\Telegram.Rust\bin\$(Platform)\telegram_rust.lib;kernel32.lib;ntdll.lib;userenv.lib;ws2_32.lib;dbghelp.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Telegram.Rust\Telegram.Rust.vcxproj">
+      <Project>{c2e0b7d4-5a39-4f61-9b8e-71d6f0a3c845}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
     <Import Project="..\packages\Microsoft.Windows.CppWinRT.3.0.260715.1\build\native\Microsoft.Windows.CppWinRT.targets" Condition="Exists('..\packages\Microsoft.Windows.CppWinRT.3.0.260715.1\build\native\Microsoft.Windows.CppWinRT.targets')" />

@@ -14,6 +14,7 @@ DEFAULT_SVG_DIR = os.path.join(TOOL, "icons")
 DEFAULT_FONT = os.path.join(REPO, "Telegram", "Assets", "Fonts", "Telegram.ttf")
 DEFAULT_ICOMOON = os.path.join(REPO, "Telegram", "Assets", "Fonts", "Telegram.json")
 DEFAULT_ICONS_CS = os.path.join(REPO, "Telegram", "Controls", "Media", "Icons.cs")
+DEFAULT_SHEET = os.path.join(TOOL, "contact-sheet.html")
 
 # Seeded by `extract`; `update` moves the pin.
 DEFAULT_SOURCES = {
@@ -82,6 +83,10 @@ def cmd_build(args):
         _say("  error:   " + line)
     fontbuild.save(result, args.out)
     _say("built %d glyphs -> %s" % (len(result.origins), args.out))
+
+    from iconfont import check, sheet
+    refs = check.references(REPO, DEFAULT_ICONS_CS)
+    _say("wrote %s" % sheet.write(manifest, DEFAULT_SHEET, refs))
     return 1 if result.errors else 0
 
 
@@ -266,7 +271,7 @@ def main(argv=None):
     p.set_defaults(func=cmd_check)
 
     p = sub.add_parser("sheet", help="write a contact sheet of every glyph")
-    p.add_argument("--out", default=os.path.join(TOOL, "contact-sheet.html"))
+    p.add_argument("--out", default=DEFAULT_SHEET)
     p.add_argument("--only", choices=("used", "unused"),
                    help="restrict to glyphs the app does or does not reference")
     p.add_argument("--icons-cs", dest="icons_cs", default=DEFAULT_ICONS_CS)

@@ -84,9 +84,8 @@ namespace Telegram.Controls.Stories
 
             var emojiDrawer = EmojiDrawerViewModel.Create(activeStories.Session);
             EmojiPanel.DataContext = emojiDrawer;
-            MessageField.CustomEmoji = CustomEmoji;
             MessageField.DataContext = emojiDrawer;
-            MessageField.ViewModel = emojiDrawer;
+            MessageField.ClientService = emojiDrawer.ClientService;
 
             _minimumStarCount = _groupCall.PaidMessageStarCount;
             UpdateStars(_groupCall.PaidMessageStarCount);

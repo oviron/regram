@@ -15,6 +15,7 @@ using Telegram.Common;
 using Telegram.Controls;
 using Telegram.Controls.Drawers;
 using Telegram.Controls.Messages;
+using Telegram.Controls.RichEditor;
 using Telegram.Entities;
 using Telegram.Navigation;
 using Telegram.Navigation.Services;
@@ -256,7 +257,7 @@ namespace Telegram.Views.Popups
 
         private void Option_ContentChanged(object sender, EventArgs e)
         {
-            if (sender is FormattedTextInputHost textBox && textBox.Tag is PollOptionViewModel option)
+            if (sender is MessageTextBox textBox && textBox.Tag is PollOptionViewModel option)
             {
                 option.Text = textBox.GetFormattedText();
             }
@@ -293,11 +294,10 @@ namespace Telegram.Views.Popups
 
         private void Option_Loaded(object sender, RoutedEventArgs e)
         {
-            if (sender is FormattedTextInputHost text && text.DataContext is PollOptionViewModel option)
+            if (sender is MessageTextBox text && text.DataContext is PollOptionViewModel option)
             {
                 text.Tag = option;
                 text.DataContext = _viewModel;
-                text.CustomEmoji = text.Parent.GetChild<CustomEmojiCanvas>();
 
                 text.SetText(option.Text);
 
@@ -320,7 +320,7 @@ namespace Telegram.Views.Popups
 
         private void Option_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
         {
-            if (sender is not FormattedTextInputHost text || text.Tag is not PollOptionViewModel option)
+            if (sender is not MessageTextBox text || text.Tag is not PollOptionViewModel option)
             {
                 return;
             }
@@ -419,7 +419,7 @@ namespace Telegram.Views.Popups
         {
             AddAnOption.IsReadOnly = false;
 
-            if (sender is FormattedTextInputHost textBox && textBox.Parent != null)
+            if (sender is MessageTextBox textBox && textBox.Parent != null)
             {
                 OnVisibleChanged(textBox.Parent.GetChild<GlyphButton>(), true);
             }
@@ -427,7 +427,7 @@ namespace Telegram.Views.Popups
 
         private void Option_LostFocus(object sender, RoutedEventArgs e)
         {
-            if (sender is FormattedTextInputHost textBox && textBox.Parent != null)
+            if (sender is MessageTextBox textBox && textBox.Parent != null)
             {
                 OnVisibleChanged(textBox.Parent.GetChild<GlyphButton>(), false);
             }
@@ -479,7 +479,7 @@ namespace Telegram.Views.Popups
                 return;
             }
 
-            var inner = container.GetChild<FormattedTextInputHost>();
+            var inner = container.GetChild<MessageTextBox>();
             if (inner == null)
             {
                 return;
@@ -556,13 +556,13 @@ namespace Telegram.Views.Popups
             UpdatePrimaryButton();
         }
 
-        private FormattedTextInputHost _target;
+        private MessageTextBox _target;
 
         private void Emoji_Click(object sender, RoutedEventArgs e)
         {
             // What has focus is the box inside the host, on either side of the switch.
             var element = FocusManagerEx.TryGetFocusedElement(XamlRoot) as DependencyObject;
-            if (element?.GetParentOrSelf<FormattedTextInputHost>() is not FormattedTextInputHost textBox)
+            if (element?.GetParentOrSelf<MessageTextBox>() is not MessageTextBox textBox)
             {
                 return;
             }

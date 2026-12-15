@@ -10,6 +10,7 @@ using Telegram.Controls;
 using Telegram.Controls.Media;
 using Telegram.Navigation.Services;
 using Telegram.Services;
+using Telegram.Services.Calls;
 using Telegram.Td.Api;
 using Telegram.Views.Popups;
 using Windows.UI.Xaml;
@@ -23,7 +24,8 @@ namespace Telegram.Views.Calls.Popups
         private readonly IClientService _clientService;
         private readonly INavigationService _navigationService;
 
-        private readonly GroupCall _groupCall;
+        private readonly int _groupCallId;
+        private readonly string _inviteLink;
 
         public ShareGroupCallPopup(IClientService clientService, INavigationService navigationService, GroupCall groupCall)
         {
@@ -32,7 +34,32 @@ namespace Telegram.Views.Calls.Popups
             _clientService = clientService;
             _navigationService = navigationService;
 
-            _groupCall = groupCall;
+            _groupCallId = groupCall.Id;
+            _inviteLink = groupCall.InviteLink;
+
+            Photo.Source = ProfilePictureSourceText.GetGlyph(Icons.LinkDiagonal);
+            InitializeInviteLink();
+        }
+
+        /// <summary>
+        /// For the window of a call already joined. It has no navigation service: the popup closes
+        /// with <see cref="ModalPopupResult.Primary"/> for the window to share the link.
+        /// </summary>
+        public ShareGroupCallPopup(VoipGroupCall call)
+        {
+            InitializeComponent();
+
+            _clientService = call.ClientService;
+
+            _groupCallId = call.Id;
+            _inviteLink = call.InviteLink;
+
+            JoinSeparator.Visibility = Visibility.Collapsed;
+            JoinLink.Visibility = Visibility.Collapsed;
+
+            More.Visibility = call.IsOwned
+                ? Visibility.Visible
+                : Visibility.Collapsed;
 
             Photo.Source = ProfilePictureSourceText.GetGlyph(Icons.LinkDiagonal);
             InitializeInviteLink();
@@ -40,7 +67,7 @@ namespace Telegram.Views.Calls.Popups
 
         private async void InitializeInviteLink()
         {
-            var response = await _clientService.SendAsync(new GetInternalLink(new InternalLinkTypeGroupCall(_groupCall.InviteLink), true));
+            var response = await _clientService.SendAsync(new GetInternalLink(new InternalLinkTypeGroupCall(_inviteLink), true));
             if (response is HttpUrl httpUrl)
             {
                 InviteLink.Content = httpUrl.Url.Replace("https://", string.Empty);
@@ -57,24 +84,30 @@ namespace Telegram.Views.Calls.Popups
         private void RevokeLink()
         {
             Hide();
-            _clientService.Send(new RevokeGroupCallInviteLink(_groupCall.Id));
+            _clientService.Send(new RevokeGroupCallInviteLink(_groupCallId));
         }
 
         private void CopyLink_Click(object sender, RoutedEventArgs e)
         {
-            MessageHelper.CopyLink(_clientService, XamlRoot, new InternalLinkTypeGroupCall(_groupCall.InviteLink));
+            MessageHelper.CopyLink(_clientService, XamlRoot, new InternalLinkTypeGroupCall(_inviteLink));
         }
 
         private void ShareLink_Click(object sender, RoutedEventArgs e)
         {
+            if (_navigationService == null)
+            {
+                Hide(ModalPopupResult.Primary);
+                return;
+            }
+
             Hide();
-            _navigationService.ShowPopup(new ChooseChatsPopup(), new ChooseChatsConfigurationPostLink(new InternalLinkTypeGroupCall(_groupCall.InviteLink)));
+            _navigationService.ShowPopup(new ChooseChatsPopup(), new ChooseChatsConfigurationPostLink(new InternalLinkTypeGroupCall(_inviteLink)));
         }
 
         private void Join_Click(object sender, TextUrlClickEventArgs e)
         {
             Hide();
-            _clientService.Session.Resolve<IVoipService>().JoinGroupCall(_navigationService, new InputGroupCallLink(_groupCall.InviteLink));
+            _clientService.Session.Resolve<IVoipService>().JoinGroupCall(_navigationService, new InputGroupCallLink(_inviteLink));
         }
     }
 }

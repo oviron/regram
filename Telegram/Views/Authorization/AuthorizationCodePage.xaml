@@ -46,6 +46,13 @@
                                   InputScope="Digits"
                                   Margin="0,12,0,4" />
 
+            <TextBlock Text="{CustomResource WrongCode}"
+                       Visibility="{x:Bind PrimaryInput.IsRejected, Mode=OneWay}"
+                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                       Style="{StaticResource CaptionTextBlockStyle}"
+                       TextAlignment="Center"
+                       Margin="0,0,0,4" />
+
             <muxc:ProgressBar IsIndeterminate="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
                               Background="Transparent" />
 

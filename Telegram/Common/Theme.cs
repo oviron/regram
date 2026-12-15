@@ -65,7 +65,6 @@ namespace Telegram.Common
                 this.Add("ThreadStackLayout", new StackLayout());
 
                 UpdateEmojiSet();
-                UpdateScrolls();
             }
             catch (Exception ex)
             {
@@ -90,6 +89,10 @@ namespace Telegram.Common
             {
                 xamlAutoFontFamilyValue = FontFamily.XamlAutoFontFamily.Source;
                 xamlAutoFontFamilyDefault = true;
+            }
+            else
+            {
+                xamlAutoFontFamilyValue = EscapeFontFamily(xamlAutoFontFamilyValue);
             }
 
             if (xamlAutoFontFamilyValue == "Segoe UI Variable")
@@ -119,7 +122,7 @@ namespace Telegram.Common
             // faces don't cover - an emoji inside a code span - still renders.
             _monospaceFontFamily = new FontFamily("Cascadia Mono, Consolas" + comma + XamlAutoFontFamily);
 
-            // Text input only (TextBox, RichEditBox, ChatTextBox), and there the emoji font can't
+            // Text input only (TextBox and the message editor), and there the emoji font can't
             // come first: the editor resolves the font once per run and it breaks runs at every
             // space, so resolving each one against a packaged font file costs about a millisecond
             // per word - seconds to paste a long text. Leading with the text font costs the emojis
@@ -136,6 +139,16 @@ namespace Telegram.Common
             this["EmojiThemeFontFamilyWithMonospace"] = _monospaceFontFamily;
         }
 
+        /// <summary>
+        /// The name of an installed font in <see cref="FontFamily"/> syntax, where a comma separates
+        /// families, a hash a file from its family, and a percent sign starts a hexadecimal escape:
+        /// one that is not an escape fails the measure of whatever text uses it.
+        /// </summary>
+        public static string EscapeFontFamily(string name)
+        {
+            return name.Replace("%", "%25").Replace("#", "%23").Replace(",", ",,");
+        }
+
         // The font the user picked, which is a plain string and so genuinely global. The
         // FontFamily built from it is a DependencyObject and cannot cross threads, so that one
         // is cached per thread - the same reason DispatcherContext is, and the one kind of UI
@@ -145,29 +158,6 @@ namespace Telegram.Common
         [ThreadStatic]
         private static FontFamily _monospaceFontFamily;
         public static FontFamily MonospaceFontFamily => _monospaceFontFamily;
-
-        private bool _legacyScrollBars;
-        private ResourceDictionary _scrollBars;
-
-        public void UpdateScrolls()
-        {
-            if (_legacyScrollBars != AppSettings.Diagnostics.LegacyScrollBars || _scrollBars == null)
-            {
-                if (_scrollBars != null)
-                {
-                    MergedDictionaries.Remove(_scrollBars);
-                }
-
-                _scrollBars = new ResourceDictionary
-                {
-                    Source = new Uri("ms-appx:///Themes/ScrollBar_themeresources" + (AppSettings.Diagnostics.LegacyScrollBars ? "_v1" : string.Empty) + ".xaml")
-                };
-
-                MergedDictionaries.Add(_scrollBars);
-
-                _legacyScrollBars = AppSettings.Diagnostics.LegacyScrollBars;
-            }
-        }
 
         private static ThemeAccent _accentDark;
         private static ThemeAccent _accentLight;

@@ -120,7 +120,7 @@ namespace Telegram.Controls.Drawers
 
             if (mode == EmojiDrawerMode.Topics)
             {
-                TopicIconRoot.Visibility = Visibility.Visible;
+                TopicIcon.Visibility = Visibility.Visible;
             }
             else if (mode is EmojiDrawerMode.EmojiStatus or EmojiDrawerMode.ChatEmojiStatus)
             {
@@ -174,11 +174,7 @@ namespace Telegram.Controls.Drawers
 
         public void UpdateTopicIcon(string name, int color)
         {
-            var brush = ForumTopicCell.GetIconGradient(new ForumTopicIcon(color, 0));
-
-            TopicIconPath.Fill = brush;
-            TopicIconPath.Stroke = new SolidColorBrush(brush.GradientStops[1].Color);
-            TopicIconText.Text = InitialNameStringConverter.Convert(name);
+            TopicIcon.SetTopic(null, new ForumTopicIcon(color, 0), name, false);
         }
 
         public bool IsShadowVisible
@@ -352,7 +348,11 @@ namespace Telegram.Controls.Drawers
 
         private void Toolbar_ItemClick(object sender, ItemClickEventArgs e)
         {
-            List.ScrollIntoView(e.ClickedItem, ScrollIntoViewAlignment.Leading);
+            // Null when the set was removed between the press and the release.
+            if (e.ClickedItem != null)
+            {
+                List.ScrollIntoView(e.ClickedItem, ScrollIntoViewAlignment.Leading);
+            }
         }
 
         public void InsertEmoji(EmojiSkinData emoji)

@@ -576,7 +576,6 @@
                                                                 Height="20">
                                                         <RichTextBlock cells:ChatFolderCell.Title="{x:Bind Name, Mode=OneWay}"
                                                                        FontFamily="{ThemeResource EmojiThemeFontFamily}"
-                                                                       FontWeight="SemiBold"
                                                                        VerticalAlignment="Bottom"
                                                                        IsTextSelectionEnabled="False">
                                                             <Paragraph />

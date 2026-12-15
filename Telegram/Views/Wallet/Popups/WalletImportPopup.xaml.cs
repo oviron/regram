@@ -138,14 +138,31 @@ namespace Telegram.Views.Wallet.Popups
             }
         }
 
+        private int _pendingPasteIndex = -1;
+
         private void TextBox_Paste(object sender, TextControlPasteEventArgs e)
         {
-            if (sender is MnemonicTextBox textBox)
+            // Read once the event has returned: XAML raises it from a callback that fails fast if
+            // input arrives while it runs, and reading the clipboard pumps messages.
+            if (sender is MnemonicTextBox textBox && _pendingPasteIndex < 0)
             {
-                OnPaste(textBox.Index);
+                _pendingPasteIndex = textBox.Index;
+
+                if (DispatcherQueue.GetForCurrentThread()?.TryEnqueue(PastePending) != true)
+                {
+                    _pendingPasteIndex = -1;
+                }
             }
 
             e.Handled = true;
+        }
+
+        private void PastePending()
+        {
+            var index = _pendingPasteIndex;
+            _pendingPasteIndex = -1;
+
+            OnPaste(index);
         }
 
         private void Paste_Click(object sender, RoutedEventArgs e)
@@ -155,8 +172,8 @@ namespace Telegram.Views.Wallet.Popups
 
         private async void OnPaste(int atIndex)
         {
-            var clipboard = Clipboard.GetContent();
-            if (clipboard.Contains(StandardDataFormats.Text))
+            var clipboard = ClipboardEx.TryGetContent();
+            if (clipboard != null && clipboard.Contains(StandardDataFormats.Text))
             {
                 var text = await clipboard.GetTextAsync();
                 var pasted = SplitWords(text);

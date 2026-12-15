@@ -208,9 +208,9 @@
          copy-local entries the app adds only make its own output folder self-contained. The
          engine has no project to arrive from, so named that way it reached the output folder, the
          publish folder and the deployment recipe - and never the package layout. -->
-    <Content Include="$(TelegramRoot)Libraries\wallet-engine\$(Platform)\wallet_engine.dll" Link="wallet_engine.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="..\Libraries\libprisma\libprisma\grammars.dat" Link="Assets\grammars.dat" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\Libraries\MicroTeX\res\fonts\**\*.ttf" Link="res\fonts\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(TelegramRoot)Telegram.Rust\bin\$(Platform)\wallet_engine.dll" Link="wallet_engine.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\Libraries\libprisma\rust\grammars.dat" Link="Assets\grammars.dat" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Libraries\tmath\replay\fonts\**\*.ttf" Link="Assets\Fonts\Math\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- The widget sandbox's bundles, which WidgetView.LoadResources reads. -->
     <Content Include="..\Libraries\widget-sandbox\packages\desktop\WidgetJS\**\*.*" Link="WidgetJS\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Regram -->
@@ -317,17 +317,11 @@
   <!-- Same copy-local set as Telegram.csproj, including tdjson.pdb by name: it arrives as a copy
        local path rather than a Reference, so RAR never runs its related-file discovery and without
        this the symbols are missing from every TDLib crash. -->
-  <PropertyGroup>
-    <OpenSSLPlatform>-$(Platform)</OpenSSLPlatform>
-  </PropertyGroup>
-
   <ItemGroup>
     <!-- Same reason as tdjson.pdb below: Telegram.csproj names these itself as copy-local
          paths, and there is no Reference here to find them from. -->
     <ReferenceCopyLocalPaths Include="$(TelegramRoot)Libraries\tdjson\$(TelegramVcpkgTriplet)\tdjson.dll" />
     <ReferenceCopyLocalPaths Include="$(TelegramRoot)Libraries\tdjson\$(TelegramVcpkgTriplet)\tdjson.pdb" />
-    <ReferenceCopyLocalPaths Include="$(TelegramRoot)Libraries\tdjson\$(TelegramVcpkgTriplet)\libcrypto-3$(OpenSSLPlatform).dll" />
-    <ReferenceCopyLocalPaths Include="$(TelegramRoot)Libraries\tdjson\$(TelegramVcpkgTriplet)\libssl-3$(OpenSSLPlatform).dll" />
     <ReferenceCopyLocalPaths Include="$(TelegramRoot)Libraries\tdjson\$(TelegramVcpkgTriplet)\zlib1.dll" />
   </ItemGroup>
 

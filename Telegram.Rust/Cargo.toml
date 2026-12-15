@@ -1,0 +1,35 @@
+[workspace]
+members = ["widgets"]
+resolver = "3"
+
+[package]
+name = "telegram-rust"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Every Rust library Telegram.Native links, as one static library: two cannot go into one DLL, since
+# each carries its own copy of std and the copies define the same symbols.
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+libprisma = { path = "../Libraries/libprisma/rust", features = ["c-api"] }
+tlottie = { path = "../Libraries/tlottie", features = ["c-api"] }
+tmath-c = { path = "../Libraries/tmath/ffi" }
+
+# The dependencies' own profiles are ignored: cargo takes only the root's. Thin, because fat LTO
+# makes some of these libraries more than twice as slow. Unwinding, because tmath catches its panics.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "unwind"
+
+# Nova's own copies of crates, with their unsafe code removed: cargo takes a workspace's patches only
+# from its root, so nova-safe's are repeated here.
+[patch.crates-io]
+bitflags = { path = "../Libraries/nova-safe/oxc/vendor/bitflags" }
+cow-utils = { path = "../Libraries/nova-safe/oxc/vendor/cow-utils" }
+num-traits = { path = "../Libraries/nova-safe/num-traits" }
+unicode-id-start = { path = "../Libraries/nova-safe/oxc/vendor/unicode-id-start" }

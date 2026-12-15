@@ -7,6 +7,7 @@
 
 using System;
 using Telegram.Common;
+using Telegram.Controls;
 using Telegram.Controls.Media;
 using Telegram.Converters;
 using Telegram.Td.Api;
@@ -39,6 +40,8 @@ namespace Telegram.ViewModels
         Start,
         OpenSupergroup,
         Join,
+        JoinForNews,
+        NewsMembership,
         Boost,
         EventLogFilters
     }
@@ -78,6 +81,10 @@ namespace Telegram.ViewModels
         private bool _footerEditing;
         private bool _joiningChat;
         private bool _joinRequestSent;
+        private bool _changingNewsMembership;
+
+        // The chat was opened on a post from News: joining it from here adds it to News only.
+        private bool _fromNews;
         private int _businessMessageCount;
         private ForumTopic _forumGeneralTopic;
 
@@ -370,19 +377,23 @@ namespace Telegram.ViewModels
                 {
                     if (_joiningChat)
                     {
-                        return Bar(new ChatFooterState(ChatFooterKind.Progress, ChatFooterAction.None, null));
+                        return Bar(ProgressFooter());
                     }
-                    else if (group.JoinByRequest)
+
+                    var forNews = _fromNews && IsNewsChannel(group);
+                    var join = forNews ? ChatFooterAction.JoinForNews : ChatFooterAction.Join;
+
+                    if (group.JoinByRequest)
                     {
                         if (_joinRequestSent)
                         {
                             return Bar(ChatFooterState.Info(group.IsChannel ? Strings.ChannelJoinRequestSent : Strings.GroupJoinRequestSent));
                         }
 
-                        return Bar(new ChatFooterState(ChatFooterKind.AccentButton, ChatFooterAction.Join, group.IsChannel ? Strings.ChannelJoinRequest : Strings.GroupJoinRequest));
+                        return Bar(new ChatFooterState(ChatFooterKind.AccentButton, join, group.IsChannel ? Strings.ChannelJoinRequest : Strings.GroupJoinRequest));
                     }
 
-                    return Bar(new ChatFooterState(ChatFooterKind.AccentButton, ChatFooterAction.Join, group.IsChannel ? Strings.ChannelJoin : Strings.GroupJoin, SideButtons: GetGiftAndDirect(group, fullInfo)));
+                    return Bar(new ChatFooterState(ChatFooterKind.AccentButton, join, forNews ? Icons.AddFilled14 + Icons.Spacing + Strings.ChannelAddToNews : group.IsChannel ? Strings.ChannelJoin : Strings.GroupJoin, SideButtons: GetGiftAndDirect(group, fullInfo)));
                 }
             }
 
@@ -399,7 +410,16 @@ namespace Telegram.ViewModels
             }
             else if (readOnly)
             {
-                if (Type != DialogType.Thread)
+                if (IsNewsChannel(group))
+                {
+                    if (_changingNewsMembership)
+                    {
+                        return Bar(ProgressFooter());
+                    }
+
+                    return Bar(new ChatFooterState(ChatFooterKind.Button, ChatFooterAction.NewsMembership, GetNewsMembershipText(chat, group), SideButtons: GetGiftAndDirect(group, fullInfo)));
+                }
+                else if (Type != DialogType.Thread)
                 {
                     return Bar(new ChatFooterState(ChatFooterKind.Button, ChatFooterAction.ToggleMute, ClientService.Notifications.IsMuted(chat) ? Strings.ChannelUnmute : Strings.ChannelMute, SideButtons: GetGiftAndDirect(group, fullInfo)));
                 }
@@ -554,6 +574,147 @@ namespace Telegram.ViewModels
             }
         }
 
+        // A request in flight keeps the side buttons that are showing: dropping them for the moment
+        // it takes widens the bar over their place, and the state after it narrows it back.
+        private ChatFooterState ProgressFooter()
+        {
+            return new ChatFooterState(ChatFooterKind.Progress, ChatFooterAction.None, null, SideButtons: _footer?.SideButtons ?? ChatFooterSideButtons.None);
+        }
+
+        #region News membership
+
+        // A channel's own history, while News is there for the user, puts where the channel shows
+        // in the footer: in News only, or in the chat lists as well.
+        private bool IsNewsChannel(Supergroup group)
+        {
+            var options = ClientService.Options;
+            return group.IsChannel
+                && Type == DialogType.History
+                && options.IsNewsfeedAvailable
+                && (options.IsPremium || !options.NeedPremiumForNewsfeed);
+        }
+
+        // In News only there is no chat list row to mute, so only the chat list state shows the bell.
+        private string GetNewsMembershipText(Chat chat, Supergroup group)
+        {
+            if (group.IsHiddenFromChatLists)
+            {
+                return Strings.ChannelAddedToNews + Icons.Spacing + Icons.ChevronDownFilled14;
+            }
+
+            var bell = ClientService.Notifications.IsMuted(chat) ? Icons.AlertOffFilled14 : Icons.AlertFilled14;
+            return bell + Icons.Spacing + Strings.ChannelAddedToChats + Icons.Spacing + Icons.ChevronDownFilled14;
+        }
+
+        public bool IsChannelArchived
+        {
+            get
+            {
+                var chat = _chat;
+                if (chat == null)
+                {
+                    return false;
+                }
+
+                foreach (var position in chat.Positions)
+                {
+                    if (position.List is ChatListArchive)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
+
+        public void AddChannelToChats()
+        {
+            ChangeNewsMembership(false, false);
+        }
+
+        public void RemoveChannelFromChats()
+        {
+            ChangeNewsMembership(true, false);
+        }
+
+        // Leaving keeps the chat open: the footer goes back to Add to News.
+        public void RemoveChannelFromNews()
+        {
+            ChangeNewsMembership(false, true);
+        }
+
+        private async void ChangeNewsMembership(bool hidden, bool leave)
+        {
+            var chat = _chat;
+            if (chat == null || _changingNewsMembership)
+            {
+                return;
+            }
+
+            _changingNewsMembership = true;
+            UpdateFooter();
+
+            Function request = leave
+                ? new LeaveChat(chat.Id)
+                : new ToggleChatIsHiddenFromChatLists(chat.Id, hidden);
+
+            var response = await ClientService.SendAsync(request);
+
+            _changingNewsMembership = false;
+
+            if (_chat?.Id == chat.Id)
+            {
+                UpdateFooter();
+            }
+
+            if (response is Error error)
+            {
+                ShowToast(error);
+                return;
+            }
+
+            var text = leave
+                ? Strings.ChannelRemovedFromNewsBulletin
+                : hidden
+                ? Strings.ChannelRemovedFromChatsBulletin
+                : Strings.ChannelAddedToChatsBulletin;
+
+            ShowToast(string.Format(text, chat.Title), leave || hidden ? ToastPopupIcon.FolderOut : ToastPopupIcon.FolderIn);
+        }
+
+        public void ToggleChannelNotify()
+        {
+            var chat = _chat;
+            if (chat == null)
+            {
+                return;
+            }
+
+            var muted = ClientService.Notifications.IsMuted(chat);
+
+            // No XamlRoot: the toast below is this menu's own.
+            _notificationsService.SetMuteFor(chat, muted ? 0 : 632053052, null);
+
+            ShowToast(string.Format(muted ? Strings.ChannelNotifyBulletin : Strings.ChannelDoNotNotifyBulletin, chat.Title), muted ? ToastPopupIcon.Unmute : ToastPopupIcon.Mute);
+        }
+
+        public void ToggleChannelArchive()
+        {
+            var chat = _chat;
+            if (chat == null)
+            {
+                return;
+            }
+
+            var archived = IsChannelArchived;
+            ClientService.Send(new AddChatToList(chat.Id, archived ? new ChatListMain() : new ChatListArchive()));
+
+            ShowToast(string.Format(archived ? Strings.ChannelUnarchivedBulletin : Strings.ChannelArchivedBulletin, chat.Title), archived ? ToastPopupIcon.Info : ToastPopupIcon.Archived);
+        }
+
+        #endregion
+
         public async void Action()
         {
             var chat = _chat;
@@ -613,7 +774,10 @@ namespace Telegram.ViewModels
                     }
                     break;
                 case ChatFooterAction.Join:
-                    JoinChannel();
+                    JoinChannel(false);
+                    break;
+                case ChatFooterAction.JoinForNews:
+                    JoinChannel(true);
                     break;
                 case ChatFooterAction.Boost:
                     if (ClientService.TryGetSupergroupFull(chat, out SupergroupFullInfo fullInfo))

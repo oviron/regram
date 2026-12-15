@@ -48,21 +48,8 @@ namespace Telegram.Views.Popups
             scope.Names.Add(name);
             Label.InputScope = scope;
 
-            if (suggestedPostInfo?.Price is SuggestedPostPriceStar priceStar)
-            {
-                Navigation.SelectedIndex = 0;
-                Label.Text = Formatter.FormatInt(priceStar.StarCount);
-            }
-            else if (suggestedPostInfo?.Price is SuggestedPostPriceGram priceGram)
-            {
-                Navigation.SelectedIndex = 1;
-                Label.Text = Formatter.FormatDouble(priceGram.GramCentCount / 100d);
-            }
-            else
-            {
-                Navigation.SelectedIndex = 0;
-                Label.Text = Formatter.FormatInt(0);
-            }
+            var priceStar = suggestedPostInfo?.Price as SuggestedPostPriceStar;
+            Label.Text = Formatter.FormatInt(priceStar?.StarCount ?? 0);
 
             Label.Focus(FocusState.Keyboard);
             Label.SelectionStart = Label.Text.Length;
@@ -73,7 +60,10 @@ namespace Telegram.Views.Popups
                 SendDate.Content = Telegram.Converters.Formatter.DateAt(suggestedPostInfo.SendDate);
             }
 
-            SuggestedPostInfo = suggestedPostInfo;
+            // Suggested posts can no longer be paid in Grams, so a Gram price is dropped rather than carried over.
+            SuggestedPostInfo = suggestedPostInfo == null || suggestedPostInfo.Price is SuggestedPostPriceStar
+                ? suggestedPostInfo
+                : new InputSuggestedPostInfo(null, suggestedPostInfo.SendDate);
         }
 
         public InputSuggestedPostInfo SuggestedPostInfo { get; private set; }
@@ -118,7 +108,7 @@ namespace Telegram.Views.Popups
 
         private void OnBeforeTextChanging(TextBox sender, TextBoxBeforeTextChangingEventArgs args)
         {
-            var newValue = ParseInt(args.NewText);
+            var newValue = (Formatter as INumberParser)?.ParseInt(args.NewText);
             if (newValue >= Minimum && newValue <= Maximum)
             {
                 OnValueChanged(newValue.Value);
@@ -137,38 +127,6 @@ namespace Telegram.Views.Popups
             }
         }
 
-        private long? ParseInt(string newValue)
-        {
-            var parser = Formatter as INumberParser;
-
-            if (Navigation.SelectedIndex == 1)
-            {
-                var value = parser?.ParseDouble(newValue);
-                if (value.HasValue)
-                {
-                    var cent = value * 100;
-                    if (cent > 0 && cent < 1)
-                    {
-                        return null;
-                    }
-
-                    var rounded = (long)cent;
-                    if (rounded != cent)
-                    {
-                        return null;
-                    }
-
-                    return rounded;
-                }
-            }
-            else
-            {
-                return parser?.ParseInt(newValue);
-            }
-
-            return null;
-        }
-
         private void InvalidateToMaximum()
         {
             var selectionStart = Label.SelectionStart;
@@ -181,28 +139,14 @@ namespace Telegram.Views.Popups
 
         private void OnValueChanged(long value)
         {
-            if (Navigation.SelectedIndex == 1)
-            {
-                var xtr = value / 1000000d;
-                var usd = xtr * _clientService.Options.MillionGramToUsdRate;
+            var xtr = value / 1000d;
+            var usd = xtr * _clientService.Options.ThousandStarToUsdRate;
 
-                SuggestedPostInfo = new InputSuggestedPostInfo(value > 0 ? new SuggestedPostPriceGram(value) : null, SuggestedPostInfo?.SendDate ?? 0);
-                Price.Text = "~" + Telegram.Converters.Formatter.FormatAmount((long)usd, "USD");
+            SuggestedPostInfo = new InputSuggestedPostInfo(value > 0 ? new SuggestedPostPriceStar(value) : null, SuggestedPostInfo?.SendDate ?? 0);
+            Price.Text = "~" + Telegram.Converters.Formatter.FormatAmount((long)usd, "USD");
 
-                IsPrimaryButtonEnabled = value == 0 || (value >= _clientService.Options.SuggestedPostGramCentCountMin && value <= _clientService.Options.SuggestedPostGramCentCountMax);
-                PrimaryButtonText = string.Format(Strings.PostSuggestionsOfferTON, (value / 100d).ToString("0.##"));
-            }
-            else
-            {
-                var xtr = value / 1000d;
-                var usd = xtr * _clientService.Options.ThousandStarToUsdRate;
-
-                SuggestedPostInfo = new InputSuggestedPostInfo(value > 0 ? new SuggestedPostPriceStar(value) : null, SuggestedPostInfo?.SendDate ?? 0);
-                Price.Text = "~" + Telegram.Converters.Formatter.FormatAmount((long)usd, "USD");
-
-                IsPrimaryButtonEnabled = value == 0 || (value >= _clientService.Options.SuggestedPostStarCountMin && value <= _clientService.Options.SuggestedPostStarCountMax);
-                PrimaryButtonText = string.Format(Strings.PostSuggestionsOfferStars.ReplaceStar(Icons.Premium), value);
-            }
+            IsPrimaryButtonEnabled = value == 0 || (value >= _clientService.Options.SuggestedPostStarCountMin && value <= _clientService.Options.SuggestedPostStarCountMax);
+            PrimaryButtonText = string.Format(Strings.PostSuggestionsOfferStars.ReplaceStar(Icons.Premium), value);
         }
 
         private void Label_KeyDown(object sender, KeyRoutedEventArgs e)
@@ -218,38 +162,6 @@ namespace Telegram.Views.Popups
         private void Label_TextChanged(object sender, TextChangedEventArgs e)
         {
             //IsPrimaryButtonEnabled = Label.Text.Length >= MinLength;
-        }
-
-        private void Navigation_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            HeaderText.Text = Navigation.SelectedIndex switch
-            {
-                1 => Strings.PostSuggestionsOfferTitlePriceTON,
-                _ => Strings.PostSuggestionsOfferTitlePriceStars
-            };
-
-            FooterText.Text = Navigation.SelectedIndex switch
-            {
-                1 => Strings.PostSuggestionsOfferSubtitleTON,
-                _ => Strings.PostSuggestionsOfferSubtitleStars
-            };
-
-            StarCount.Visibility = Navigation.SelectedIndex == 0
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-
-            TonCount.Visibility = Navigation.SelectedIndex == 1
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-
-            Label.Text = Navigation.SelectedIndex switch
-            {
-                1 => Formatter.FormatDouble(0),
-                _ => Formatter.FormatInt(0)
-            };
-
-            Label.Focus(FocusState.Keyboard);
-            Label.SelectAll();
         }
 
         private async void SendDate_Click(object sender, RoutedEventArgs e)

@@ -1,0 +1,145 @@
+﻿<controls:ModalPopup x:Class="Telegram.Views.Popups.CommunityRequestsPopup"
+                     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                     xmlns:controls="using:Telegram.Controls"
+                     mc:Ignorable="d"
+                     PrimaryButtonText="{x:Bind ConvertPrimaryButtonText(ViewModel.TotalCount), Mode=OneWay}"
+                     PrimaryButtonClick="OnPrimaryButtonClick"
+                     SecondaryButtonText="{x:Bind ConvertSecondaryButtonText(ViewModel.TotalCount), Mode=OneWay}"
+                     SecondaryButtonClick="OnSecondaryButtonClick"
+                     IsDismissButtonVisible="True"
+                     VerticalContentAlignment="Stretch"
+                     Padding="0,24,0,0">
+
+    <Grid>
+        <ListView x:Name="ScrollingHost"
+                  ItemsSource="{x:Bind ViewModel.Items}"
+                  ItemClick="OnItemClick"
+                  IsItemClickEnabled="True"
+                  SelectionMode="None"
+                  ContainerContentChanging="OnContainerContentChanging"
+                  Padding="12,0,12,24">
+            <ListView.Header>
+                <StackPanel Visibility="{x:Bind ConvertHeaderVisibility(ViewModel.TotalCount), Mode=OneWay}"
+                            Margin="12,0,12,4">
+                    <controls:SettingsFooter Text="{x:Bind ConvertInfo(ViewModel.Community), Mode=OneWay}"
+                                             IsLink="True"
+                                             Click="OnSettingsClick"
+                                             Margin="0" />
+                    <TextBlock Text="{x:Bind ConvertHeader(ViewModel.TotalCount), Mode=OneWay}"
+                               Style="{StaticResource BaseTextBlockStyle}"
+                               Margin="0,16,0,4" />
+                </StackPanel>
+            </ListView.Header>
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <Grid Margin="12,6,12,18">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <Grid VerticalAlignment="Top"
+                              Margin="0,0,12,0">
+                            <controls:ProfilePicture Size="36"
+                                                     AutomationProperties.AccessibilityView="Raw" />
+                            <Border Background="{ThemeResource ContentDialogTopOverlaySolid}"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Top"
+                                    CornerRadius="10"
+                                    Padding="2"
+                                    Margin="0,-2,-6,0">
+                                <controls:ProfilePicture Size="16"
+                                                         AutomationProperties.AccessibilityView="Raw" />
+                            </Border>
+                        </Grid>
+
+                        <!-- A grid of its own: rows spanned by the picture take their share of its
+                             height before the title is measured, and come out taller than it. -->
+                        <Grid VerticalAlignment="Center"
+                              Grid.Column="1">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <HyperlinkButton Click="Sender_Click"
+                                             Style="{StaticResource EmptyHyperlinkButtonStyle}"
+                                             HorizontalAlignment="Left">
+                                <TextBlock Style="{StaticResource InfoCaptionTextBlockStyle}"
+                                           TextTrimming="CharacterEllipsis"
+                                           TextWrapping="NoWrap">
+                                    <Run /><Run Foreground="{ThemeResource SystemControlForegroundAccentBrush}" /><Run />
+                                </TextBlock>
+                            </HyperlinkButton>
+                            <TextBlock Style="{StaticResource InfoCaptionTextBlockStyle}"
+                                       TextWrapping="NoWrap"
+                                       AutomationProperties.AccessibilityView="Raw"
+                                       Margin="8,0,0,0"
+                                       Grid.Column="1" />
+                            <TextBlock TextWrapping="NoWrap"
+                                       TextTrimming="CharacterEllipsis"
+                                       AutomationProperties.AccessibilityView="Raw"
+                                       Grid.ColumnSpan="2"
+                                       Grid.Row="1" />
+                        </Grid>
+
+                        <StackPanel Orientation="Horizontal"
+                                    Margin="0,4,0,0"
+                                    Grid.Column="1"
+                                    Grid.Row="1">
+                            <TextBlock Text="&#xE9A6;"
+                                       FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       FontSize="16"
+                                       AutomationProperties.AccessibilityView="Raw"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,4,0" />
+                            <TextBlock Text="{CustomResource CommunityPendingRequestOnlyVisibleToMembers}"
+                                       Style="{StaticResource InfoCaptionTextBlockStyle}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal"
+                                    Margin="0,8,0,0"
+                                    Grid.Column="1"
+                                    Grid.Row="2">
+                            <Button Click="Add_Click"
+                                    Content="{CustomResource Add}"
+                                    Style="{StaticResource AccentButtonStyle}" />
+                            <Button Click="Decline_Click"
+                                    Content="{CustomResource Decline}"
+                                    Style="{StaticResource AccentTextButtonStyle}" />
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+
+        <controls:ScrollViewerScrim ScrollingHost="{x:Bind ScrollingHost}"
+                                    Background="{ThemeResource ContentDialogTopOverlaySolid}"
+                                    BottomInset="0" />
+
+        <StackPanel x:Name="EmptyState"
+                    x:Load="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
+                    VerticalAlignment="Center"
+                    Margin="24,24,24,48">
+            <TextBlock Text="{CustomResource NoCommunityJoinRequests}"
+                       Style="{StaticResource PopupTextBlockStyle}"
+                       TextAlignment="Center"
+                       Margin="0,0,0,8" />
+            <TextBlock Text="{CustomResource NoCommunityJoinRequestsDescription}"
+                       Style="{StaticResource BodyTextBlockStyle}"
+                       TextAlignment="Center" />
+        </StackPanel>
+    </Grid>
+</controls:ModalPopup>

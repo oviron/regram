@@ -145,6 +145,18 @@ namespace Telegram.Navigation
         {
         }
 
+        /// <summary>
+        /// A transition between this page and <paramref name="other"/> to play instead of the frame's own
+        /// motion, or null for that motion. Asked of the page entering going forward, and of the page
+        /// leaving going back, with both pages already in the tree.
+        /// </summary>
+        protected virtual ConnectedTransition CreateConnectedTransition(NavigationPage other, bool entering)
+        {
+            return null;
+        }
+
+        internal ConnectedTransition RaiseCreateConnectedTransition(NavigationPage other, bool entering) => CreateConnectedTransition(other, entering);
+
         internal void RaiseNavigatingFrom(NavigatingEventArgs e) => OnNavigatingFrom(e);
 
         internal void RaiseNavigatedFrom(NavigatedEventArgs e) => OnNavigatedFrom(e);

@@ -298,6 +298,9 @@ namespace winrt::Telegram::Native::implementation
         uint8_t* dst_data;
 
         struct SwsContext* sws_ctx = nullptr;
+        int sws_width = 0;
+        int sws_height = 0;
+        int sws_format = AV_PIX_FMT_NONE;
 
         AVIOContext* ioContext = nullptr;
         unsigned char* ioBuffer = nullptr;

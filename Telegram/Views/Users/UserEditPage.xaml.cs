@@ -45,6 +45,12 @@ namespace Telegram.Views.Users
                 FindName(nameof(UsernamePanel));
                 FindName(nameof(BotPanel));
 
+                if (fullInfo != null)
+                {
+                    FindName(nameof(CommunityPanel));
+                    CommunityPanel.UpdateCommunity(ViewModel.ClientService, new ChatTypePrivate(user.Id), fullInfo.CommunityId);
+                }
+
                 if (fullInfo?.BotInfo?.VerificationParameters != null)
                 {
                     FindName(nameof(BotPanel2));
@@ -76,7 +82,6 @@ namespace Telegram.Views.Users
 
                     EmojiPanel.DataContext = EmojiDrawerViewModel.Create(ViewModel.Session);
                     NoteField.AllowedEntities = FormattedTextEntity.Bold | FormattedTextEntity.Italic | FormattedTextEntity.Underline | FormattedTextEntity.Strikethrough | FormattedTextEntity.Spoiler | FormattedTextEntity.CustomEmoji;
-                    NoteField.CustomEmoji = CustomEmoji;
                     NoteField.MaxLength = (int)ViewModel.ClientService.Options.UserNoteTextLengthMax;
                 }
 

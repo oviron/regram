@@ -25,31 +25,18 @@ namespace Telegram.Controls.Chats
 {
     public sealed partial class ChatTextFlyout : GridEx
     {
-        private readonly FormattedTextBox _textBox;
         private readonly IAutocompleteTarget _target;
 
         private readonly ZoomableListHandler _zoomer;
         private readonly AnimatedListHandler _handler;
 
-        public ViewModelBase ViewModel => _textBox?.DataContext as ViewModelBase;
+        private IClientService ClientService => _target.ClientService;
 
-        private IClientService ClientService => _target != null ? _target.ClientService : ViewModel?.ClientService;
-
-        public ChatTextFlyout(FormattedTextBox textBox, AutocompleteCollection itemsSource)
-            : this(itemsSource)
-        {
-            _textBox = textBox;
-        }
-
-        /// <summary>For an editor that is not RichEdit: a picked item is handed to <paramref name="target"/>.</summary>
+        /// <summary>A picked item is handed to <paramref name="target"/>.</summary>
         public ChatTextFlyout(IAutocompleteTarget target, AutocompleteCollection itemsSource)
-            : this(itemsSource)
         {
             _target = target;
-        }
 
-        private ChatTextFlyout(AutocompleteCollection itemsSource)
-        {
             InitializeComponent();
 
             // TODO: this might need to change depending on context
@@ -206,64 +193,11 @@ namespace Telegram.Controls.Chats
 
         private void OnItemClick(object sender, ItemClickEventArgs e)
         {
-            if (_target != null)
-            {
-                _target.Accept(e.ClickedItem);
-                return;
-            }
-
-            var selection = _textBox.Document.Selection.GetClone();
-            var entity = AutocompleteEntityFinder.Search(selection, out string result, out int index);
-
-            void InsertText(string insert)
-            {
-                var range = _textBox.Document.GetRange(index, _textBox.Document.Selection.StartPosition);
-                range.SetText(TextSetOptions.None, insert);
-
-                _textBox.Document.Selection.StartPosition = index + insert.Length;
-            }
-
-            if (_textBox is ChatTextBox chatTextBox)
-            {
-                chatTextBox.HideEmoji();
-            }
-
-            if (e.ClickedItem is EmojiData emoji)
-            {
-                ViewModel.Settings.RecentEmoji.AddRecentEmoji(emoji);
-                InsertText($"{emoji.Value}");
-            }
-            else if (e.ClickedItem is Sticker sticker && sticker.FullType is StickerFullTypeCustomEmoji customEmoji)
-            {
-                ViewModel.Settings.RecentEmoji.AddRecentEmoji(sticker.Emoji, customEmoji.CustomEmojiId);
-
-                var range = _textBox.Document.GetRange(index, _textBox.Document.Selection.StartPosition);
-
-                _textBox.InsertEmoji(range, sticker.Emoji, customEmoji.CustomEmojiId);
-                _textBox.Document.Selection.StartPosition = range.EndPosition + 1;
-
-                var precedingRange = _textBox.Document.GetRange(index, index);
-                var offset = index;
-
-                // Let's see if the current emoji is preceded by the same emoji and replace all the occurrences
-                while (AutocompleteEntityFinder.TrySearch(precedingRange, out AutocompleteEntity precedingEntity, out string precedingResult, out int precedingIndex))
-                {
-                    if (precedingEntity != entity || precedingResult != result)
-                    {
-                        break;
-                    }
-
-                    precedingRange = _textBox.Document.GetRange(precedingIndex, offset);
-                    _textBox.InsertEmoji(precedingRange, sticker.Emoji, customEmoji.CustomEmojiId);
-
-                    precedingRange = _textBox.Document.GetRange(precedingIndex, precedingIndex);
-                    offset = precedingIndex;
-                }
-            }
+            _target.Accept(e.ClickedItem);
         }
     }
 
-    /// <summary>Where <see cref="ChatTextFlyout"/> puts what is picked, when that is not a RichEdit box.</summary>
+    /// <summary>Where <see cref="ChatTextFlyout"/> puts what is picked.</summary>
     public interface IAutocompleteTarget
     {
         IClientService ClientService { get; }

@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using Telegram.Controls;
 using Telegram.Navigation;
@@ -211,7 +212,16 @@ namespace Telegram.Common
             //var weak = new WeakReference(callback);
             void handler(object sender, object e)
             {
-                CompositionTarget.Rendering -= handler;
+                try
+                {
+                    CompositionTarget.Rendering -= handler;
+                }
+                catch (LockRecursionException)
+                {
+                    // A frame pumped while the runtime waits inside an add or remove of its own, on
+                    // this thread. Still subscribed, so the next frame tries again.
+                    return;
+                }
 
                 //if (weak.Target is Action callback)
                 {
@@ -267,7 +277,14 @@ namespace Telegram.Common
             //var weak = new WeakReference(callback);
             void handler(object sender, object e)
             {
-                CompositionTarget.Rendered -= handler;
+                try
+                {
+                    CompositionTarget.Rendered -= handler;
+                }
+                catch (LockRecursionException)
+                {
+                    return;
+                }
 
                 //if (weak.Target is Action callback)
                 {

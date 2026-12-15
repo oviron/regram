@@ -35,6 +35,7 @@ namespace Telegram.ViewModels.Authorization
             if (ClientService.AuthorizationState is AuthorizationStateWaitPassword waitPassword)
             {
                 IsLoading = false;
+                IsPasswordWrong = false;
 
                 _parameters = waitPassword;
                 PasswordHint = waitPassword.PasswordHint;
@@ -60,7 +61,20 @@ namespace Telegram.ViewModels.Authorization
         public string Password
         {
             get => _password;
-            set => Set(ref _password, value);
+            set
+            {
+                if (Set(ref _password, value))
+                {
+                    IsPasswordWrong = false;
+                }
+            }
+        }
+
+        private bool _isPasswordWrong;
+        public bool IsPasswordWrong
+        {
+            get => _isPasswordWrong;
+            set => Set(ref _isPasswordWrong, value);
         }
 
         private bool _isResettable;
@@ -89,8 +103,9 @@ namespace Telegram.ViewModels.Authorization
 
                 if (error.MessageEquals(ErrorType.PASSWORD_HASH_INVALID) || error.Message == "SRP_PASSWORD_CHANGED")
                 {
-                    Password = string.Empty;
-                    RaisePropertyChanged("PASSWORD_INVALID");
+                    // The attempt stays selected, so it can be revealed and checked or typed over.
+                    IsPasswordWrong = true;
+                    RaisePropertyChanged("PASSWORD_WRONG");
                 }
                 else if (error.IsFloodWait(out int retryAfter))
                 {

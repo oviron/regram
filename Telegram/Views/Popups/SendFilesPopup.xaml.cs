@@ -339,8 +339,8 @@ namespace Telegram.Views.Popups
             SendHighQuality = AppSettings.SendLargePhotos;
 
             EmojiPanel.DataContext = EmojiDrawerViewModel.Create(viewModel.Session);
-            CaptionInput.CustomEmoji = CustomEmoji;
-            CaptionInput.ViewModel = viewModel;
+            CaptionInput.ClientService = viewModel.ClientService;
+            CaptionInput.ChatId = viewModel.Chat?.Id ?? 0;
 
             if (viewModel.ClientService.TryGetUserFull(viewModel.Chat, out UserFullInfo userFull))
             {
@@ -468,6 +468,8 @@ namespace Telegram.Views.Popups
                 }
 
                 photo.Source = ProfilePictureSource.User(ViewModel.ClientService, user);
+
+                AutomationProperties.SetName(args.ItemContainer, name.Text + username.Text);
             }
             else if (args.Item is Sticker sticker)
             {
@@ -862,7 +864,7 @@ namespace Telegram.Views.Popups
             var deferral = e.GetDeferral();
             await Task.Yield();
 
-            var package = e.DataView;
+            var package = MessageHelper.GetDataView(e);
             deferral.Complete();
 
             await HandlePackageAsync(package);
@@ -1552,6 +1554,18 @@ namespace Telegram.Views.Popups
             CharacterReceived += OnCharacterReceived;
             PreviewKeyDown += OnPreviewKeyDown;
 
+            if (_window != null)
+            {
+                _window.AcceleratorKeyActivated -= OnAcceleratorKeyActivated;
+            }
+
+            _window = WindowContext.ForXamlRoot(this);
+
+            if (_window != null)
+            {
+                _window.AcceleratorKeyActivated += OnAcceleratorKeyActivated;
+            }
+
             // Loaded again on every re-parenting, as Unloaded is, so the controller goes with it.
             _caption?.Detach();
             _caption = new CaptionController(CaptionInput, CaptionInput, this, ViewModel)
@@ -1569,6 +1583,12 @@ namespace Telegram.Views.Popups
         {
             CharacterReceived -= OnCharacterReceived;
             PreviewKeyDown -= OnPreviewKeyDown;
+
+            if (_window != null)
+            {
+                _window.AcceleratorKeyActivated -= OnAcceleratorKeyActivated;
+                _window = null;
+            }
 
             _caption?.Detach();
             _caption = null;
@@ -1596,7 +1616,7 @@ namespace Telegram.Views.Popups
             }
 
             var focused = FocusManagerEx.TryGetFocusedElement(XamlRoot);
-            if (focused is TextBox or RichEditBox or RichEditorView or Button or MenuFlyoutItem)
+            if (focused is TextBox or RichEditorView or Button or MenuFlyoutItem)
             {
                 return;
             }
@@ -1605,9 +1625,41 @@ namespace Telegram.Views.Popups
             args.Handled = true;
         }
 
+        private WindowContext _window;
+
+        // Ahead of the shortcut table: Ctrl+F there is Search, which would open behind the popup.
+        private void OnAcceleratorKeyActivated(object sender, AcceleratorKeyActivatedEventArgs args)
+        {
+            if (args.Key is not VirtualKey.P and not VirtualKey.F
+                || WindowContext.KeyModifiers() != VirtualKeyModifiers.Control
+                || StarCount > 0
+                || !_documentAllowed
+                || !IsMediaAllowed
+                || !IsTopmostPopup())
+            {
+                return;
+            }
+
+            ToggleIsFilesSelected(args.Key == VirtualKey.F);
+            args.Handled = true;
+        }
+
+        private bool IsTopmostPopup()
+        {
+            foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot))
+            {
+                if (popup.Child is ModalPopup modal)
+                {
+                    return modal == this;
+                }
+            }
+
+            return false;
+        }
+
         private void OnCharacterReceived(UIElement sender, CharacterReceivedRoutedEventArgs args)
         {
-            if (args.OriginalSource is TextBox or RichEditBox or RichEditorView or Button or MenuFlyoutItem)
+            if (args.OriginalSource is TextBox or RichEditorView or Button or MenuFlyoutItem)
             {
                 return;
             }

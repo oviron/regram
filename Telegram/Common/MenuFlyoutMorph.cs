@@ -681,6 +681,7 @@ namespace Telegram.Common
                 _body = body;
                 _bodyVisual = ElementCompositionPreview.GetElementVisual(body);
                 _bodyOpacity = _bodyVisual.Opacity;
+                _bodyScale = _bodyVisual.Scale;
 
                 GetAlignment(_placement, out _horizontal, out _vertical, out _growth);
 
@@ -780,6 +781,17 @@ namespace Telegram.Common
 
                 if (_released || _closing)
                 {
+                    return;
+                }
+
+                // The screen can leave the presenter less room than the strip alone takes: there is
+                // no menu to grow then, so it shows as it is.
+                if ((_growth == Axis.Vertical ? _body.ActualHeight : _body.ActualWidth) < _strip + _room)
+                {
+                    _presenter.Padding = _padding;
+                    _presenter.MaxWidth = _maxWidth;
+                    _presenter.MaxHeight = _maxHeight;
+                    _bodyVisual.Opacity = _bodyOpacity;
                     return;
                 }
 
