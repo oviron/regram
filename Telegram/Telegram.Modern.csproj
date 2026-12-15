@@ -175,7 +175,7 @@
   <ItemGroup>
     <!-- The .resw under Strings\ need no PRIResource items: with the MSIX tooling on, the SDK
          globs them itself, and listing them as well is NETSDK1022. -->
-    <AppxManifest Include="$(ModernAppxManifest)" />
+    <AppxManifest Include="$(ModernAppxManifest)" /> <!-- // Regram: keep the patched manifest for Debug and Release. -->
   </ItemGroup>
 
   <!--
@@ -213,7 +213,6 @@
     <Content Include="..\Libraries\MicroTeX\res\fonts\**\*.ttf" Link="res\fonts\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- The widget sandbox's bundles, which WidgetView.LoadResources reads. -->
     <Content Include="..\Libraries\widget-sandbox\packages\desktop\WidgetJS\**\*.*" Link="WidgetJS\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <AppxManifest Remove="obj\modern\Package.Alternative.appxmanifest" />
     <None Include="Assets\i420.hlsl" />
   </ItemGroup>
 

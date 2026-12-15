@@ -303,6 +303,7 @@ namespace Telegram.Tau.Themes
             // way out it would keep the OLED colours for a later switch that does not rewrite it.
             _ = WindowContext.ForEachAsync(window =>
             {
+                SyncFluentSurfaces(IsEnabled);
                 window.Theme.Update(ElementTheme.Dark);
                 window.ReapplyChatTheme();
             });
@@ -320,6 +321,32 @@ namespace Telegram.Tau.Themes
         #endregion
 
         #region Hooks
+
+        // The Fluent dictionary is merged alongside Theme. Its page and panel aliases share
+        // these three brushes, so updating them in place also repaints existing controls.
+        private static void SyncFluentSurfaces(bool oled)
+        {
+            foreach (var dictionary in Application.Current.Resources.MergedDictionaries)
+            {
+                if (dictionary.Source is { IsAbsoluteUri: true } source
+                    && source.AbsolutePath.Equals("/Tau/Themes/TauFluentTheme.xaml", StringComparison.OrdinalIgnoreCase)
+                    && dictionary.ThemeDictionaries["Dark"] is ResourceDictionary dark)
+                {
+                    SetSurface(dark, "TauShellBackground", oled);
+                    SetSurface(dark, "TauChatListBackground", oled);
+                    SetSurface(dark, "TauChatCanvasBackground", oled);
+                    return;
+                }
+            }
+        }
+
+        private static void SetSurface(ResourceDictionary dark, string name, bool oled)
+        {
+            if (dark[name + "Brush"] is SolidColorBrush brush)
+            {
+                brush.Color = oled ? ToColor(Background) : (Color)dark[name + "Color"];
+            }
+        }
 
         /// <summary>Recolours the dark dictionary Theme has just written. A no-op otherwise.</summary>
         public static void Apply(TelegramTheme requested, ResourceDictionary target)
@@ -397,6 +424,8 @@ namespace Telegram.Tau.Themes
         {
             if (TauOledState.ShouldDisableBackdropAndWallpapers(TauSettings.Current))
             {
+                // At cold start Theme.Apply runs before App.xaml finishes merging our dictionary.
+                SyncFluentSurfaces(true);
                 Microsoft.UI.Xaml.Controls.BackdropMaterial.SetApplyToRootOrPageBackground(root, false);
                 root.Background = new SolidColorBrush(ToColor(Background));
                 Suppressed.AddOrUpdate(root, Marker);

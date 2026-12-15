@@ -1,0 +1,71 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+            <!-- Keep the original colors when OLED recolors the shared brushes in place. -->
+            <Color x:Key="TauShellBackgroundColor">#1A2028</Color>
+            <Color x:Key="TauChatListBackgroundColor">#212832</Color>
+            <Color x:Key="TauChatCanvasBackgroundColor">#171D24</Color>
+            <SolidColorBrush x:Key="TauShellBackgroundBrush" Color="{StaticResource TauShellBackgroundColor}" />
+            <SolidColorBrush x:Key="TauChatListBackgroundBrush" Color="{StaticResource TauChatListBackgroundColor}" />
+            <SolidColorBrush x:Key="TauChatCanvasBackgroundBrush" Color="{StaticResource TauChatCanvasBackgroundColor}" />
+            <SolidColorBrush x:Key="TauCardBorderBrush" Color="#1FFFFFFF" />
+
+            <StaticResource x:Key="ApplicationPageBackgroundThemeBrush" ResourceKey="TauShellBackgroundBrush" />
+            <StaticResource x:Key="SolidBackgroundFillColorBaseBrush" ResourceKey="TauShellBackgroundBrush" />
+            <StaticResource x:Key="SolidBackgroundFillColorBaseAltBrush" ResourceKey="TauShellBackgroundBrush" />
+            <StaticResource x:Key="PageBackgroundDarkBrush" ResourceKey="TauShellBackgroundBrush" />
+            <StaticResource x:Key="PageHeaderBackgroundBrush" ResourceKey="TauChatListBackgroundBrush" />
+            <StaticResource x:Key="PageSubHeaderBackgroundBrush" ResourceKey="TauChatListBackgroundBrush" />
+            <StaticResource x:Key="LayerOnMicaBaseAltFillColorDefaultBrush" ResourceKey="TauChatListBackgroundBrush" />
+            <StaticResource x:Key="ChatPageBackgroundBrush" ResourceKey="TauChatCanvasBackgroundBrush" />
+
+            <SolidColorBrush x:Key="TauOutgoingBubbleBrush" Color="#2B5B9E" />
+            <SolidColorBrush x:Key="TauIncomingBubbleBrush" Color="#232B36" />
+            <SolidColorBrush x:Key="TauAccentBrush" Color="#4C8AD9" />
+            <SolidColorBrush x:Key="TauGhostPillInactiveBrush" Color="#28313D" />
+            <SolidColorBrush x:Key="TauGhostPillActiveBrush" Color="#334C8AD9" />
+            <StaticResource x:Key="TauGhostPillActiveBorderBrush" ResourceKey="TauAccentBrush" />
+            <SolidColorBrush x:Key="TauBadgeBackgroundBrush" Color="#330B1420" />
+            <SolidColorBrush x:Key="TauBadgeBorderBrush" Color="#33FFFFFF" />
+            <SolidColorBrush x:Key="TauBadgeForegroundBrush" Color="#DFEBFA" />
+        </ResourceDictionary>
+
+        <!-- Let the existing light theme supply the page and panel resources. -->
+        <ResourceDictionary x:Key="Light">
+            <StaticResource x:Key="TauShellBackgroundBrush" ResourceKey="SolidBackgroundFillColorBaseAltBrush" />
+            <StaticResource x:Key="TauChatListBackgroundBrush" ResourceKey="ApplicationPageBackgroundThemeBrush" />
+            <StaticResource x:Key="TauChatCanvasBackgroundBrush" ResourceKey="ChatPageBackgroundBrush" />
+            <StaticResource x:Key="TauCardBorderBrush" ResourceKey="CardStrokeColorDefaultBrush" />
+            <SolidColorBrush x:Key="TauOutgoingBubbleBrush" Color="#F0FDDF" />
+            <StaticResource x:Key="TauIncomingBubbleBrush" ResourceKey="MessageBackgroundBrush" />
+            <StaticResource x:Key="TauAccentBrush" ResourceKey="AccentFillColorDefaultBrush" />
+            <StaticResource x:Key="TauGhostPillInactiveBrush" ResourceKey="ControlFillColorSecondaryBrush" />
+            <SolidColorBrush x:Key="TauGhostPillActiveBrush" Color="#1A4C8AD9" />
+            <StaticResource x:Key="TauGhostPillActiveBorderBrush" ResourceKey="TauAccentBrush" />
+            <StaticResource x:Key="TauBadgeBackgroundBrush" ResourceKey="ControlFillColorTertiaryBrush" />
+            <StaticResource x:Key="TauBadgeBorderBrush" ResourceKey="ControlStrokeColorDefaultBrush" />
+            <StaticResource x:Key="TauBadgeForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="HighContrast">
+            <SolidColorBrush x:Key="TauShellBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="TauCardBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TauAccentBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <StaticResource x:Key="TauChatListBackgroundBrush" ResourceKey="TauShellBackgroundBrush" />
+            <StaticResource x:Key="TauChatCanvasBackgroundBrush" ResourceKey="TauShellBackgroundBrush" />
+            <StaticResource x:Key="TauOutgoingBubbleBrush" ResourceKey="TauShellBackgroundBrush" />
+            <StaticResource x:Key="TauIncomingBubbleBrush" ResourceKey="TauShellBackgroundBrush" />
+            <StaticResource x:Key="TauGhostPillInactiveBrush" ResourceKey="TauShellBackgroundBrush" />
+            <StaticResource x:Key="TauGhostPillActiveBrush" ResourceKey="TauShellBackgroundBrush" />
+            <StaticResource x:Key="TauGhostPillActiveBorderBrush" ResourceKey="TauAccentBrush" />
+            <StaticResource x:Key="TauBadgeBackgroundBrush" ResourceKey="TauShellBackgroundBrush" />
+            <StaticResource x:Key="TauBadgeBorderBrush" ResourceKey="TauCardBorderBrush" />
+            <StaticResource x:Key="TauBadgeForegroundBrush" ResourceKey="TauCardBorderBrush" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <CornerRadius x:Key="TauCardCornerRadius">8</CornerRadius>
+    <Thickness x:Key="TauCardBorderThickness">1</Thickness>
+    <CornerRadius x:Key="TauBadgeCornerRadius">4</CornerRadius>
+</ResourceDictionary>
