@@ -121,6 +121,36 @@
   <data name="OledModeTitle" xml:space="preserve">
     <value>OLED Mode</value>
   </data>
+  <data name="SettingsUpdatesSection" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="CheckGitHubUpdatesTitle" xml:space="preserve">
+    <value>Check GitHub Releases for updates</value>
+  </data>
+  <data name="CheckUpdatesNow" xml:space="preserve">
+    <value>Check for updates now</value>
+  </data>
+  <data name="OpenUpdate" xml:space="preserve">
+    <value>Open update</value>
+  </data>
+  <data name="UpdateChecking" xml:space="preserve">
+    <value>Checking for updates…</value>
+  </data>
+  <data name="UpdateCurrent" xml:space="preserve">
+    <value>Regram is up to date.</value>
+  </data>
+  <data name="UpdateAvailableFormat" xml:space="preserve">
+    <value>Regram {0} is available.</value>
+  </data>
+  <data name="UpdateCheckFailed" xml:space="preserve">
+    <value>Couldn’t check for updates. Try again later.</value>
+  </data>
+  <data name="UpdateOpening" xml:space="preserve">
+    <value>Preparing the update…</value>
+  </data>
+  <data name="UpdateOpenFailed" xml:space="preserve">
+    <value>Couldn’t download, verify or open the update. Try again later.</value>
+  </data>
   <data name="ContentProtectionTitle" xml:space="preserve">
     <value>Bypass Content Protection</value>
   </data>

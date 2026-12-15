@@ -63,6 +63,7 @@ namespace Telegram.Tau.Core
         public bool ShowSecondsInMessageTime { get; init; }
         public bool HideStoriesInChatList { get; init; }
         public bool EnableExtendedAccountLimit { get; init; }
+        public bool CheckGitHubUpdates { get; init; } = true;
         public bool OledModeEnabled { get; init; }
         public string? OledPreviousThemeSnapshot { get; init; }
 
@@ -130,6 +131,7 @@ namespace Telegram.Tau.Core
         }
 
         public static bool DangerousFeaturesAllowed => Current.DangerousFeaturesAllowed;
+        public static bool CheckGitHubUpdates => Current.CheckGitHubUpdates;
         public static bool IsPendingConsent => Current.IsPendingConsent;
         public static bool CorruptSettingsDetected => Current.CorruptSettingsDetected;
         public static Exception? LastStorageError => Volatile.Read(ref _lastStorageError);

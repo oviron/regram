@@ -48,6 +48,24 @@
                               Style="{StaticResource SettingsCheckBoxStyle}" />
                 </controls:HeaderedControl>
 
+                <controls:HeaderedControl x:Name="UpdatesSection"
+                                          Footer="{x:Bind ViewModel.UpdateStatus, Mode=OneWay}">
+                    <CheckBox x:Name="GitHubUpdates"
+                              IsChecked="{x:Bind ViewModel.CheckGitHubUpdates, Mode=TwoWay}"
+                              Style="{StaticResource SettingsCheckBoxStyle}" />
+
+                    <controls:SettingsButton x:Name="CheckUpdates"
+                                             Click="{x:Bind ViewModel.CheckForUpdates}"
+                                             IsEnabled="{x:Bind ViewModel.UpdateActionsEnabled, Mode=OneWay}"
+                                             Glyph="&#xE981;" />
+
+                    <controls:SettingsButton x:Name="OpenUpdate"
+                                             Click="{x:Bind ViewModel.OpenUpdate}"
+                                             Visibility="{x:Bind ViewModel.OpenUpdateVisibility, Mode=OneWay}"
+                                             IsEnabled="{x:Bind ViewModel.UpdateActionsEnabled, Mode=OneWay}"
+                                             Glyph="&#xE118;" />
+                </controls:HeaderedControl>
+
                 <controls:HeaderedControl x:Name="DangerousSection"
                                           Visibility="{x:Bind ViewModel.DangerousVisibility, Mode=OneWay}">
                     <CheckBox x:Name="GhostMode"

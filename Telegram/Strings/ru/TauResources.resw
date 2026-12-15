@@ -121,6 +121,36 @@
   <data name="OledModeTitle" xml:space="preserve">
     <value>Режим OLED</value>
   </data>
+  <data name="SettingsUpdatesSection" xml:space="preserve">
+    <value>Обновления</value>
+  </data>
+  <data name="CheckGitHubUpdatesTitle" xml:space="preserve">
+    <value>Проверять обновления на GitHub</value>
+  </data>
+  <data name="CheckUpdatesNow" xml:space="preserve">
+    <value>Проверить обновления</value>
+  </data>
+  <data name="OpenUpdate" xml:space="preserve">
+    <value>Открыть обновление</value>
+  </data>
+  <data name="UpdateChecking" xml:space="preserve">
+    <value>Проверяем обновления…</value>
+  </data>
+  <data name="UpdateCurrent" xml:space="preserve">
+    <value>Установлена последняя версия Regram.</value>
+  </data>
+  <data name="UpdateAvailableFormat" xml:space="preserve">
+    <value>Доступна новая версия Regram {0}.</value>
+  </data>
+  <data name="UpdateCheckFailed" xml:space="preserve">
+    <value>Не удалось проверить обновления. Попробуйте позже.</value>
+  </data>
+  <data name="UpdateOpening" xml:space="preserve">
+    <value>Готовим обновление…</value>
+  </data>
+  <data name="UpdateOpenFailed" xml:space="preserve">
+    <value>Не удалось скачать, проверить или открыть обновление. Попробуйте позже.</value>
+  </data>
   <data name="ContentProtectionTitle" xml:space="preserve">
     <value>Обход защиты контента</value>
   </data>

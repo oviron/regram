@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Telegram.Navigation;
 using Telegram.Navigation.Services;
 using Telegram.Services;
+using Telegram.Services.Updates;
 using Telegram.Tau.Core;
 using Telegram.Tau.Themes;
 using Telegram.Views.Popups;
@@ -20,14 +21,19 @@ namespace Telegram.Tau.UI
 {
     public partial class SettingsRegramViewModel : ViewModelBase, IHandle
     {
-        public SettingsRegramViewModel(IClientService clientService, ISettingsService settingsService, IEventAggregator aggregator)
+        private readonly ICloudUpdateService _updates;
+
+        public SettingsRegramViewModel(IClientService clientService, ISettingsService settingsService, IEventAggregator aggregator,
+            ICloudUpdateService updates)
             : base(clientService, settingsService, aggregator)
         {
+            _updates = updates;
         }
 
         protected override Task OnNavigatedToAsync(object parameter, NavigationMode mode, NavigationState state)
         {
             Refresh();
+            if (_updates.NextUpdate != null) ShowUpdateStatus();
             return Task.CompletedTask;
         }
 
@@ -91,6 +97,73 @@ namespace Telegram.Tau.UI
                     : TauOledState.DisableOled(settings).Updated);
 
                 NightModeService.Current.Update(force: true);
+            }
+        }
+
+        public bool CheckGitHubUpdates
+        {
+            get => TauSettings.CheckGitHubUpdates;
+            set => Update(settings => settings with { CheckGitHubUpdates = value });
+        }
+
+        private bool _updateActionsEnabled = true;
+        public bool UpdateActionsEnabled
+        {
+            get => _updateActionsEnabled;
+            private set => Set(ref _updateActionsEnabled, value);
+        }
+
+        private string _updateStatus;
+        public string UpdateStatus
+        {
+            get => _updateStatus;
+            private set => Set(ref _updateStatus, value);
+        }
+
+        public Visibility OpenUpdateVisibility => _updates.NextUpdate != null ? Visibility.Visible : Visibility.Collapsed;
+
+        private void ShowUpdateStatus()
+        {
+            RaisePropertyChanged(nameof(OpenUpdateVisibility));
+            UpdateStatus = _updates.NextUpdate is { } update
+                ? TauStrings.Format("UpdateAvailableFormat", (_updates as TauGitHubUpdateService)?.ReleaseTag ?? update.Version.ToString())
+                : TauStrings.Get("UpdateCurrent");
+        }
+
+        public async void CheckForUpdates()
+        {
+            if (!UpdateActionsEnabled) return;
+            UpdateActionsEnabled = false;
+            UpdateStatus = TauStrings.Get("UpdateChecking");
+            try
+            {
+                await _updates.UpdateAsync(force: true);
+                if (_updates is TauGitHubUpdateService { LastCheckFailed: true })
+                    UpdateStatus = TauStrings.Get("UpdateCheckFailed");
+                else
+                    ShowUpdateStatus();
+            }
+            finally
+            {
+                UpdateActionsEnabled = true;
+            }
+        }
+
+        public async void OpenUpdate()
+        {
+            if (!UpdateActionsEnabled) return;
+            UpdateActionsEnabled = false;
+            UpdateStatus = TauStrings.Get("UpdateOpening");
+            try
+            {
+                if (await _updates.LaunchAsync())
+                    ShowUpdateStatus();
+                else
+                    UpdateStatus = TauStrings.Get("UpdateOpenFailed");
+            }
+            finally
+            {
+                UpdateActionsEnabled = true;
             }
         }
 
@@ -344,6 +417,7 @@ namespace Telegram.Tau.UI
         public override void Subscribe()
         {
             Aggregator.Subscribe<TauSettingsChanged>(this, Handle);
+            Aggregator.Subscribe<UpdateAppVersion>(this, _ => BeginOnUIThread(ShowUpdateStatus));
         }
 
         public void Handle(TauSettingsChanged update)

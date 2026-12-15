@@ -29,6 +29,11 @@ namespace Telegram.Tau.UI
             ExtendedAccountLimit.Content = TauStrings.Get("ExtendedAccountLimitTitle");
             OledMode.Content = TauStrings.Get("OledModeTitle");
 
+            UpdatesSection.Header = TauStrings.Get("SettingsUpdatesSection");
+            GitHubUpdates.Content = TauStrings.Get("CheckGitHubUpdatesTitle");
+            CheckUpdates.Content = TauStrings.Get("CheckUpdatesNow");
+            OpenUpdate.Content = TauStrings.Get("OpenUpdate");
+
             DangerousSection.Header = TauStrings.Get("SettingsDangerousSection");
             DangerousSection.Footer = TauStrings.Get("GhostModeFooter");
             GhostMode.Content = TauStrings.Get("GhostModeTitle");
@@ -72,6 +77,9 @@ namespace Telegram.Tau.UI
                 new SettingsSearchPage(page, TauStrings.Get("HideStoriesTitle")),
                 new SettingsSearchPage(page, TauStrings.Get("ExtendedAccountLimitTitle")),
                 new SettingsSearchPage(page, TauStrings.Get("OledModeTitle")),
+                new SettingsSearchPage(page, TauStrings.Get("SettingsUpdatesSection")),
+                new SettingsSearchPage(page, TauStrings.Get("CheckGitHubUpdatesTitle")),
+                new SettingsSearchPage(page, TauStrings.Get("CheckUpdatesNow")),
                 new SettingsSearchPage(page, TauStrings.Get("SettingsDangerousSection")),
                 new SettingsSearchPage(page, TauStrings.Get("SettingsReconsider")),
                 new SettingsSearchPage(page, TauStrings.Get("GhostModeTitle")),

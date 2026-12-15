@@ -38,7 +38,7 @@ namespace Telegram.Services
     {
         public static ICloudUpdateService Create(IClientService clientService, INetworkService networkService, IEventAggregator aggregator)
         {
-            return new Telegram.Tau.Core.TauDisabledUpdateService(); // Regram
+            return new Telegram.Tau.Core.TauGitHubUpdateService(aggregator); // Regram
             // Nothing may install over a Store package but the Store, and the Store knows nothing about
             // the msixbundles the app channel carries, so neither implementation has anything to offer
             // the other's flavour.

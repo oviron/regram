@@ -26,6 +26,7 @@
     <Compile Include="..\Telegram\Tau\Database\*.cs" />
     <Compile Include="..\Telegram\Services\ClientService.Tau.Database.cs" />
     <Compile Include="..\Telegram\Tau\Core\TauSettings*.cs" />
+    <Compile Include="..\Telegram\Tau\Core\TauUpdateChecker.cs" />
     <Compile Include="..\Telegram\Tau\Core\TauFormatters.cs" />
     <Compile Include="..\Telegram\Tau\Core\TauVolumeHelper.cs" />
     <Compile Include="..\Telegram\Tau\Core\TauAccountLimit.cs" />
