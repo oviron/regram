@@ -21,7 +21,7 @@ D:\dev\regram-workspace\
 
 ## Шаг 1. Установка Visual Studio 2026 (единственный шаг с UAC)
 
-Для сборки `Telegram.Modern.slnx` (.NET 10/11 + C++ TDLib + Clang `libyuv` + UWP) требуется **Visual Studio 2026 (v18)** с набором компонентов из `.vsconfig`. `Bootstrap.ps1` проверяет workload-идентификаторы IDE (`ManagedDesktop`, `NativeDesktop`, `Universal`), поэтому скрипт ставит **Visual Studio 2026 Community** с минимальным набором компонентов изолированно в `D:\dev\regram-workspace\_tools\vs`:
+Для сборки `Telegram.Modern.slnx` (.NET 11 + C++ TDLib + Clang `libyuv` + UWP) требуется **Visual Studio 2026 (v18)** с набором компонентов из `.vsconfig`. `Bootstrap.ps1` проверяет workload-идентификаторы IDE (`ManagedDesktop`, `NativeDesktop`, `Universal`), поэтому скрипт ставит **Visual Studio 2026 Community** с минимальным набором компонентов изолированно в `D:\dev\regram-workspace\_tools\vs`:
 
 1. Откройте PowerShell **от имени администратора**.
 2. Выполните:

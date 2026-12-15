@@ -1,6 +1,6 @@
 # Regram — Контракт для агентов и разработчиков
 
-Regram — неофициальный клиент Telegram для Windows на базе [TelegramMessenger/Unigram](https://github.com/TelegramMessenger/Unigram) (ветка `Telegram.Modern.slnx`: .NET 10/11 + CsWinRT + UWP XAML + TDLib), переносящий подходы и функции [oviron/taugram](https://github.com/oviron/taugram).
+Regram — неофициальный клиент Telegram для Windows на базе [TelegramMessenger/Unigram](https://github.com/TelegramMessenger/Unigram) (ветка `Telegram.Modern.slnx`: .NET 11 + CsWinRT + UWP XAML + TDLib), переносящий подходы и функции [oviron/taugram](https://github.com/oviron/taugram).
 
 ## Среда и команды сборки
 Перед работой в любой сессии активируйте изолированный тулчейн (не меняет системный `PATH`):
@@ -40,4 +40,4 @@ Regram — неофициальный клиент Telegram для Windows на 
 - **Anti-Hydra:** попутные мелкие находки (`P2/P3`) писать в секцию `Residuals` PR или `docs/regram/deferred.md`, **не** создавать из них новые задачи автоматически.
 - **Planted Defects Guard:** для `risk:high` перед подсадкой тестового бага создать `.pipeline/defects/<slot>.json`. Хук `.githooks/pre-commit` заблокирует коммит, пока маркер не удалён.
 
-См. также: [docs/agents/pipeline.md](docs/agents/pipeline.md), [docs/agents/review.md](docs/agents/review.md), [docs/regram/ROADMAP.md](docs/regram/ROADMAP.md), [docs/regram/SETUP.md](docs/regram/SETUP.md).
+См. также: [docs/agents/pipeline.md](docs/agents/pipeline.md), [docs/agents/review.md](docs/agents/review.md), [docs/regram/ROADMAP.md](docs/regram/ROADMAP.md), [docs/regram/UI-DESIGN.md](docs/regram/UI-DESIGN.md), [docs/regram/SETUP.md](docs/regram/SETUP.md).
