@@ -117,7 +117,7 @@ namespace Telegram.Views
 
             VisualUtilities.DropShadow(UpdateShadow);
 
-            RootGrid.CreateInsetClip(0, -40, 0, 0);
+            MasterSurface.CreateInsetClip(0, -44, 0, 0); // Regram
 
             ChatsList.RegisterPropertyChangedCallback(ListViewBase.SelectionModeProperty, List_SelectionModeChanged);
             ChatsList.RegisterPropertyChangedCallback(MarginProperty, ChatsList_MarginChanged);
@@ -411,40 +411,61 @@ namespace Telegram.Views
 
         protected override void OnLayoutMetricsChanged(SystemOverlayMetrics metrics)
         {
-            TitleBarrr.ColumnDefinitions[0].Width = new GridLength(metrics.LeftInset > 0 ? 138 : 0, GridUnitType.Pixel);
-            TitleBarrr.ColumnDefinitions[4].Width = new GridLength(metrics.RightInset > 0 ? 138 : 0, GridUnitType.Pixel);
-
-            Grid.SetColumn(TitleBarLogo, metrics.LeftInset > 0 ? 3 : 1);
-            TitleText.FlowDirection = metrics.LeftInset > 0
-                ? FlowDirection.RightToLeft
-                : FlowDirection.LeftToRight;
-
-            Photo.HorizontalAlignment = metrics.LeftInset > 0
-                ? HorizontalAlignment.Right
-                : HorizontalAlignment.Left;
-
+            // Regram: reserve the actual system buttons on either side, also after a DPI change.
+            var rtl = ShellTitleBar.FlowDirection == FlowDirection.RightToLeft;
+            var start = rtl ? metrics.RightInset : metrics.LeftInset;
+            var end = rtl ? metrics.LeftInset : metrics.RightInset;
+            ShellTitleBar.Margin = new Thickness(start, 0, end, 0);
+            Stories.Margin = new Thickness(start, -34, 0, 0);
             UpdateTitleBarMargins();
+        }
 
-            Stories.SystemOverlayLeftInset = metrics.LeftInset > 0 ? 138 : 0;
-            Stories.SystemOverlayRightInset = metrics.RightInset > 0 ? 138 : 0;
-
-            UpdateCallIndicatorLayout();
+        // Regram: keep the caption controls outside the moving story stack. On small windows
+        // move the chat commands to the account menu before shortening the Ghost pill.
+        private void ShellTitleBar_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            UpdateTitleBarMargins();
         }
 
         private void UpdateTitleBarMargins()
         {
-            var pad = MasterDetail.MasterVisibility != Visibility.Visible || !_tabsLeftCollapsed;
-            var left = pad ? 14 : 48;
-            var right = pad ? -50 : 10;
+            var insets = ShellTitleBar.Margin;
+            var usable = LayoutRoot.ActualWidth - insets.Left - insets.Right;
+            var width = usable;
+            if (CallIndicator != null)
+            {
+                CallIndicator.MaxWidth = width >= 800 ? 240 : 64;
+                CallIndicator.Visibility = width >= 260 ? Visibility.Visible : Visibility.Collapsed;
+                if (CallIndicator.Visibility == Visibility.Visible)
+                {
+                    width -= CallIndicator.MaxWidth + 4;
+                }
+            }
 
-            if (TitleText.FlowDirection == FlowDirection.LeftToRight)
+            var showTitle = width >= 360;
+            var logoStart = _tabsLeftCollapsed ? 48 : 78;
+            var minStart = showTitle ? logoStart + 104 : 48;
+            if (ElementComposition.GetElementVisual(MasterSurface).Clip is InsetClip clip)
             {
-                TitleBarrr.Margin = new Thickness(left, TitleBarrr.Margin.Top, right, TitleBarrr.Margin.Bottom);
+                clip.TopInset = showTitle ? -44 : 0;
             }
-            else
-            {
-                TitleBarrr.Margin = new Thickness(right, TitleBarrr.Margin.Top, left, TitleBarrr.Margin.Bottom);
-            }
+
+            TitleBarrr.Margin = new Thickness(logoStart, 0, 60, 0);
+            TitleBarrr.Visibility = showTitle ? Visibility.Visible : Visibility.Collapsed;
+
+            Header.Visibility = MasterDetail.MasterVisibility;
+            GhostPillText.Visibility = width >= 420 ? Visibility.Visible : Visibility.Collapsed;
+            ChatsOptions.Visibility = _prevIndex == INDEX_CHATS && width >= 560
+                ? Visibility.Visible : Visibility.Collapsed;
+
+            // Center on the window when possible. Keep the drag column free even during a call.
+            var dragWidth = width >= 560 ? 64 : DragColumn.MinWidth;
+            var limit = usable - TitleActions.ActualWidth - TitleActions.Margin.Right - dragWidth;
+            var preferred = Header.Visibility == Visibility.Visible ? Math.Min(448, usable * 0.45) : 0;
+            var search = Math.Max(0, Math.Min(preferred, limit - minStart));
+            var centered = (LayoutRoot.ActualWidth - search) / 2 - insets.Left;
+            TitleStart.Width = new GridLength(Math.Max(minStart, Math.Min(centered, limit - search)), GridUnitType.Pixel);
+            SearchColumn.Width = new GridLength(search, GridUnitType.Pixel);
         }
 
         private void InitializeLock()
@@ -1148,7 +1169,7 @@ namespace Telegram.Views
 
             CallIndicator.Update(ViewModel.NavigationService, call, style);
 
-            UpdateCallIndicatorLayout();
+            UpdateTitleBarMargins(); // Regram
         }
 
         private void HideCallIndicator()
@@ -1158,35 +1179,8 @@ namespace Telegram.Views
                 CallIndicator.Update(null, null, CallIndicatorStyle.Lens);
                 UnloadObject(CallIndicator);
 
-                Stories.CaptionReserve = 0;
+                UpdateTitleBarMargins(); // Regram
             }
-        }
-
-        // Beside the caption buttons, on whichever side they are. Not in TitleBarrr: stories move
-        // that beside their stack and stop it hit testing, and the indicator has to stay clickable.
-        private void UpdateCallIndicatorLayout()
-        {
-            if (CallIndicator == null)
-            {
-                return;
-            }
-
-            if (Stories.SystemOverlayLeftInset > 0)
-            {
-                CallIndicator.HorizontalAlignment = HorizontalAlignment.Left;
-                CallIndicator.Margin = new Thickness(Stories.SystemOverlayLeftInset + 8, 0, 0, 0);
-            }
-            else
-            {
-                CallIndicator.HorizontalAlignment = HorizontalAlignment.Right;
-                CallIndicator.Margin = new Thickness(0, 0, (Stories.SystemOverlayRightInset > 0 ? Stories.SystemOverlayRightInset : 88) + 8, 0);
-            }
-        }
-
-        // The drag region would take the clicks, so it ends where the indicator begins.
-        private void CallIndicator_SizeChanged(object sender, SizeChangedEventArgs e)
-        {
-            Stories.CaptionReserve = e.NewSize.Width > 0 ? (float)e.NewSize.Width + 16 : 0;
         }
 
         public void Handle(UpdateChatFoldersLayout update)
@@ -1315,12 +1309,7 @@ namespace Telegram.Views
 
             Stories.TabsLeftCollapsed = !show;
 
-            UpdateTitleBarMargins();
-
-            Photo.Width = show ? 72 : 48;
-            Photo.Visibility = show || MasterDetail.MasterVisibility == Visibility.Visible
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+            UpdateTitleBarMargins(); // Regram: the account switcher stays fixed.
 
             if (ChatTabsLeft == null)
             {
@@ -1522,6 +1511,7 @@ namespace Telegram.Views
 
         private void UpdateUser(User user)
         {
+            AccountAvatar.Source = ProfilePictureSource.User(_clientService, user); // Regram
             TitleBarLogo.IsEnabled = _clientService.IsPremium;
 
             if (user.EmojiStatus != null)
@@ -2282,7 +2272,7 @@ namespace Telegram.Views
                     ChatsList.SelectionMode = ListViewSelectionMode.None;
                 }
 
-                Header.Visibility = Visibility.Visible;
+                // Regram: the search field follows master visibility, including minimal windows.
                 TitleText.Visibility = Visibility.Visible;
             }
             else
@@ -2293,7 +2283,7 @@ namespace Telegram.Views
                     ChatsList.SelectedItem = ViewModel.Chats.Items.FirstOrDefault(x => x.Id == ViewModel.Chats.SelectedItem);
                 }
 
-                Header.Visibility = MasterDetail.CurrentState == MasterDetailState.Expanded ? Visibility.Visible : Visibility.Collapsed;
+                // Regram: a focused search can expand the compact list.
                 TitleText.Visibility = MasterDetail.CurrentState == MasterDetailState.Expanded ? Visibility.Visible : Visibility.Collapsed;
             }
 
@@ -2313,12 +2303,9 @@ namespace Telegram.Views
 
         private void OnMasterVisibilityChanged(object sender, EventArgs e)
         {
-            UpdateTitleBarMargins();
+            UpdateTitleBarMargins(); // Regram: keep the account menu available on detail pages.
 
             Stories.IsVisible = MasterDetail.MasterVisibility == Visibility.Visible && !Tau.Core.TauSettings.Current.HideStoriesInChatList; // Regram
-            Photo.Visibility = MasterDetail.MasterVisibility == Visibility.Visible || !_tabsLeftCollapsed
-                ? Visibility.Visible
-                : Visibility.Collapsed;
         }
 
         private void UpdatePaneToggleButtonVisibility()
@@ -2756,16 +2743,7 @@ namespace Telegram.Views
 
         private void UpdateHeader()
         {
-            if (_prevIndex == INDEX_CHATS)
-            {
-                ChatsOptions.Visibility = Visibility.Visible;
-                SearchField.Padding = new Thickness(10, 5, 40, 6);
-            }
-            else
-            {
-                ChatsOptions.Visibility = Visibility.Collapsed;
-                SearchField.Padding = new Thickness(10, 5, 6, 6);
-            }
+            UpdateTitleBarMargins(); // Regram
 
             SearchField.PlaceholderText = _prevIndex == INDEX_SETTINGS
                 ? Strings.SearchInSettings
@@ -2951,19 +2929,13 @@ namespace Telegram.Views
             var enabled = Tau.UI.SettingsRegramViewModel.IsGhostEnabled(_clientService);
             var text = Tau.Core.TauStrings.Get(enabled ? "GhostToggleOn" : "GhostToggleOff");
 
-            GhostToggle.Visibility = Tau.Core.TauSettings.DangerousFeaturesAllowed ? Visibility.Visible : Visibility.Collapsed;
-            GhostToggle.Glyph = enabled ? "\uED1A" : "\uE890";
+            var allowed = Tau.Core.TauSettings.DangerousFeaturesAllowed; // Regram
+            GhostShortcut.IsEnabled = allowed;
+            GhostToggle.Visibility = allowed ? Visibility.Visible : Visibility.Collapsed;
+            GhostPillText.Text = Tau.Core.TauStrings.Get("GhostPillLabel");
+            VisualStateManager.GoToState(this, enabled ? "GhostActive" : "GhostInactive", false);
             ToolTipService.SetToolTip(GhostToggle, text);
             AutomationProperties.SetName(GhostToggle, text);
-
-            if (enabled && BootStrapper.Current.Resources.TryGetValue("AccentFillColorDefaultBrush", out var accent) && accent is Brush brush)
-            {
-                GhostToggle.Foreground = brush;
-            }
-            else
-            {
-                GhostToggle.ClearValue(ForegroundProperty);
-            }
         }
 
         private void Settings_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
@@ -3667,6 +3639,38 @@ namespace Telegram.Views
             await ViewModel.NavigationService.ShowPopupAsync(new DownloadsPopup());
         }
 
+        // Regram: reuse the existing commands and their localized accessible names.
+        private void AddCompactTitleActions(MenuFlyout flyout)
+        {
+            if (CallIndicator?.Visibility == Visibility.Collapsed && ViewModel.VoipService.ActiveCall is { } call)
+            {
+                flyout.CreateFlyoutItem(() => call.Show(ViewModel.NavigationService), Strings.ReturnToCall, Icons.Call);
+            }
+
+            if (TitleBarrr.Visibility == Visibility.Collapsed && Stories.IsVisible && ViewModel.Stories.Items.Count > 0)
+            {
+                flyout.CreateFlyoutItem(() => Stories.Expand(), Strings.LocalStoriesCache, Icons.Stories);
+            }
+
+            if (_prevIndex != INDEX_CHATS || ChatsOptions.Visibility == Visibility.Visible)
+            {
+                return;
+            }
+
+            void Add(GlyphButton button, RoutedEventHandler click)
+            {
+                if (button.Visibility == Visibility.Visible)
+                {
+                    flyout.CreateFlyoutItem(() => click(button, null), AutomationProperties.GetName(button), button.Glyph);
+                }
+            }
+
+            Add(ComposeButton, ComposeButton_Click);
+            Add(Proxy, Proxy_Click);
+            Add(Lock, Lock_Click);
+            flyout.CreateFlyoutSeparator();
+        }
+
         private void Photo_Click(object sender, RoutedEventArgs e)
         {
             var theme = ActualTheme;
@@ -3675,7 +3679,7 @@ namespace Telegram.Views
             flyout.CreateFlyoutItem(MenuItemSwitchTheme, theme == ElementTheme.Dark ? Strings.SwitchThemeToDay : Strings.SwitchThemeToNight, theme == ElementTheme.Dark ? Icons.Sun : Icons.Moon);
             flyout.CreateFlyoutSeparator();
 
-            if (AppSettings.Appearance.DisableNavigationBar)
+            // Regram: offer account switching with either navigation layout.
             {
                 var items = LifetimeService.Current.GetItemsForMenu(true, out _);
 
@@ -3728,6 +3732,7 @@ namespace Telegram.Views
                 flyout.CreateFlyoutSeparator();
             }
 
+            AddCompactTitleActions(flyout); // Regram
             flyout.CreateFlyoutItem(MenuItemContacts, Strings.Contacts, Icons.Person);
             flyout.CreateFlyoutItem(MenuItemCalls, Strings.Calls, Icons.Call);
 
@@ -4491,11 +4496,9 @@ namespace Telegram.Views
         private ContainerVisual _chatsGhostTabsLayer;
         private ContainerVisual _chatsGhostBannerLayer;
 
-        private ChatsGhostHole _searchHole;
+        // Regram: the search field is outside the scrolling card.
         private ChatsGhostHole _tabsHole;
         private ChatsGhostHole _bannerHole;
-
-        private Border _searchBorder;
 
         // The card's height for its hole, which stays fixed while the rows slide: the new height at
         // once when the card grows, the old one until the rows are done when it shrinks. Either way
@@ -4558,55 +4561,12 @@ namespace Telegram.Views
             return ghost;
         }
 
-        // Each hole is placed where layout puts its island, and its expression adds what composition
-        // moves on top: the stories slide the header, the tabs and the banner, the back button slides
-        // the field and stretches its border from the left, and the copy itself moves with the list.
-        // The expressions read these before anything has animated them, hence EnsureTranslation.
-        // Read again when the back button and the search panel finish animating: closing the search
-        // resizes the field while both are still moving, and the origin read then is off.
+        // Regram: only the folder tabs and banner still overlap the scrolling list.
         private void UpdateChatsGhostHoles()
         {
             if (_chatsGhost == null)
             {
                 return;
-            }
-
-            var compositor = _chatsGhost.Compositor;
-
-            _searchBorder ??= SearchField.GetChild<Border>(x => x.Name == "BorderElement");
-
-            if (_searchBorder != null)
-            {
-                if (_searchHole == null)
-                {
-                    var field = ElementComposition.GetElementVisual(SearchField);
-                    var header = ElementComposition.GetElementVisual(Header);
-
-                    ElementCompositionPreview.SetIsTranslationEnabled(Header, true);
-                    EnsureTranslation(header);
-                    EnsureTranslation(field);
-
-                    var offset = compositor.CreateExpressionAnimation("Vector2(_.Origin.X + field.Translation.X, _.Origin.Y + header.Translation.Y + field.Translation.Y - list.Translation.Y)");
-                    offset.SetReferenceParameter("field", field);
-                    offset.SetReferenceParameter("header", header);
-                    offset.SetReferenceParameter("list", ElementComposition.GetElementVisual(ChatsList));
-
-                    _searchHole = new ChatsGhostHole(_chatsGhost, offset);
-
-                    var scale = compositor.CreateExpressionAnimation("Vector2(border.Scale.X, 1)");
-                    scale.SetReferenceParameter("border", ElementComposition.GetElementVisual(_searchBorder));
-
-                    _searchHole.Clip.StartAnimation("Scale", scale);
-                }
-
-                // The field moves in the header, and the header in the root grid.
-                var origin = _searchBorder.TransformToVector2(SearchField)
-                    + LayoutOffset(SearchField)
-                    + MainHeader.TransformToVector2(Header)
-                    + LayoutOffset(Header)
-                    + RootGrid.TransformToVector2(ChatsGhost);
-
-                _searchHole.Update(origin, _searchBorder.ActualSize, (float)_searchBorder.CornerRadius.TopLeft);
             }
 
             // Loaded the first time the tabs show. Hiding fades the tabs out, so the hole stays until they
@@ -4726,11 +4686,7 @@ namespace Telegram.Views
             }
         }
 
-        private void SearchField_SizeChanged(object sender, SizeChangedEventArgs e)
-        {
-            UpdateChatsGhostHoles();
-        }
-
+        // Regram: only tabs and banners need clipping inside the card.
         private void ChatTabs_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             UpdateChatsGhostHoles();
@@ -4746,7 +4702,7 @@ namespace Telegram.Views
             }
 
             var size = new Vector2(ChatsList.ActualSize.X, (float)ChatsList.Margin.Top);
-            var title = TitleBarrr.TransformToVector2(ChatsGhost).Y + TitleBarrr.ActualSize.Y;
+            var title = RootGrid.TransformToVector2(ChatsGhost).Y; // Regram: fade to the top of the card.
 
             if (size == _chatsGhostSize && title == _chatsGhostTitle)
             {

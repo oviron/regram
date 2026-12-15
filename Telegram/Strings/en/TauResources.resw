@@ -166,6 +166,9 @@
   <data name="GhostSecondsFormat" xml:space="preserve">
     <value>{0} s</value>
   </data>
+  <data name="GhostPillLabel" xml:space="preserve">
+    <value>Ghost</value>
+  </data>
   <data name="GhostToggleOn" xml:space="preserve">
     <value>Ghost Mode: On (Ctrl+Shift+G)</value>
   </data>

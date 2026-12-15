@@ -16,6 +16,7 @@
                    xmlns:icons="using:Telegram.Assets.Icons"
                    xmlns:services="using:Telegram.Services"
                    xmlns:converters="using:Telegram.Converters"
+                   Background="Transparent"
                    mc:Ignorable="d"
                    Loaded="OnLoaded"
                    Unloaded="OnUnloaded">
@@ -71,7 +72,20 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Grid x:Name="LayoutRoot">
+    <!-- Regram: leave the root WindowPresenter backdrop and its OLED override visible. -->
+    <Grid x:Name="LayoutRoot"
+          SizeChanged="ShellTitleBar_SizeChanged">
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup x:Name="GhostStates">
+                <VisualState x:Name="GhostInactive" />
+                <VisualState x:Name="GhostActive">
+                    <VisualState.Setters>
+                        <Setter Target="GhostToggle.Background" Value="{ThemeResource TauGhostPillActiveBrush}" />
+                        <Setter Target="GhostToggle.BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -89,19 +103,23 @@
                           Grid.Column="1"
                           Grid.RowSpan="2" />
 
-        <Grid Height="40"
+        <!-- Regram: one caption-safe row. Only the empty column is registered for dragging. -->
+        <Grid x:Name="ShellTitleBar"
+              Height="44"
               Grid.Row="1"
-              Grid.Column="1"
+              Grid.ColumnSpan="2"
               Canvas.ZIndex="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="TitleStart" Width="48" />
+                <ColumnDefinition x:Name="SearchColumn" Width="0" />
+                <ColumnDefinition x:Name="DragColumn" Width="*" MinWidth="24" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
             <Grid x:Name="TitleBarrr"
-                  Background="Transparent"
-                  Grid.ColumnSpan="5">
+                  Margin="48,0,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <HyperlinkButton x:Name="TitleBarLogo"
                                  Click="Status_Click"
@@ -110,28 +128,12 @@
                                  Margin="4"
                                  Width="32"
                                  Height="32"
-                                 Grid.Column="1">
+                                 Grid.Column="0">
                     <Grid Background="Transparent">
-                        <Border x:Name="LogoBasic"
-                                Width="20"
-                                Height="20"
-                                CornerRadius="10">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="4.44444,3.33333"
-                                                     EndPoint="18.8889,16.6667"
-                                                     MappingMode="Absolute">
-                                    <LinearGradientBrush.GradientStops>
-                                        <GradientStopCollection>
-                                            <GradientStop Color="#29C3FF" />
-                                            <GradientStop Offset="1"
-                                                          Color="#2052CB" />
-                                        </GradientStopCollection>
-                                    </LinearGradientBrush.GradientStops>
-                                </LinearGradientBrush>
-                            </Border.Background>
-                            <Path Data="M4.52684 9.89446C7.44204 8.62435 9.38597 7.78702 10.3586 7.38246C13.1357 6.22737 13.7128 6.02672 14.0889 6.02009C14.1716 6.01863 14.3566 6.03913 14.4764 6.13635C14.5776 6.21844 14.6054 6.32934 14.6187 6.40717C14.632 6.485 14.6486 6.6623 14.6354 6.80083C14.485 8.38207 13.8338 12.2193 13.5025 13.9903C13.3623 14.7397 13.0863 14.991 12.8191 15.0156C12.2384 15.069 11.7974 14.6318 11.2349 14.2631C10.3548 13.6861 9.85759 13.327 9.00328 12.764C8.01596 12.1134 8.656 11.7558 9.21866 11.1714C9.36592 11.0184 11.9246 8.69115 11.9741 8.48003C11.9803 8.45362 11.986 8.3552 11.9276 8.30323C11.8691 8.25126 11.7828 8.26903 11.7205 8.28316C11.6322 8.3032 10.2262 9.23253 7.50246 11.0711C7.10337 11.3452 6.74188 11.4787 6.418 11.4717C6.06095 11.464 5.37413 11.2698 4.86355 11.1039C4.23729 10.9003 3.73956 10.7927 3.7829 10.4469C3.80548 10.2669 4.05346 10.0827 4.52684 9.89446Z"
-                                  Fill="#FFFFFF" />
-                        </Border>
+                        <Image x:Name="LogoBasic"
+                               Source="ms-appx:///Assets/Logos/Square44x44Logo.png"
+                               Width="24"
+                               Height="24" />
 
                         <controls:AnimatedImage x:Name="LogoEmojiParticles"
                                                 IsViewportAware="True"
@@ -158,34 +160,179 @@
                            Style="{StaticResource CaptionTextBlockStyle}"
                            IsHitTestVisible="False"
                            Margin="0,2,6,0"
-                           Grid.Column="2">
+                           Grid.Column="1">
                 <Run x:Name="StateLabel" />
                 <Run x:Name="MemoryLabel" />
                 </TextBlock>
             </Grid>
 
+            <Button x:Name="Photo"
+                    Click="Photo_Click"
+                    GettingFocus="ChatsList_GettingFocus"
+                    TabIndex="0"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center"
+                    Width="40"
+                    Height="32"
+                    Margin="4,0"
+                    Padding="0"
+                    CornerRadius="16"
+                    AutomationProperties.LandmarkType="Navigation"
+                    AutomationProperties.Name="{CustomResource AccDescrOpenMenu}"
+                    ToolTipService.ToolTip="{CustomResource AccDescrOpenMenu}">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <controls:ProfilePicture x:Name="AccountAvatar" Size="20" />
+                    <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
+                              Glyph="&#xEA16;"
+                              FontSize="12" />
+                </StackPanel>
+            </Button>
+
+            <Grid x:Name="Header" Grid.Column="1">
+                <Grid x:Name="MainHeader">
+                    <controls:SuggestTextBox x:Name="SearchField"
+                                             PlaceholderText="{CustomResource Search}"
+                                             Background="{ThemeResource ControlAltFillColorTertiaryBrush}"
+                                             BorderBrush="{ThemeResource ControlAltFillColorTertiaryBrush}"
+                                             Style="{StaticResource NoDeleteTextBoxStyle}"
+                                             AutomationProperties.LandmarkType="Search"
+                                             StartingIndex="1"
+                                             MinWidth="0"
+                                             Padding="12,5,12,6"
+                                             CornerRadius="16"
+                                             VerticalAlignment="Center"
+                                             GotFocus="Search_Click"
+                                             TextChanged="Search_TextChanged">
+                        <controls:SuggestTextBox.Resources>
+                            <!-- A well deepens on hover; the stock brushes turn it into an outlined light box. -->
+                            <ResourceDictionary>
+                                <ResourceDictionary.ThemeDictionaries>
+                                    <ResourceDictionary x:Key="Default">
+                                        <StaticResource x:Key="TextControlBackgroundPointerOver"
+                                                        ResourceKey="ControlAltFillColorQuarternaryBrush" />
+                                        <StaticResource x:Key="TextControlBorderBrushPointerOver"
+                                                        ResourceKey="ControlAltFillColorQuarternaryBrush" />
+                                    </ResourceDictionary>
+                                    <ResourceDictionary x:Key="Light">
+                                        <StaticResource x:Key="TextControlBackgroundPointerOver"
+                                                        ResourceKey="ControlAltFillColorQuarternaryBrush" />
+                                        <StaticResource x:Key="TextControlBorderBrushPointerOver"
+                                                        ResourceKey="ControlAltFillColorQuarternaryBrush" />
+                                    </ResourceDictionary>
+                                    <!-- Empty, so high contrast finds the stock brushes rather than Default's. -->
+                                    <ResourceDictionary x:Key="HighContrast" />
+                                </ResourceDictionary.ThemeDictionaries>
+                            </ResourceDictionary>
+                        </controls:SuggestTextBox.Resources>
+                    </controls:SuggestTextBox>
+
+                    <controls:GlyphButton x:Name="BackButton"
+                                          Click="BackButton_Click"
+                                          AutomationProperties.Name="{CustomResource AccDescrGoBack}"
+                                          ToolTipService.ToolTip="{CustomResource AccDescrGoBack}"
+                                          RenderTransformOrigin="0.5,0.5"
+                                          HorizontalAlignment="Left"
+                                          VerticalAlignment="Center"
+                                          Width="40"
+                                          Height="40"
+                                          Margin="-4,0,0,0"
+                                          CornerRadius="20"
+                                          Glyph="&#xe93e;"
+                                          Visibility="Collapsed">
+                        <Button.RenderTransform>
+                            <ScaleTransform ScaleX="0.8"
+                                            ScaleY="0.8" />
+                        </Button.RenderTransform>
+                    </controls:GlyphButton>
+                </Grid>
+            </Grid>
+
             <Border x:Name="TitleBarHandle"
                     Background="Transparent"
-                    Margin="80,0,0,0"
-                    Grid.Column="2"
-                    Canvas.ZIndex="1" />
+                    Grid.Column="2" />
 
-            <calls:CallTitleBarIndicator x:Load="False"
-                                         x:Name="CallIndicator"
-                                         SizeChanged="CallIndicator_SizeChanged"
-                                         HorizontalAlignment="Right"
-                                         Canvas.ZIndex="2" />
+            <StackPanel x:Name="TitleActions"
+                        SizeChanged="ShellTitleBar_SizeChanged"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Center"
+                        Spacing="4"
+                        Margin="0,0,4,0"
+                        Grid.Column="3">
+                <calls:CallTitleBarIndicator x:Load="False"
+                                             x:Name="CallIndicator" />
+                <!-- Regram: Icons.GhostFilled. The button and accelerator share the consent gate. -->
+                <Button x:Name="GhostToggle"
+                        Visibility="Collapsed"
+                        Click="GhostToggle_Click"
+                        KeyboardAcceleratorPlacementMode="Hidden"
+                        VerticalAlignment="Center"
+                        MinWidth="0"
+                        Height="32"
+                        Background="{ThemeResource TauGhostPillInactiveBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        Padding="8,0"
+                        CornerRadius="16">
+                    <Button.KeyboardAccelerators>
+                        <KeyboardAccelerator x:Name="GhostShortcut"
+                                             IsEnabled="False"
+                                             Key="G"
+                                             Modifiers="Control,Shift"
+                                             Invoked="GhostToggle_Invoked" />
+                    </Button.KeyboardAccelerators>
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="6">
+                        <FontIcon Glyph="&#xE91A;"
+                                  FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                  FontSize="16"
+                                  VerticalAlignment="Center" />
+                        <TextBlock x:Name="GhostPillText"
+                                   MaxWidth="110"
+                                   TextTrimming="CharacterEllipsis"
+                                   FontWeight="SemiBold"
+                                   TextWrapping="NoWrap"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <StackPanel x:Name="ChatsOptions"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <controls:GlyphButton x:Name="ComposeButton"
+                                          Click="ComposeButton_Click"
+                                          Glyph="&#xE996;"
+                                          AutomationProperties.Name="{CustomResource NewConversationShortcut}"
+                                          ToolTipService.ToolTip="{CustomResource NewConversationShortcut}"
+                                          FontSize="16"
+                                          VerticalAlignment="Center"
+                                          CornerRadius="16"
+                                          Width="32"
+                                          Height="32" />
+                    <controls:GlyphButton x:Name="Proxy"
+                                          Glyph="&#xEA19;"
+                                          Click="Proxy_Click"
+                                          Visibility="Collapsed"
+                                          FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                          AutomationProperties.Name="{CustomResource ProxySettings}"
+                                          ToolTipService.ToolTip="{CustomResource ProxySettings}"
+                                          CornerRadius="16"
+                                          Width="32"
+                                          Height="32" />
+                    <controls:GlyphButton x:Name="Lock"
+                                          Visibility="Collapsed"
+                                          Glyph="&#xE785;"
+                                          Click="Lock_Click"
+                                          AutomationProperties.Name="{CustomResource AccDescrPasscodeLock}"
+                                          ToolTipService.ToolTip="{CustomResource AccDescrPasscodeLock}"
+                                          CornerRadius="16"
+                                          Width="32"
+                                          Height="32" />
+                </StackPanel>
+            </StackPanel>
         </Grid>
 
         <Grid x:Load="False"
               x:Name="ChatTabsLeft"
               Grid.Row="2">
-            <Border BackgroundSizing="OuterBorderEdge"
-                    Background="{ThemeResource LayerOnMicaBaseAltFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource NavigationViewContentGridBorderBrush}"
-                    BorderThickness="0,0,1,0"
-                    Margin="0,-40,0,0" />
-
+            <!-- Regram: keep the icon rail on the window material. -->
             <controls:ChatFoldersNavView x:Name="ChatFoldersSide"
                                          AutomationProperties.Name="{CustomResource Filters}"
                                          ItemsSource="{x:Bind ViewModel.Folders}"
@@ -206,11 +353,25 @@
                                          ScrollViewer.VerticalScrollBarVisibility="Hidden"
                                          ScrollViewer.VerticalScrollMode="Auto"
                                          Height="Auto"
-                                         Width="72"
-                                         Grid.Row="1">
+                                         Width="64"
+                                         Padding="0,4,0,0">
                 <controls:ChatFoldersNavView.ItemTemplate>
-                    <DataTemplate>
-                        <cells:ChatFolderCell />
+                    <!-- Regram: filled folder glyphs and counts, with the full name on hover or narration. -->
+                    <DataTemplate x:DataType="viewModels:ChatFolderViewModel">
+                        <Grid Height="48"
+                              Background="Transparent"
+                              AutomationProperties.Name="{x:Bind Name.Text.Text, Mode=OneWay}"
+                              ToolTipService.ToolTip="{x:Bind Name.Text.Text, Mode=OneWay}">
+                            <FontIcon Glyph="{x:Bind FilledIconGlyph, Mode=OneWay}"
+                                      FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                      FontSize="24" />
+                            <controls:BadgeControl Text="{x:Bind UnreadCount, Mode=OneWay}"
+                                                   IsUnmuted="{x:Bind IsUnmuted, Mode=OneWay}"
+                                                   Visibility="{x:Bind ShowCount, Mode=OneWay}"
+                                                   HorizontalAlignment="Right"
+                                                   VerticalAlignment="Top"
+                                                   Margin="0,2,4,0" />
+                        </Grid>
                     </DataTemplate>
                 </controls:ChatFoldersNavView.ItemTemplate>
                 <controls:ChatFoldersNavView.ItemsPanel>
@@ -276,10 +437,10 @@
                                                 </VisualState>
                                             </VisualStateGroup>
                                         </VisualStateManager.VisualStateGroups>
+                                        <!-- Regram: align the 3px selection bar with the rounded plate. -->
                                         <Border x:Name="Plate"
-                                                Width="64"
-                                                Margin="4,0,4,0"
-                                                CornerRadius="4" />
+                                                Margin="4,0"
+                                                CornerRadius="{TemplateBinding CornerRadius}" />
                                         <ContentPresenter x:Name="ContentPresenter"
                                                           Grid.Column="1"
                                                           Margin="0"
@@ -293,7 +454,7 @@
                                                           VerticalAlignment="Center"
                                                           AutomationProperties.AccessibilityView="Raw" />
                                         <Grid x:Name="SelectionIndicatorGrid"
-                                              Margin="4,4,4,4"
+                                              Margin="4,0"
                                               HorizontalAlignment="Left"
                                               VerticalAlignment="Center">
                                             <Rectangle x:Name="SelectionIndicator"
@@ -321,21 +482,6 @@
             </controls:ChatFoldersNavView>
         </Grid>
 
-        <controls:MoreButton x:Name="Photo"
-                             Click="Photo_Click"
-                             GettingFocus="ChatsList_GettingFocus"
-                             TabIndex="0"
-                             HorizontalAlignment="Left"
-                             VerticalAlignment="Center"
-                             Width="48"
-                             Height="40"
-                             AutomationProperties.LandmarkType="Navigation"
-                             AutomationProperties.Name="{CustomResource AccDescrOpenMenu}"
-                             ToolTipService.ToolTip="{CustomResource AccDescrOpenMenu}"
-                             Canvas.ZIndex="2"
-                             Grid.ColumnSpan="2"
-                             Grid.Row="1" />
-
         <controls:MasterDetailView x:Name="MasterDetail"
                                    ViewStateChanged="OnStateChanged"
                                    MasterVisibilityChanged="OnMasterVisibilityChanged"
@@ -348,178 +494,17 @@
                                              x:Load="False" />
                 </Grid>
             </controls:MasterDetailView.Banner>
-            <Grid x:Name="RootGrid">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition />
-                </Grid.RowDefinitions>
-                <Grid x:Name="Header"
-                      BorderBrush="Transparent"
-                      Height="{StaticResource NavigationViewTopPaneHeight}"
-                      Margin="0,-8,0,-8"
-                      Canvas.ZIndex="1">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="40" />
-                        <ColumnDefinition />
-                    </Grid.ColumnDefinitions>
-                    <Grid x:Name="MainHeader"
-                          Padding="16,0,0,0"
-                          Grid.ColumnSpan="2">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition />
-                            <ColumnDefinition Width="Auto"
-                                              MinWidth="16" />
-                        </Grid.ColumnDefinitions>
-                        <controls:SuggestTextBox x:Name="SearchField"
-                                                 PlaceholderText="{CustomResource Search}"
-                                                 Background="{ThemeResource ControlAltFillColorTertiaryBrush}"
-                                                 BorderBrush="{ThemeResource ControlAltFillColorTertiaryBrush}"
-                                                 Style="{StaticResource NoDeleteTextBoxStyle}"
-                                                 AutomationProperties.LandmarkType="Search"
-                                                 StartingIndex="1"
-                                                 Padding="10,5,36,6"
-                                                 CornerRadius="16"
-                                                 VerticalAlignment="Center"
-                                                 GotFocus="Search_Click"
-                                                 TextChanged="Search_TextChanged"
-                                                 SizeChanged="SearchField_SizeChanged"
-                                                 Grid.Column="1">
-                            <controls:SuggestTextBox.Resources>
-                                <!-- A well deepens on hover; the stock brushes turn it into an outlined light box. -->
-                                <ResourceDictionary>
-                                    <ResourceDictionary.ThemeDictionaries>
-                                        <ResourceDictionary x:Key="Default">
-                                            <StaticResource x:Key="TextControlBackgroundPointerOver"
-                                                            ResourceKey="ControlAltFillColorQuarternaryBrush" />
-                                            <StaticResource x:Key="TextControlBorderBrushPointerOver"
-                                                            ResourceKey="ControlAltFillColorQuarternaryBrush" />
-                                        </ResourceDictionary>
-                                        <ResourceDictionary x:Key="Light">
-                                            <StaticResource x:Key="TextControlBackgroundPointerOver"
-                                                            ResourceKey="ControlAltFillColorQuarternaryBrush" />
-                                            <StaticResource x:Key="TextControlBorderBrushPointerOver"
-                                                            ResourceKey="ControlAltFillColorQuarternaryBrush" />
-                                        </ResourceDictionary>
-                                        <!-- Empty, so high contrast finds the stock brushes rather than Default's. -->
-                                        <ResourceDictionary x:Key="HighContrast" />
-                                    </ResourceDictionary.ThemeDictionaries>
-                                </ResourceDictionary>
-                            </controls:SuggestTextBox.Resources>
-                            <!--<TextBox.Header>
-                                <ItemsControl x:Name="Test"
-                                              x:Load="False"
-                                              ItemsSource="{x:Bind ViewModel.Chats.SearchFilters}"
-                                              Margin="-4,0,0,0">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="collections:ISearchChatsFilter">
-                                            <StackPanel Background="{ThemeResource AccentFillColorDefaultBrush}"
-                                                        Orientation="Horizontal"
-                                                        RequestedTheme="Dark"
-                                                        Margin="8,4,-4,4"
-                                                        CornerRadius="2">
-                                                <TextBlock Text="{x:Bind Glyph}"
-                                                           Margin="8,0,8,0"
-                                                           FontSize="16"
-                                                           FontFamily="{StaticResource SymbolThemeFontFamily}"
-                                                           VerticalAlignment="Center" />
-                                                <TextBlock Text="{x:Bind Text}"
-                                                           TextWrapping="NoWrap"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           Margin="0,0,8,0"
-                                                           FontFamily="{ThemeResource EmojiThemeFontFamily}"
-                                                           Style="{StaticResource BodyTextBlockStyle}"
-                                                           VerticalAlignment="Center" />
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                </ItemsControl>
-                            </TextBox.Header>-->
-                        </controls:SuggestTextBox>
-
-                        <controls:GlyphButton x:Name="BackButton"
-                                              Click="BackButton_Click"
-                                              AutomationProperties.Name="{CustomResource AccDescrGoBack}"
-                                              ToolTipService.ToolTip="{CustomResource AccDescrGoBack}"
-                                              RenderTransformOrigin="0.5,0.5"
-                                              HorizontalAlignment="Left"
-                                              VerticalAlignment="Center"
-                                              Width="48"
-                                              Height="48"
-                                              Margin="-16,0,-8,0"
-                                              CornerRadius="20"
-                                              Glyph="&#xe93e;"
-                                              Visibility="Collapsed"
-                                              Grid.Column="1">
-                            <Button.RenderTransform>
-                                <ScaleTransform ScaleX="0.8"
-                                                ScaleY="0.8" />
-                            </Button.RenderTransform>
-                        </controls:GlyphButton>
-
-                        <StackPanel x:Name="ChatsOptions"
-                                    Orientation="Horizontal"
-                                    VerticalAlignment="Center"
-                                    Margin="-4,0,0,0"
-                                    Grid.Column="2">
-                            <controls:GlyphButton x:Name="ComposeButton"
-                                                  Click="ComposeButton_Click"
-                                                  Glyph="&#xE996;"
-                                                  AutomationProperties.Name="{CustomResource NewConversationShortcut}"
-                                                  ToolTipService.ToolTip="{CustomResource NewConversationShortcut}"
-                                                  FontSize="16"
-                                                  VerticalAlignment="Center"
-                                                  Margin="-36,-4,0,-4"
-                                                  CornerRadius="12"
-                                                  Width="40"
-                                                  Height="32" />
-                            <controls:GlyphButton x:Name="Proxy"
-                                                  Glyph="&#xEA19;"
-                                                  Click="Proxy_Click"
-                                                  Visibility="Collapsed"
-                                                  FontFamily="{StaticResource SymbolThemeFontFamily}"
-                                                  AutomationProperties.Name="{CustomResource ProxySettings}"
-                                                  ToolTipService.ToolTip="{CustomResource ProxySettings}"
-                                                  CornerRadius="16"
-                                                  Width="40"
-                                                  Height="40" />
-                            <controls:GlyphButton x:Name="Lock"
-                                                  Visibility="Collapsed"
-                                                  Glyph="&#xE785;"
-                                                  Click="Lock_Click"
-                                                  AutomationProperties.Name="{CustomResource AccDescrPasscodeLock}"
-                                                  ToolTipService.ToolTip="{CustomResource AccDescrPasscodeLock}"
-                                                  CornerRadius="16"
-                                                  Width="40"
-                                                  Height="40" />
-                            <!-- Regram -->
-                            <controls:GlyphButton x:Name="GhostToggle"
-                                                  Visibility="Collapsed"
-                                                  Glyph="&#xE890;"
-                                                  Click="GhostToggle_Click"
-                                                  FontFamily="{StaticResource SymbolThemeFontFamily}"
-                                                  KeyboardAcceleratorPlacementMode="Hidden"
-                                                  CornerRadius="16"
-                                                  Width="40"
-                                                  Height="40">
-                                <controls:GlyphButton.KeyboardAccelerators>
-                                    <KeyboardAccelerator Key="G"
-                                                         Modifiers="Control,Shift"
-                                                         Invoked="GhostToggle_Invoked" />
-                                </controls:GlyphButton.KeyboardAccelerators>
-                            </controls:GlyphButton>
-                        </StackPanel>
-                    </Grid>
-                </Grid>
-
+            <!-- Regram: clip the list to its card while the story stack can still reach the title. -->
+            <Grid x:Name="MasterSurface">
+                <Grid x:Name="RootGrid"
+                      Background="{ThemeResource TauChatListBackgroundBrush}"
+                      BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                      BorderThickness="1"
+                      CornerRadius="8"
+                      Margin="0,0,6,6">
+                <!-- Regram: cancel StoriesStrip's 40+32 internal list padding at the card edge. -->
                 <Grid x:Name="ChatsRoot"
-                      Margin="0,-72,0,0"
-                      Grid.Row="1">
+                      Margin="0,-72,0,0">
                     <views:SearchChatsView x:Name="DialogsSearchPanel"
                                            x:Load="False"
                                            DataContext="{x:Bind ViewModel.SearchChats}"
@@ -536,7 +521,8 @@
                             <StackPanel x:Name="ChatListHeader"
                                         VerticalAlignment="Top"
                                         Canvas.ZIndex="1">
-                                <Border Height="92"
+                                <!-- Regram: keep the story header animation local to its spacer. -->
+                                <Border x:Name="StorySpacer" Height="92"
                                         Margin="0,0,0,60" />
 
                                 <Border x:Name="ChatTabs"
@@ -841,11 +827,11 @@
                         </Grid>
                     </Grid>
                 </Grid>
+                <!-- Regram: settings and footer share the card without a header row. -->
                 <Grid x:Name="SettingsRoot"
                       x:Load="False"
                       Loaded="SettingsRoot_Loaded"
-                      Margin="0,8,0,0"
-                      Grid.Row="1">
+                      Margin="0,8,0,0">
                     <ListView ItemsSource="{x:Bind ViewModel.Settings.Results}"
                               AutomationProperties.Name="{CustomResource Search}"
                               SelectionMode="None"
@@ -869,11 +855,11 @@
                     <local:SettingsPage x:Name="SettingsView" />
                 </Grid>
 
+                <!-- Regram: align the footer to the card. -->
                 <StackPanel x:Name="Footer"
                             VerticalAlignment="Bottom"
                             MaxWidth="1000"
                             Margin="24,8"
-                            Grid.RowSpan="2"
                             Canvas.ZIndex="1">
                     <Grid VerticalAlignment="Bottom"
                           HorizontalAlignment="Center"
@@ -958,19 +944,19 @@
                         </controls:TopNavView>
                     </Grid>
                 </StackPanel>
+                </Grid>
 
+                <!-- Regram: the window owns the drag column and the search field stays fixed. -->
                 <stories:StoriesStrip x:Name="Stories"
                                       Expanding="Stories_Expanding"
                                       DataContext="{x:Bind ViewModel.Stories}"
                                       ControlledList="{x:Bind ChatsList}"
                                       ChatTabs="{x:Bind ChatTabs, Mode=OneWay}"
                                       TitleBarrr="{x:Bind TitleBarrr}"
-                                      TitleBarHandle="{x:Bind TitleBarHandle}"
                                       Banner="{x:Bind BannerMaster}"
-                                      Header="{x:Bind Header}"
+                                      Header="{x:Bind StorySpacer}"
                                       VerticalAlignment="Top"
-                                      Margin="0,-32,0,0"
-                                      Grid.RowSpan="2" />
+                                      Margin="0,-34,0,0" />
             </Grid>
         </controls:MasterDetailView>
 
