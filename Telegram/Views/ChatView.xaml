@@ -1625,15 +1625,6 @@
                     </Grid>
                 </ContentControl>
 
-                <!-- Regram: the composer's 1px card stroke, drawn over it so that it adds nothing to its 48 -->
-                <Border x:Name="TauTextAreaStroke"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        CornerRadius="{Binding CornerRadius, ElementName=TextRoot}"
-                        Margin="{Binding Margin, ElementName=FooterShadow}"
-                        Visibility="{Binding Visibility, ElementName=TextArea}"
-                        IsHitTestVisible="False" />
-
                 <chats:ChatRecordBar x:Name="ChatRecord"
                                      StartTyping="ChatRecord_StartTyping"
                                      CancelTyping="ChatRecord_CancelTyping"

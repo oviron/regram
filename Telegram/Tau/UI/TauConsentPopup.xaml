@@ -24,7 +24,9 @@
         </DataTemplate>
     </controls:ModalPopup.TitleTemplate>
 
-    <TextBlock x:Name="Body"
-               TextWrapping="Wrap"
-               Style="{StaticResource BodyTextBlockStyle}" />
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <TextBlock x:Name="Body"
+                   TextWrapping="Wrap"
+                   Style="{StaticResource BodyTextBlockStyle}" />
+    </ScrollViewer>
 </controls:ModalPopup>
