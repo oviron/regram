@@ -35,6 +35,13 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Prepare TDLib schema (td_api.tl) for unit tests
+        shell: pwsh
+        run: |
+          git submodule update --init --depth 1 Libraries/tdlib
+          New-Item -ItemType Directory -Force -Path Libraries/tdjson | Out-Null
+          Copy-Item Libraries/tdlib/td/generate/scheme/td_api.tl Libraries/tdjson/td_api.tl -Force
+
       - name: Setup .NET 11
         uses: actions/setup-dotnet@v4
         with:
