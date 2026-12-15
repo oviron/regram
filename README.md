@@ -93,13 +93,18 @@ See [docs/regram/ROADMAP.md](docs/regram/ROADMAP.md) for the full roadmap (in Ru
 
 ## Install & Auto-Updates
 
-1. Download the latest `.msixbundle` (and `SHA256SUMS`) from [GitHub Releases](https://github.com/oviron/regram/releases/latest).
-2. Verify the download checksum in PowerShell:
+**One-click install (Windows x64).** Download `Regram-<version>-win-x64-setup.exe` from [GitHub Releases](https://github.com/oviron/regram/releases/latest), run it and approve the Windows administrator prompt. Setup automatically adds the signing certificate to the computer’s Trusted People store, installs the MSIX bundle and opens Regram. Regram runs alongside official Unigram and keeps its data separate.
+
+**Manual install.**
+
+1. Download the `.msixbundle` and `SHA256SUMS` from the same release.
+2. Run this command in PowerShell and compare the hash with the entry for your bundle in `SHA256SUMS`.
    ```powershell
    Get-FileHash .\Regram-*.msixbundle -Algorithm SHA256
    ```
-3. Install the `.msixbundle` (requires Developer Mode or trusting the release signing certificate if self-signed). Regram installs alongside official Unigram without overwriting its data.
-4. Once installed, Regram automatically checks `oviron/regram` on GitHub every 6 hours (configurable in **Settings → Regram → Updates**) and verifies `SHA256SUMS` before launching updates.
+3. If the hashes match and Windows trusts the signing certificate, open the `.msixbundle` and select **Install**.
+
+**Auto-updates.** With either installation method, Regram checks GitHub Releases every 6 hours and verifies the downloaded `.msixbundle` against `SHA256SUMS` before starting the update. Manage checks in **Settings → Regram → Updates**.
 
 ## Risks & Privacy
 
