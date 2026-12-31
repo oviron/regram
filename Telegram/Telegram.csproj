@@ -5505,7 +5505,7 @@
       <Version>4.6.3</Version>
     </PackageReference>
     <PackageReference Include="System.Text.Json">
-      <Version>10.0.10</Version>
+      <Version>10.0.16</Version>
     </PackageReference>
     <PackageReference Include="System.Threading.Channels">
       <Version>10.0.10</Version>
